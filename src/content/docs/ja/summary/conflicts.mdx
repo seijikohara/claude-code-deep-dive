@@ -46,9 +46,12 @@ best-practices ページと、Anthropic のブログ・開発者向けドキュ�
 | `-p` での `/btw` | 記載なし | 実機: `/btw isn't available in this environment.`。2.1.299 は非対話セッションの `/btw` に触れる | 実機の観察を記載。2.1.299 の対象は不明（[キーボードと入力](/claude-code-deep-dive/ja/operation/keyboard/#ch13-btw)） |
 | `wheelScrollAccelerationEnabled` の既定 | `true` | 2.1.352: Terminal.app・Ghostty・Rex では既定で加速しない。`true` を設定すると加速する | changelog（[表示とアクセシビリティ](/claude-code-deep-dive/ja/operation/display/#ch17-fullscreen-use)） |
 | `system/init` より前に出るフックイベント | `SessionStart`・`Setup` だけ | 実機は `UserPromptSubmit`・`UserPromptExpansion`・`PreSkillShellCommand` も init より前に出した | 実機の観察を記載（[ヘッドレス実行](/claude-code-deep-dive/ja/automation/headless/#ch44-stream)） |
+| `claude remote-control` の信頼の確認 | `Trust <directory>? [y/N]` と聞く | 2.1.352: 初期選択が No のメニューに変更 | changelog。未検証（[Remote Control とモバイル](/claude-code-deep-dive/ja/platforms/remote-control/#ch49-modes)） |
+| VS Code の **Anthropic Console** でのサインイン | API キーを作る。作らないボタンは **Anthropic Console (no API key)** | 2.1.353: 大半の環境で作らない。作るボタンは **Anthropic Console (API key)** | changelog。未検証（[IDE](/claude-code-deep-dive/ja/platforms/ide/#ch53-vscode)） |
+| VS Code でターミナルの履歴とタブを調べるツール | サードパーティプロバイダと、テレメトリをオフにしたセッションでは使えない | 2.1.353: テレメトリがオフでも使える。タブの一覧は Bedrock・Vertex・Foundry でも使える | changelog。未検証（[IDE](/claude-code-deep-dive/ja/platforms/ide/#ch53-context)） |
 
 <div class="src">
-  出典: [cli-reference](https://code.claude.com/docs/en/cli-reference) · [tools-reference](https://code.claude.com/docs/en/tools-reference) · [commands](https://code.claude.com/docs/en/commands) · [settings-reference](https://code.claude.com/docs/en/settings-reference) · [headless](https://code.claude.com/docs/en/headless) · changelog 2.1.299, 2.1.335, 2.1.352 · 実機確認 2.1.354（`--help`、init イベント、`-p`）
+  出典: [cli-reference](https://code.claude.com/docs/en/cli-reference) · [tools-reference](https://code.claude.com/docs/en/tools-reference) · [commands](https://code.claude.com/docs/en/commands) · [settings-reference](https://code.claude.com/docs/en/settings-reference) · [headless](https://code.claude.com/docs/en/headless) · [remote-control](https://code.claude.com/docs/en/remote-control) · [vs-code](https://code.claude.com/docs/en/vs-code) · [vs-code-troubleshooting](https://code.claude.com/docs/en/vs-code-troubleshooting) · changelog 2.1.299, 2.1.335, 2.1.352, 2.1.353 · 実機確認 2.1.354（`--help`、init イベント、`-p`）
 </div>
 
 <span id="ch67-extensions-admin" />
@@ -83,17 +86,19 @@ best-practices ページと、Anthropic のブログ・開発者向けドキュ�
 | `/skill-doctor` | 2.1.252 | 2.1.261 |
 | claude.ai の Skill をターミナルに同期 | 2.1.273 | 2.1.275 |
 | MCP tasks | 2.1.304 | 2.1.319（ターミナル） |
+| `CLAUDE_CODE_SUBAGENT_EFFORT` | 2.1.315 | 2.1.316 |
 | Desktop の Code タブで、workflow が利用上限で一時停止 | 2.1.319 | 2.1.323 |
 | `CLAUDE_CODE_SHOW_HIDDEN_CHARACTERS` | 2.1.326 | 2.1.353 |
 | `claude mcp add --web` | 2.1.330（Pro・Max・Ultra）、2.1.332（Team・Enterprise） | 2.1.335 |
 | MCP サーバーの Skill | 2.1.331 | 2.1.332 |
 | コネクタへのファイル送信 | 2.1.333 | 2.1.354 |
 | `/access` | 2.1.334 | 2.1.335 |
+| VS Code でターミナルの履歴とタブを調べるツール | 2.1.339 | 2.1.345 |
 | MCP events | 2.1.345 | 2.1.349 |
 | `/eval-builder` | 2.1.346 | 2.1.347 |
 | `CLAUDE_CODE_IMAGE_THUMBNAILS`・`CLAUDE_CODE_DIM_BEHIND_DIALOGS` | 2.1.346 | 2.1.353 |
 | `/code-review` が軽微な指摘を隠す既定（`-p`・VS Code） | 2.1.347（`-p`）、2.1.348（VS Code） | 2.1.352 |
 
 <div class="src">
-  出典: [commands](https://code.claude.com/docs/en/commands) · [env-vars](https://code.claude.com/docs/en/env-vars) · [mcp](https://code.claude.com/docs/en/mcp) · [skills](https://code.claude.com/docs/en/skills) · [cross-session-messaging](https://code.claude.com/docs/en/cross-session-messaging) · [workflows](https://code.claude.com/docs/en/workflows) · [code-review-local](https://code.claude.com/docs/en/code-review-local) · [cli-reference](https://code.claude.com/docs/en/cli-reference) · changelog 2.1.208, 2.1.239, 2.1.261, 2.1.275, 2.1.319, 2.1.323, 2.1.332, 2.1.335, 2.1.347, 2.1.349, 2.1.352, 2.1.353, 2.1.354
+  出典: [commands](https://code.claude.com/docs/en/commands) · [env-vars](https://code.claude.com/docs/en/env-vars) · [mcp](https://code.claude.com/docs/en/mcp) · [skills](https://code.claude.com/docs/en/skills) · [cross-session-messaging](https://code.claude.com/docs/en/cross-session-messaging) · [workflows](https://code.claude.com/docs/en/workflows) · [code-review-local](https://code.claude.com/docs/en/code-review-local) · [cli-reference](https://code.claude.com/docs/en/cli-reference) · [vs-code-guide](https://code.claude.com/docs/en/vs-code-guide) · changelog 2.1.208, 2.1.239, 2.1.261, 2.1.275, 2.1.316, 2.1.319, 2.1.323, 2.1.332, 2.1.335, 2.1.345, 2.1.347, 2.1.349, 2.1.352, 2.1.353, 2.1.354
 </div>

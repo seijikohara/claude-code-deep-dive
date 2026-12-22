@@ -131,7 +131,7 @@ Rulings that still hold:
 - **R5** `--effort ultracode` is documented but missing from the `--help` list.
 - **R6** `fable[1m]`, `opus[1m]`, and `sonnet[1m]` resolve to the plain model ID (`lab/alias/`). The suffix has no effect on natively 1M models.
 - **R8** Whether `DISABLE_TELEMETRY` also stops error reports: docs/network-config says yes; docs/data-usage names only `DISABLE_ERROR_REPORTING` and `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`. Unresolved: callout.
-- **R9** `--permission-prompt-tool`, `--advisor`, `--exec`, `--teammate-mode`, `--channels`, and `--append-subagent-system-prompt` have no `--help` row of their own. Note 「`claude --help` には載らない」, no badge.
+- **R9** `--permission-prompt-tool`, `--advisor`, `--exec`, `--teammate-mode`, `--channels`, and `--append-subagent-system-prompt` have no `--help` row of their own (`--max-turns` and others are also missing; `--brief` is only in `--help`). Note 「`claude --help` には載らない」, no badge.
 - **R11** Tools absent from the `-p` init get a reason only where the docs give one.
 - **R13** `--file <specs...>` is in `--help` only: `Undocumented`.
 - **R17** Start in `auto` for interactive sessions: docs say 2.1.283 or later, the changelog says every plan and provider from 2.1.284. `-p` starts in Manual since 2.1.302 (docs).
@@ -225,3 +225,5 @@ These entries supersede the rulings above. Entries of the 2.1.321 edition are in
 - **Provider order when several variables are set** (measured): Bedrock, Foundry, Platform on AWS, Google Cloud (Anthropic managed), Mantle, Agent Platform.
 - **Practice guide**: property tests and differential tests appear only in a claude.dev post. No docs page supports them, so the guide reports them and does not recommend them.
 - **`CodeHost`**: comments and resolves threads on GitLab, Bitbucket, and Azure DevOps, but re-runs failed checks only on GitLab and Azure DevOps (docs/tools-reference).
+- **`sandbox-runtime`**: the docs call it a "beta research preview". The status board lists it with that wording.
+- **VS Code terminal and tab tools, Console sign-in, `claude remote-control` trust question**: the docs lag behind changelog 2.1.352 and 2.1.353. `summary/conflicts.mdx` lists the three.
