@@ -1,97 +1,119 @@
 ---
 title: "サンドボックス"
-description: "Bash・PowerShell・Monitor のコマンドと子プロセスに、OS がファイルとネットワークの境界を強制する仕組みです。OS ごとの機構、承認モード、ファイルシステムとネットワークの規則、除外と再試行、認証情報の保護と組織での強制、限界と他の隔離方式を扱います。"
+description: "Bash・PowerShell・Monitor のコマンドと子プロセスに、OS がファイルとネットワークの制限をかける仕組みです。OS ごとの機構と有効化、サンドボックスモード、ファイルシステムとネットワークの規則、パスごとの確認、除外と再試行、認証情報の保護、組織での強制、エラーの直し方、限界と他の隔離方式を扱います。"
 sidebar:
   order: 25
 ---
 
 import { Badge } from "@astrojs/starlight/components";
 
-Bash・PowerShell・Monitor のコマンドと子プロセスに、OS がファイルとネットワークの境界を強制する仕組みです。OS ごとの機構、承認モード、ファイルシステムとネットワークの規則、除外と再試行、認証情報の保護と組織での強制、限界と他の隔離方式を扱います。
+Bash・PowerShell・Monitor のコマンドと子プロセスに、OS がファイルとネットワークの制限をかける仕組みです。OS ごとの機構と有効化、サンドボックスモード、ファイルシステムとネットワークの規則、パスごとの確認、除外と再試行、認証情報の保護、組織での強制、エラーの直し方、限界と他の隔離方式を扱います。
 
 <span id="ch25-os" />
 
 ## OS の仕組み・有効化・対象外のもの
 
-| OS                 | 機構と必要なもの                                                                                                                    |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| macOS              | 組み込みの Seatbelt。追加インストール不要                                                                                           |
-| Linux・WSL2        | bubblewrap と `socat`。ripgrep は同梱。Unix ソケットを塞ぐ seccomp フィルタは任意（`npm install -g @anthropic-ai/sandbox-runtime`） |
-| WSL1               | 非対応（`Sandboxing requires WSL2`）                                                                                                |
-| Windows ネイティブ | サンドボックスなしで実行。WSL2 内で動かす                                                                                           |
+:::caution[注意]
+docs は、Bash サンドボックスをセキュリティ境界ではないと明記しています。悪意のあるリポジトリなどで Claude のコマンドを選べる相手は、サンドボックス外での再実行などで回避できます。Claude Code 自体の到達範囲を制限するには、コンテナか VM の中で動かします。
+:::
 
-- 既定は無効です。`/sandbox`（Mode・Overrides・Config タブ）で選ぶと `.claude/settings.local.json` に保存されます。常に使うなら user 設定の `sandbox.enabled` です。
-- 起動できないときは既定でサンドボックスなしで動きます。`sandbox.failIfUnavailable: true` なら起動時に終了します。
-- Ubuntu で AppArmor が bwrap を止めるときは、プロファイル追加か `sysctl` で解除します。
+| OS                 | 機構と必要なもの                                                                                                       |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| macOS              | 組み込みの Seatbelt。追加インストール不要                                                                              |
+| Linux・WSL2        | `bubblewrap` と `socat` を入れて Claude Code を再起動（`sudo apt-get install bubblewrap socat`）。ripgrep は同梱       |
+| WSL1               | 非対応（`Sandboxing requires WSL2`）                                                                                   |
+| Windows ネイティブ | 非対応。WSL2 内で動かす                                                                                                |
 
-```bash
-claude --settings '{"sandbox": {"enabled": true,
-  "allowUnsandboxedCommands": false}}'
+- 既定は無効です。`/sandbox` の **Mode** タブで選ぶと、そのプロジェクトの `.claude/settings.local.json` に保存されます。全プロジェクトで使うなら user 設定の `sandbox.enabled` を `true` にします。
+- `/sandbox` に **Dependencies** タブしか出ないときは、必要なプログラムが足りません。
+- 起動できないときは、既定でサンドボックスなしで動きます。`/status` に `Sandbox not running` と理由が出ます（v2.1.327 以降）。`sandbox.failIfUnavailable: true` なら起動時に終了します。
+- auto mode で使うときは、有効にした後で Claude Code を再起動します。コマンドが要るホストを Claude が挙げられるようになります。
+
+```json title="~/.claude/settings.json"
+{ "sandbox": { "enabled": true } }
 ```
 
-| 対象         | 既定                                                                               | 変える設定                                |
-| ------------ | ---------------------------------------------------------------------------------- | ----------------------------------------- |
-| 書き込み     | 作業ディレクトリ、ユーザーごとの一時ディレクトリ、追加ディレクトリ。保護パスは不可 | `filesystem.allowWrite`・`denyWrite`      |
-| 読み取り     | マシンのほぼ全体（`~/.ssh`・`~/.aws/credentials` を含む）                          | `filesystem.denyRead`・`credentials`      |
-| ネットワーク | 直接の経路なし。プロキシが許可ドメインと照合（初期は空）                           | `network.allowedDomains`・`deniedDomains` |
-| 環境変数     | Claude Code から継承（秘密も含む）                                                 | `credentials`                             |
+| 対象         | 既定                                                                                                                                  | 変える設定                                |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| 書き込み     | 作業ディレクトリ、追加ディレクトリ、`$TMPDIR` の一時ディレクトリなど。保護パスは不可                                                  | `filesystem.allowWrite`・`denyWrite`      |
+| 読み取り     | マシンのほぼ全体（`~/.npmrc`・`~/.kube/config` を含む）。主な認証情報の場所は隠す（[認証情報](/claude-code-deep-dive/ja/settings/sandbox/#ch25-credentials-org)） | `filesystem.denyRead`・`credentials`      |
+| ネットワーク | 直接の経路なし。プロキシが許可ドメインと照合（初期は空）。許可外の扱いは [ネットワークの規則](/claude-code-deep-dive/ja/settings/sandbox/#ch25-network) を参照   | `network.allowedDomains`・`deniedDomains` |
+| 環境変数     | Claude Code から継承（秘密も含む）                                                                                                    | `credentials`                             |
 
 ### サンドボックスの外で動くもの
 
-- Read・Edit・Write・WebFetch・WebSearch などの組み込みツール。`denyRead` は Read ツールを止めず、`allowedDomains` は WebFetch を制限しません。
-- コマンドフック、ローカル MCP サーバー、プラグインのモニター、LSP、ステータスライン、`apiKeyHelper`、mod
-- `!` で自分が打ったコマンド、`excludedCommands` に一致したコマンド、サンドボックス外での再試行
+- Read・Edit・Write・WebFetch・WebSearch などの組み込みツールと、computer use が操作するアプリ。`denyRead` は Read ツールを止めません。
+- コマンドフック、ローカル MCP サーバー、プラグインのモニターと LSP、ステータスライン、`apiKeyHelper`、mod、worktree などのために Claude Code が動かす git
+- `!` で自分が打ったコマンド、`excludedCommands` に一致したコマンド、サンドボックス外での再試行、サンドボックスの起動に失敗した後のコマンド
 
 <div class="src">
-  出典: [sandboxing#what-the-sandbox-restricts](https://code.claude.com/docs/en/sandboxing#what-the-sandbox-restricts) · [#what-runs-outside-the-sandbox](https://code.claude.com/docs/en/sandboxing#what-runs-outside-the-sandbox) · [#get-started](https://code.claude.com/docs/en/sandboxing#get-started) · [#set-up-linux-and-wsl2](https://code.claude.com/docs/en/sandboxing#set-up-linux-and-wsl2) · [settings-reference](https://code.claude.com/docs/en/settings-reference#sandbox-failifunavailable)
+  出典: [sandboxing](https://code.claude.com/docs/en/sandboxing) · [sandbox-setup#prerequisites](https://code.claude.com/docs/en/sandbox-setup#prerequisites) · [#require-a-working-sandbox](https://code.claude.com/docs/en/sandbox-setup#require-a-working-sandbox) · [sandbox-reference#default-access-for-sandboxed-commands](https://code.claude.com/docs/en/sandbox-reference#default-access-for-sandboxed-commands) · [#what-runs-outside-the-sandbox](https://code.claude.com/docs/en/sandbox-reference#what-runs-outside-the-sandbox) · [settings-reference#sandbox-failifunavailable](https://code.claude.com/docs/en/settings-reference#sandbox-failifunavailable) · changelog 2.1.327
 </div>
 
 <span id="ch25-modes" />
 
 ## サンドボックスモードとパーミッションモードの関係
 
-- **auto-allow**（`autoAllowBashIfSandboxed: true`、既定）: サンドボックス内で動くコマンドを確認なしで承認します。Manual mode でも同じです。
-- **regular permissions**（`false`）: サンドボックス内でも通常の権限判定を通します。
-- auto-allow でも残るもの: Bash の deny ルール、クリティカルパスの `rm`、内容で絞った ask（`Bash(git push *)`）。`Monitor` のコマンドは自動承認されません。
-- 素の `Bash` ask ルールはサンドボックス内のコマンドでは省かれます。plan mode では省かれず、読み取り専用も確認します。
-- `FOO=bar npm test`・`make CC=clang`・`eval "ls"` は通常の判定に回ります。確認を省くには `Bash(FOO=bar npm *)`・`Bash(make *)`・`Bash(eval "ls")` と書きます。
-- パーミッションモードと独立に働きます。例外は plan mode、auto mode でホストを指定したコマンド、auto mode のサーバー側レビューです。
+コマンドは先に権限の判定を通り、実行中にサンドボックスの制限を受けます。サンドボックスモードが変えるのは確認の回数だけで、制限は同じです。
 
-|                                  | 制御するもの                 | 確認の代わり                        |
-| -------------------------------- | ---------------------------- | ----------------------------------- |
-| `/sandbox`                       | 実行後の Bash が触れる範囲   | auto-allow ではサンドボックスの境界 |
-| auto mode                        | 各ツール呼び出しを実行するか | 分類器の審査                        |
-| `--dangerously-skip-permissions` | 各ツール呼び出しを実行するか | なし。保護パスの検査も省く          |
+| `/sandbox` の表示                            | `autoAllowBashIfSandboxed` | 動作                                                       |
+| -------------------------------------------- | -------------------------- | ---------------------------------------------------------- |
+| Sandbox commands, with regular permissions   | `false`（既定）            | 権限ルールとパーミッションモードのとおりに確認する         |
+| Sandbox commands, with auto-allow            | `true`                     | サンドボックス内の Bash の大半を確認なしで承認する         |
+| No sandbox                                   | —                          | サンドボックスを使わない                                   |
 
-分類器なしで確認を減らす docs の構成例:
+- 既定は 2.1.325 で auto-allow から regular permissions に変わりました。managed settings で有効にしている組織が確認なしを保つには、最上位の managed の供給元に `autoAllowBashIfSandboxed: true` を書きます。
+- auto-allow は auto mode では効きません（v2.1.345 以降）。plan mode でも効きません。
 
-```bash
-claude --permission-mode default
-# then run /sandbox and select auto-allow
-```
+auto-allow でも確認やブロックが残るもの:
 
-サブエージェントは親と同じプロセスで同じ設定を使います。バックグラウンドセッションは自分の設定に従います。
+- Bash の deny ルール、内容で絞った ask（`Bash(git push *)`）、クリティカルパスの `rm`・`rmdir`
+- `Read`・`Edit` の deny ルールの下のパスを挙げる一部のコマンド（v2.1.345 以降）
+- PowerShell のコマンドと、一部の Monitor のコマンド
+- `FOO=bar npm test` のように先に変数を設定するコマンド
+
+|                                  | 制御するもの                 | 確認の代わり                                       |
+| -------------------------------- | ---------------------------- | -------------------------------------------------- |
+| `/sandbox`                       | 実行中のシェルが触れる範囲   | auto-allow ではサンドボックスの制限                |
+| auto mode                        | 各ツール呼び出しを実行するか | 分類器の審査                                       |
+| `--dangerously-skip-permissions` | 各ツール呼び出しを実行するか | なし（どのモードでも自動承認されない操作は残る）   |
+
+project 設定 `{"sandbox": {"enabled": true}}` だけの `-p` では、`touch new.txt` は承認待ちとして拒否されました。`autoAllowBashIfSandboxed: true` を足すと、同じ種類のコマンドが実行されます（実機 2.1.354）。
+
+サブエージェントは親と同じサンドボックスを使います。バックグラウンドセッションは、動くフォルダの設定に従います。
 
 <div class="src">
-  出典: [sandboxing#sandbox-modes](https://code.claude.com/docs/en/sandboxing#sandbox-modes) · [#permission-modes](https://code.claude.com/docs/en/sandboxing#permission-modes) · [#scope](https://code.claude.com/docs/en/sandboxing#scope) · [permission-modes#common-setups](https://code.claude.com/docs/en/permission-modes#common-setups)
+  出典: [sandbox-setup#choose-a-sandbox-mode](https://code.claude.com/docs/en/sandbox-setup#choose-a-sandbox-mode) · [sandbox-reference#commands-auto-allow-can-still-ask-about](https://code.claude.com/docs/en/sandbox-reference#commands-auto-allow-can-still-ask-about) · [sandboxing#how-permissions-and-sandboxing-work-together](https://code.claude.com/docs/en/sandboxing#how-permissions-and-sandboxing-work-together) · [settings-reference#sandbox-autoallowbashifsandboxed](https://code.claude.com/docs/en/settings-reference#sandbox-autoallowbashifsandboxed) · changelog 2.1.325, 2.1.345 · 実機確認 2.1.354
 </div>
 
 <span id="ch25-filesystem" />
 
 ## ファイルシステムの規則
 
-- キー: `sandbox.filesystem.allowWrite`・`denyWrite`・`denyRead`・`allowRead`・`disabled`・`allowManagedReadPathsOnly`（managed 専用）。配列はスコープ間で結合されます。
+- キー: `sandbox.filesystem.allowWrite`・`denyWrite`・`denyRead`・`allowRead`・`ask`・`disabled`・`allowManagedReadPathsOnly`（managed 専用）。配列はスコープ間で結合されます。
 - 読み取り規則が重なると、狭いパスの規則が勝ちます。`"denyRead": ["~/"]` と `"allowRead": ["~/projects"]` なら `~/projects` だけ読めます。
 - パスの書き方は Read・Edit ルールと違います。`/tmp/build` は絶対パス、`~/` はホーム、`./` か接頭辞なしは project 設定ならプロジェクトルート、user 設定なら `~/.claude` です。`//` も絶対パスとして使えます。
-- Linux・WSL2 の `allowWrite`・`denyWrite` で効くワイルドカードは末尾の `/**` だけです。`denyRead` の `/**/*.pem` は何も止めません。
 - 権限ルールも合流します。`Edit` の allow は書き込み許可、`Read`・`Edit` の deny は拒否、`WebFetch(domain:…)` はネットワーク一覧に入ります。
+- 書き込み可能なフォルダの symlink で外を指しても、書き込みは許可されません。実体のパスを書きます（v2.1.323 以降）。Linux・WSL2 では、許可するフォルダを先に作っておきます。
 - `filesystem.disabled` はファイル層を切り、ネットワーク層だけ残します。user・managed・`--settings` でしか効きません。
 
-### サンドボックスの保護パス（常に書き込み拒否）
+ワイルドカードの効き方は OS で違います。macOS では `*`・`?`・`**` が使えます。
 
-- 作業ディレクトリとその上: `.claude` の設定ファイル、`skills`・`agents`・`commands`・`hooks`、`.mcp.json`、`.claude/workflows` など
-- 作業ディレクトリのみ: `.bashrc`・`.zshrc`、`.gitconfig`、`.vscode`・`.idea`、`.git` の `hooks`・`config`。最上位の `HEAD`・`objects`・`refs`
-- `~/.claude` の大半、`~/.claude.json`、`.credentials.json`
+| 一覧                                              | Linux・WSL2 で効くワイルドカード                                                           |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `denyRead`・`allowRead`・`ask`（読み取り）        | 末尾の `/**` と、フルパスの最初のディレクトリ名より後のもの。`/**/*.pem` は何も止めない    |
+| `allowWrite`・`denyWrite`・`ask`（書き込み）      | 末尾の `/**` だけ                                                                          |
+
+### 書き込みが拒否される設定ファイル
+
+- `.claude` の設定ファイル・`skills`・`agents`・`commands`・`hooks`、`.mcp.json`。v2.1.325 以降は追加ディレクトリの `.claude` も対象です。
+- `.git/hooks`・`.git/config`、`.zshrc` などのシェル設定、`.vscode`・`.idea`、`~/.claude` の大半
+- Claude Code 自身のプログラム（v2.1.346 以降）
+- `git config`・`git remote add`・`git worktree add`・`move`・`remove` は失敗します。Claude Code の外で実行します。
+
+セッションの一覧は、`/sandbox` の **Config** タブの **Writes denied** 行で確認します。
+
+### ホームの読み取りを絞る
 
 ホーム全体の読み取りを止め、プロジェクトだけ読ませる例（project 設定に置くと `.` がプロジェクトルートになる）:
 
@@ -100,39 +122,95 @@ claude --permission-mode default
   "filesystem": { "denyRead": ["~/"], "allowRead": ["."] } } }
 ```
 
+`permissions.blockReadsOutsideWorkingDirectories: true` は、ホームと `/mnt` などのマウント先の読み取りを、ファイルツールとサンドボックス内のコマンドの両方で制限します（[権限ルール](/claude-code-deep-dive/ja/settings/permission-rules/#ch22-workdirs)）。
+
 macOS、サンドボックス有効の `-p` で Claude に実行させた結果:
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 touch: .mcp.json: Operation not permitted
 ```
 
 <div class="src">
-  出典: [sandboxing#configure-sandboxing](https://code.claude.com/docs/en/sandboxing#configure-sandboxing) · [#protected-paths](https://code.claude.com/docs/en/sandboxing#protected-paths) · [settings-reference#sandbox-path-prefixes](https://code.claude.com/docs/en/settings-reference#sandbox-path-prefixes) · 実機確認 2.1.321
+  出典: [settings-reference#sandbox-filesystem](https://code.claude.com/docs/en/settings-reference#sandbox-filesystem) · [#sandbox-path-prefixes](https://code.claude.com/docs/en/settings-reference#sandbox-path-prefixes) · [#where-wildcards-work-in-sandbox-paths](https://code.claude.com/docs/en/settings-reference#where-wildcards-work-in-sandbox-paths) · [sandbox-reference#configuration-files-that-sandboxed-writes-can-fail-on](https://code.claude.com/docs/en/sandbox-reference#configuration-files-that-sandboxed-writes-can-fail-on) · [#permission-rules-that-change-sandbox-access](https://code.claude.com/docs/en/sandbox-reference#permission-rules-that-change-sandbox-access) · changelog 2.1.323, 2.1.325, 2.1.346 · 実機確認 2.1.354
+</div>
+
+<span id="ch25-ask" />
+
+## パスごとの確認 `filesystem.ask` と新しいリポジトリ
+
+### `sandbox.filesystem.ask`
+
+コマンドに使わせる前に承認したいパスを挙げます（v2.1.354 以降）。
+
+```json title="~/.claude/settings.json"
+{ "sandbox": { "filesystem": { "ask": [
+  "~/Notes",
+  { "path": "~/Reports", "access": "write", "yesLasts": "session" }
+] } } }
+```
+
+- コマンドは先にブロックされます。エラーにパスの名前が出ていれば、Claude の返答が終わった後に確認が出ます。
+- `access: "write"` は書き込みだけを止め、`reason` は確認に出す説明、`yesLasts: "session"` は承認の保存を選べなくします。project・local 設定の `reason` は無視します。
+- 承認はセッション中有効です。**always** を選ぶと allow ルールとして保存され、`/permissions` で消せます。
+
+| 書いた場所                              | 承認で許すもの                                  |
+| --------------------------------------- | ----------------------------------------------- |
+| user・managed・`--settings`             | 読み取りと、`allowWrite` 相当の書き込み         |
+| project・local                          | このエントリがない場合にコマンドが持つアクセス  |
+
+- `denyRead`・`denyWrite` と `Read`・`Edit` の deny は、承認しても残ります。
+- Claude のファイルツールとサンドボックス外のコマンドは止めません。`allowRead` が許す読み取りも止めません。
+- `claude -p` では確認を出さずにブロックします。
+
+### `sandbox.allowNewRepositories`
+
+- macOS で、サンドボックス内のコマンドに、作業ディレクトリの 2 階層下までの新しいフォルダへのリポジトリの clone と作成を許します（v2.1.346 以降）。`.build/lib` のようにドットで始まるパスは対象外です。
+- user か managed の設定だけで効き、既定は `false` です。`false` では、`git clone` が `Operation not permitted` で失敗することがあります。
+- docs は、有効にするとサンドボックスが弱まると明記しています。
+
+<div class="src">
+  出典: [settings-reference#sandbox-filesystem-ask](https://code.claude.com/docs/en/settings-reference#sandbox-filesystem-ask) · [#sandbox-allownewrepositories](https://code.claude.com/docs/en/settings-reference#sandbox-allownewrepositories) · changelog 2.1.346, 2.1.354
 </div>
 
 <span id="ch25-network" />
 
 ## ネットワークの規則
 
-- 直接の経路はありません。Linux は別のネットワーク名前空間、macOS は Seatbelt で、外のプロキシにだけつながります。プロキシは `HTTP_PROXY`・`HTTPS_PROXY`・`ALL_PROXY` で渡され、ホスト名を照合します。
-- プロキシ変数を読まない `ssh` や多くの DB ドライバは、許可したホストにもつながりません。UDP・QUIC・ICMP は出られません。
-- `allowedDomains`（ポートなしは全ポート）、`deniedDomains`、`strictAllowlist`（user・managed・`--settings`、v2.1.219 以降）、`allowManagedDomainsOnly`（managed）があります。
-- 確認で Yes を選ぶとセッション中だけ許可し、「don't ask again」は `WebFetch(domain:…)` の allow を local 設定に保存します。
-- 許可したホスト名でも、ループバック・リンクローカル・自機のアドレスにしか解決しない場合は拒否されます。`"127.0.0.1:8080"` のように IP も許可に加えます。
-- `httpProxyPort`・`socksProxyPort` を設定すると、そのトラフィックには Claude Code のドメイン制御が効かなくなります。`network.tlsTerminate` <Badge text="Experimental" variant="caution" size="small" class="badge experimental" /> は TLS を終端しますが内容の検査はしません。
+- OS が直接の接続を止め、コマンドは自機のプロキシ経由で外につながります。プロキシはホスト名を許可・拒否ドメインと照合します。
+- プロキシの環境変数を読まない `ssh`・`dig` や多くの DB ドライバは、許可したホストにもつながりません。
+- `allowedDomains` の `example.com` はそのホストだけ、`*.example.com` はサブドメインに一致します。`example.*` は何にも一致しません。ポートなしは全ポートが対象です。
+- ほかに `deniedDomains`、`strictAllowlist`（user・managed・`--settings`。許可外を確認なしで拒否）、`allowManagedDomainsOnly`（managed）があります。
+- 許可したホスト名が自機を指すと、`resolved to a loopback address` で拒否されます。`["myapp.test:3000", "127.0.0.1:3000"]` のように IP も加えます。
+- `httpProxyPort`・`socksProxyPort` を設定すると、そのトラフィックには Claude Code のドメイン制御が効かなくなります。`network.tlsTerminate` <Badge text="Experimental" variant="caution" size="small" class="badge experimental" /> は TLS を終端します。
 
-| モード                        | 許可外のホストへの接続                                                         |
-| ----------------------------- | ------------------------------------------------------------------------------ |
-| `bypassPermissions`           | 確認なしで許可                                                                 |
-| Manual・`acceptEdits`・`plan` | 確認                                                                           |
-| `auto`                        | コマンドが `allowed_domains` に挙げ、分類器が承認した場合のみ（v2.1.271 以降） |
-| `dontAsk`                     | 拒否                                                                           |
+| モード                  | 許可外のホストへの接続                                                                             |
+| ----------------------- | -------------------------------------------------------------------------------------------------- |
+| Manual・`acceptEdits`   | 確認                                                                                               |
+| `auto`                  | コマンドの `allowed_domains` に挙げたホストを、分類器がコマンドと一緒に審査。挙げていないと止まりうる |
+| `plan`                  | bypass が使えるセッションでは接続。使えなければ確認                                                |
+| `dontAsk`               | 拒否                                                                                               |
+| `bypassPermissions`     | 確認なしで接続                                                                                     |
 
-`strictAllowlist` と `allowManagedDomainsOnly` は全モードで拒否します。
+`deniedDomains`・`strictAllowlist`・`allowManagedDomainsOnly` の拒否は、モードの判断より先に効きます。
+
+### 許可の確認
+
+- 許可外のサイトにつなぐコマンドはすぐに失敗し、確認はターンの後に出ます。<kbd>Ctrl</kbd>+<kbd>X</kbd> <kbd>O</kbd> でセッション中、<kbd>Ctrl</kbd>+<kbd>X</kbd> <kbd>Y</kbd> で常に許可し、Claude が再試行します（v2.1.349 以降）。
+- 常に許可したサイトは、`WebFetch(domain:…)` の allow ルールとして残ります。`/permissions` でルールを消すと、フォアグラウンドのセッションでは再起動なしで終わります（v2.1.353 以降）。
+
+### macOS のローカル接続
+
+| キー                         | 許すもの                                                        |
+| ---------------------------- | --------------------------------------------------------------- |
+| `network.allowLocalPorts`    | localhost の指定したポートへの接続（changelog 2.1.352）         |
+| `network.allowLocalBinding`  | localhost の全ポート                                            |
+| `network.allowUnixSockets`   | 挙げた Unix ソケット                                            |
+
+Linux・WSL2 では、コマンドごとに localhost が分かれます。自機のサーバーにつなぐコマンドは `excludedCommands` に入れます。
 
 `dontAsk` で `curl --noproxy '*'` と通常の `curl`（`Exit code` 行と `000` 行は省略）:
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 curl: (6) Could not resolve host: example.com
 curl: (56) CONNECT tunnel failed, response 403
 <sandbox_violations>
@@ -140,21 +218,23 @@ deny network-outbound example.com:443 (user denied)
 </sandbox_violations>
 ```
 
-auto mode の 1 回目（再実行で `"allowed_domains": ["example.com"]` を付け `200`）:
+auto mode で `http://example.com` につないだ 1 回目は `403` でした。`"allowed_domains": ["example.com:80"]` を付けた再実行は `200` です。
 
-`deny network-outbound example.com:443 (not in this command's allowed_domains — re-run the command with this host listed if it needs it)`
+`deny network-outbound example.com:80 (not in this command's allowed_domains — re-run the command with this host listed if it needs it)`
 
 <div class="src">
-  出典: [sandboxing#network-isolation](https://code.claude.com/docs/en/sandboxing#network-isolation) · [#hosts-outside-your-allowed-domains](https://code.claude.com/docs/en/sandboxing#hosts-outside-your-allowed-domains) · [#per-command-allowed-domains-in-auto-mode](https://code.claude.com/docs/en/sandboxing#per-command-allowed-domains-in-auto-mode) · [#custom-proxy-configuration](https://code.claude.com/docs/en/sandboxing#custom-proxy-configuration) · 実機確認 2.1.321
+  出典: [sandbox-reference#sandbox-network-proxy](https://code.claude.com/docs/en/sandbox-reference#sandbox-network-proxy) · [#new-hosts-and-unsandboxed-commands-by-permission-mode](https://code.claude.com/docs/en/sandbox-reference#new-hosts-and-unsandboxed-commands-by-permission-mode) · [sandbox-setup#allow-a-website-or-server](https://code.claude.com/docs/en/sandbox-setup#allow-a-website-or-server) · [settings-reference#sandbox-network-alloweddomains](https://code.claude.com/docs/en/settings-reference#sandbox-network-alloweddomains) · [#sandbox-network-strictallowlist](https://code.claude.com/docs/en/settings-reference#sandbox-network-strictallowlist) · changelog 2.1.349, 2.1.352, 2.1.353 · 実機確認 2.1.354
 </div>
 
 <span id="ch25-excluded-retry" />
 
 ## `excludedCommands`・サンドボックス外での再試行・strict モード
 
-- `excludedCommands` に一致した呼び出しはファイル制限もプロキシもなしで動き、権限判定は通常どおり通ります。
+- `excludedCommands` に一致した呼び出しはファイル制限もプロキシもなしで動き、権限判定は通常どおり通ります。docs は、先に必要なフォルダとホストを許可するよう勧めています。
 - 書き方は `Bash(...)` と同じです。`docker` は引数なしだけ、`docker *` は引数の有無を問いません。呼び出し内のすべてのコマンドが一致する必要があり、文字列で照合します（`/usr/local/bin/docker` は不一致）。
-- 常に内側に残る形: `sudo`・`eval`・`xargs` で始まる、`cd`・`pushd`・`popd`、`$(...)`・サブシェル・`if`・`for`、ファイルへのリダイレクト、絶対パス・`~`・`..` を指す `git clone` など。
+- 内側に残る形: `make` のターゲット経由、`sudo`・`eval`・`xargs`・`unshare` で始まる、`cd`・`pushd`・`popd`、`$(...)`・サブシェル・`if`・`for`、ファイルへのリダイレクト、変数から来るコマンド名、絶対パス・`~`・`..` を指す `git clone` など。
+- managed 専用の `sandbox.allowManagedExcludedCommandsOnly` は、除外を managed のものだけにします（changelog 2.1.345。設定リファレンスには載っていません）。
+- Linux・WSL2 で `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` を設定すると、一覧全体が無視されます。
 
 ```json
 { "sandbox": { "enabled": true,
@@ -167,66 +247,124 @@ auto mode の 1 回目（再実行で `"allowed_domains": ["example.com"]` を�
 
 失敗後、Claude は Bash の `dangerouslyDisableSandbox` を付けて再試行することがあります。承認はモードで決まります。
 
-| モード                | サンドボックス外の再試行             |
-| --------------------- | ------------------------------------ |
-| `bypassPermissions`   | 確認なし                             |
-| Manual・`acceptEdits` | 「Bash command (unsandboxed)」の確認 |
-| `auto`                | 分類器が審査                         |
-| `dontAsk`             | 拒否                                 |
+| モード                | サンドボックス外の再試行                             |
+| --------------------- | ---------------------------------------------------- |
+| Manual・`acceptEdits` | 確認。ターミナルではタイトルに **unsandboxed** が入る |
+| `auto`                | 分類器が審査                                         |
+| `plan`                | plan mode のコマンドの扱いに従う                     |
+| `dontAsk`             | 拒否                                                 |
+| `bypassPermissions`   | 確認なし                                             |
 
-- 一致する allow ルールは再試行も承認します。ask ルール `Bash(dangerouslyDisableSandbox:true)` は auto・bypass でも確認させます。
-- **strict モード**（`allowUnsandboxedCommands: false`）はこのパラメータを無視します。user・`--settings`・managed の `false` は project の `true` に勝ちます（v2.1.285 以降）。
-- `!` で打ったコマンドは strict でもサンドボックス外です。例外はバックグラウンドセッションと、`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` を設定した Linux です。
+- 一致する allow ルールは再試行も承認します。ask ルール `Bash(dangerouslyDisableSandbox:true)` は auto・bypass でも Bash の再試行を確認させます。
+- **strict モード**（`allowUnsandboxedCommands: false`、`/sandbox` の **Overrides** タブ）はこのパラメータを無視します。user・`--settings`・managed の `false` は project の `true` に勝ちます（user は v2.1.285 以降）。
+- `!` で打ったコマンドは、strict でも大半のセッションでサンドボックス外です。
 
 <div class="src">
-  出典: [sandboxing#run-commands-outside-the-sandbox-with-excludedcommands](https://code.claude.com/docs/en/sandboxing#run-commands-outside-the-sandbox-with-excludedcommands) · [settings-reference#sandbox-excludedcommands](https://code.claude.com/docs/en/settings-reference#sandbox-excludedcommands) · [sandboxing#the-unsandboxed-retry-escape-hatch](https://code.claude.com/docs/en/sandboxing#the-unsandboxed-retry-escape-hatch) · [#turn-off-the-retry-with-strict-sandbox-mode](https://code.claude.com/docs/en/sandboxing#turn-off-the-retry-with-strict-sandbox-mode)
+  出典: [sandbox-setup#run-a-program-outside-the-sandbox](https://code.claude.com/docs/en/sandbox-setup#run-a-program-outside-the-sandbox) · [#turn-off-unsandboxed-retries](https://code.claude.com/docs/en/sandbox-setup#turn-off-unsandboxed-retries) · [settings-reference#sandbox-excludedcommands](https://code.claude.com/docs/en/settings-reference#sandbox-excludedcommands) · [#sandbox-allowunsandboxedcommands](https://code.claude.com/docs/en/settings-reference#sandbox-allowunsandboxedcommands) · changelog 2.1.345
 </div>
 
 <span id="ch25-credentials-org" />
 
 ## 認証情報の保護と組織での強制
 
-```json
+### 既定で隠れる場所
+
+macOS・Linux・WSL2 のサンドボックスは、次の場所をコマンドから隠します（v2.1.341 以降）。
+
+| 種類         | 隠れる場所                                                                        |
+| ------------ | --------------------------------------------------------------------------------- |
+| SSH          | `~/.ssh`（`known_hosts`・`allowed_signers`・100 個までの `*.pub` を除く）         |
+| クラウド     | `~/.aws`、`~/.config/gcloud`、`~/.azure`                                          |
+| 認証・秘密   | `~/.okta`、`~/.vault-token`、`~/.gnupg`                                           |
+| Terraform    | `~/.terraform.d/credentials.tfrc.json`、`~/.terraformrc`                          |
+| Claude Code  | サインインのトークンのファイル                                                    |
+
+- 1 か所だけ読ませるには、その正確なパスを user 設定の `filesystem.allowRead` に足します。全部を読ませるには `sandbox.credentials.preset` を `"none"` にします（既定は `"standard"`。user か managed）。
+- npm・GitHub CLI・Docker・Kubernetes の認証情報、HTTPS の git、環境変数、macOS の Keychain は隠れません。
+- Read ツールやサンドボックス外の再試行は読めます。Read ツールも止めるには `Read(~/.aws/**)` のような deny ルールを足します。
+- `filesystem.disabled` と、Linux・WSL2 の `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` では一覧が効きません。Desktop の一部のセッションも隠しません。確実に隠す場所は `credentials.files` に書きます。
+
+### 自分で足す
+
+```json title="~/.claude/settings.json"
 { "sandbox": { "enabled": true, "credentials": {
   "files": [
-    { "path": "~/.aws/credentials", "mode": "deny" },
-    { "path": "~/.ssh", "mode": "deny" } ],
+    { "path": "~/.npmrc", "mode": "deny" },
+    { "path": "~/.kube", "mode": "deny" } ],
   "envVars": [
-    { "name": "GITHUB_TOKEN", "mode": "deny" },
-    { "name": "NPM_TOKEN", "mode": "deny" } ] } } }
+    { "name": "GITHUB_TOKEN", "mode": "deny" } ] } } }
 ```
 
-- `deny`: ファイルは読み取り拒否、環境変数は各コマンドの前に消します。組み込みの拒否一覧はなく、書いたものだけが対象です。どのスコープも追加でき、他のスコープの追加は消せません。
-- `mask`: コマンドには代替値（sentinel）を見せ、プロキシが許可ホストへの送信時に本物へ差し替えます。`network.tlsTerminate` と user・managed・`--settings` での指定が必要です。macOS のファイルは `deny` と同じ効果になります。
+- `deny`: ファイルは読み取り拒否、環境変数はサンドボックス内のコマンドから外します。どのスコープも追加できます。
+- `mask`: コマンドには代替値を見せ、プロキシが許可ホストへの送信時に本物へ差し替えます。user・managed・`--settings` での指定と、`network.tlsTerminate` か `allowPlaintextInject` が必要です。macOS のファイルは `deny` と同じ効果になります。
 
-managed settings での強制の例:
+### 組織での強制
 
-```json
+managed settings で必須にする最小の例:
+
+```json title="managed-settings.json"
 { "sandbox": { "enabled": true, "failIfUnavailable": true,
-  "allowUnsandboxedCommands": false } }
+  "allowUnsandboxedCommands": false,
+  "network": { "allowManagedDomainsOnly": true,
+    "allowedDomains": ["git.example.com"] } } }
 ```
 
-- managed（または `--settings`）の `allowUnsandboxedCommands: false` か、managed の `allowManagedDomainsOnly: true` でサンドボックスは管理者必須になります。リポジトリの `excludedCommands`・`allowedDomains`・プロキシポート・`allowWrite` などの緩める設定は無視されます（v2.1.285 以降）。
-- managed 専用: `allowManagedReadPathsOnly`・`allowManagedDomainsOnly`・`bwrapPath`・`socatPath`。
-- 弱める設定は managed で `false` に固定します: `enableWeakerNestedSandbox`・`enableWeakerNetworkIsolation`・`network.allowAllUnixSockets`・`network.allowLocalBinding`・`allowAppleEvents`・`allowNestedUserNamespaces`。
-- `failIfUnavailable` のある Windows ネイティブ機は起動しません。OS 別に配るか WSL2 に移します。配布方法は [管理設定](/claude-code-deep-dive/ja/enterprise/managed-settings/)。
+- `enabled` と `failIfUnavailable` が `true` だと、`bubblewrap`・`socat` のない Linux・WSL2 と、Windows ネイティブでは起動時に終了します。Windows は WSL2 へ移すか、macOS・Linux だけに配ります。WSL2 に Windows の方針を読ませるには `wslInheritsWindowsSettings` を `true` にします。
+- managed の `sandbox` に不正な値があると、無視されずにコマンドを制限したり起動を止めたりします（changelog 2.1.345）。`claude doctor` で確認します。
+
+| 開発者が緩められる設定                                                                                                                                             | managed での固定                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| `allowedDomains`、`WebFetch(domain:…)` の allow、プロキシポート                                                                                                    | `network.allowManagedDomainsOnly: true`                     |
+| `filesystem.allowRead`                                                                                                                                             | `filesystem.allowManagedReadPathsOnly: true`                |
+| `credentials.preset`                                                                                                                                               | `"standard"`                                                |
+| `excludedCommands`                                                                                                                                                 | `allowManagedExcludedCommandsOnly: true`（changelog 2.1.345） |
+| `filesystem.disabled`、`enableWeakerNestedSandbox`・`enableWeakerNetworkIsolation`、`allowAppleEvents`、`allowNestedUserNamespaces`、`allowNewRepositories`、`network.allowAllUnixSockets`・`allowLocalBinding` | `false`                                                     |
+
+- 開発者は `allowWrite`・`filesystem.ask`・`allowUnixSockets`・`allowMachLookup`・`ignoreViolations` に追加できます。`Edit` の allow、`additionalDirectories`、`--add-dir` でも書き込み先を足せます。
+- managed で `enabled: true` に加え、`allowManagedDomainsOnly: true` か `allowUnsandboxedCommands: false` を設定すると、リポジトリの `.claude` にある `excludedCommands`・`allowedDomains`・プロキシポート・`allowWrite` などの緩める設定を無視します（v2.1.285 以降）。リポジトリの deny と `autoAllowBashIfSandboxed` は効きます。
+- `bwrapPath`・`socatPath` も managed 専用です。Linux は、`PATH` の順によらずシステムの `bwrap`・`socat` を使います（v2.1.346 以降）。
+- ファイルツールは権限ルール、フックは `allowManagedHooksOnly`、MCP は managed MCP で別に制御します。配布方法は [管理設定](/claude-code-deep-dive/ja/enterprise/managed-settings/) が扱います。
 
 <div class="src">
-  出典: [sandboxing#protect-credentials](https://code.claude.com/docs/en/sandboxing#protect-credentials) · [#mask-credentials](https://code.claude.com/docs/en/sandboxing#mask-credentials) · [#enforce-sandboxing-with-managed-settings](https://code.claude.com/docs/en/sandboxing#enforce-sandboxing-with-managed-settings) · [#keep-developers-from-widening-the-policy](https://code.claude.com/docs/en/sandboxing#keep-developers-from-widening-the-policy) · [settings-reference](https://code.claude.com/docs/en/settings-reference#sandbox-bwrappath)
+  出典: [sandbox-reference#credentials-hidden-by-default](https://code.claude.com/docs/en/sandbox-reference#credentials-hidden-by-default) · [#hidden-credentials-in-claude-desktop](https://code.claude.com/docs/en/sandbox-reference#hidden-credentials-in-claude-desktop) · [sandbox-setup#deny-access-to-your-credentials](https://code.claude.com/docs/en/sandbox-setup#deny-access-to-your-credentials) · [settings-reference#sandbox-credentials-preset](https://code.claude.com/docs/en/settings-reference#sandbox-credentials-preset) · [#sandbox-credentials-files](https://code.claude.com/docs/en/settings-reference#sandbox-credentials-files) · [sandbox-admin-config#deploy-a-bash-sandboxing-policy](https://code.claude.com/docs/en/sandbox-admin-config#deploy-a-bash-sandboxing-policy) · [#limit-which-sandbox-settings-developers-can-change](https://code.claude.com/docs/en/sandbox-admin-config#limit-which-sandbox-settings-developers-can-change) · [#limit-how-a-repository-can-loosen-bash-sandboxing](https://code.claude.com/docs/en/sandbox-admin-config#limit-how-a-repository-can-loosen-bash-sandboxing) · [#choose-a-rollout-option-for-windows-computers](https://code.claude.com/docs/en/sandbox-admin-config#choose-a-rollout-option-for-windows-computers) · [settings-reference#sandbox-bwrappath](https://code.claude.com/docs/en/settings-reference#sandbox-bwrappath) · changelog 2.1.341, 2.1.345, 2.1.346
+</div>
+
+<span id="ch25-troubleshoot" />
+
+## エラーと直し方
+
+| 表示・症状                                                                     | 直し方                                                                                               |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `CONNECT tunnel failed, response 403`、`Connection blocked by network allowlist` | ホストを `network.allowedDomains` に足す                                                             |
+| git の SSH が失敗、`Permission denied (publickey)`                             | ホストをポートなしで許可し、鍵ファイルを `allowRead` に足す。HTTPS のリモートでもよい                |
+| `ssh`・`dig`・DB クライアントの `Could not resolve host`                       | `excludedCommands` に足す（プロキシを使わないため）                                                  |
+| macOS の `gh`・`gcloud`・`terraform` の TLS 検証エラー                         | `gh *` などを `excludedCommands` に足す                                                              |
+| `aws`・`vault` の認証情報がない                                                | 場所を user 設定の `allowRead` に足す。`gcloud`・`az` は `excludedCommands`                          |
+| `gpg: signing failed: No secret key`                                           | サンドボックスの外でコミットする                                                                     |
+| `Read-only file system`、`Operation not permitted`                             | 必要なフォルダを `allowWrite` に足す。保護パスは Claude Code の外で編集する                          |
+| `Unable to create '…/index.lock'`                                              | リポジトリか worktree のルートで起動し直す                                                           |
+| `jest` が止まる                                                                | `jest --no-watchman` を使う                                                                          |
+| Chromium の `No usable sandbox!`                                               | `--no-sandbox` を渡す（Chromium のサンドボックスは切れる）                                           |
+| `Ubuntu's AppArmor restriction on user namespaces stops bubblewrap here`       | `/usr/bin/bwrap` の AppArmor プロファイルを足す                                                      |
+| `Can't mount proc on /newroot/proc`                                            | 非特権コンテナの中。`enableWeakerNestedSandbox` を検討する                                           |
+| `Sandboxing is disabled for the rest of this session`                          | 再起動する。以後のコマンドはサンドボックスなしで動く                                                 |
+| `Sandbox settings can't be changed here`                                       | managed settings か `--settings` のキーが優先している。`/status` の **Setting sources** で確かめる   |
+
+サンドボックス有効のセッションでは、シェルの起動ファイルが空のフォルダで動きます。プロジェクト内だけの別名と関数は読み込まれません（v2.1.349 以降）。
+
+<div class="src">
+  出典: [sandbox-troubleshooting#find-your-error](https://code.claude.com/docs/en/sandbox-troubleshooting#find-your-error) · [#sandboxed-git-commands-fail-over-ssh](https://code.claude.com/docs/en/sandbox-troubleshooting#sandboxed-git-commands-fail-over-ssh) · [#a-command-says-you-arent-logged-in](https://code.claude.com/docs/en/sandbox-troubleshooting#a-command-says-you-arent-logged-in) · changelog 2.1.349
 </div>
 
 <span id="ch25-limits" />
 
 ## 限界と、他の隔離方式との選び分け
 
-docs は「リスクを下げるが完全な隔離境界ではない」としています。
-
-- プロキシは TLS を検査せず、クライアントが示すホスト名で判断します。`github.com` のような広いドメインの許可はドメインフロンティングなどによる持ち出し経路になりえます。
+- プロキシはホスト名で判断します。`github.com` のような広いドメインの許可はデータの送り先になり、ドメインフロンティングの余地も残ります。
 - `allowUnixSockets` で `/var/run/docker.sock` を開けるとホストへの実質的なアクセスになります。
-- `$PATH` 上のディレクトリやシェル設定への書き込み許可は権限昇格につながります。
-- `enableWeakerNestedSandbox`・`allowAppleEvents`・`allowNestedUserNamespaces` は境界を大きく弱めます。
-- 有効な隔離にはファイルとネットワークの両方が必要です。
-- 2.1.319 で worktree 作成時のサンドボックス脱出を、2.1.321 で読み取り専用コマンドが確認なしにサンドボックス外で動く不具合を修正しています。
+- `$PATH` 上のディレクトリやシェル設定への書き込みを許すと、書かれたプログラムが後でサンドボックスの外で動くことがあります。
+- コマンドは `.git` の一部に書けます。仕込まれたファイルが、次に git を実行したときに外でプログラムを動かすことがあります。docs の対策は、auto mode と regular permissions の組み合わせか、`.git` への `denyWrite` です。
+- `enableWeakerNestedSandbox`・`allowAppleEvents`・`allowNestedUserNamespaces`・`allowNewRepositories` は制限を弱めます。
 
 | 方式                        | 隔離するもの                                            | Docker |
 | --------------------------- | ------------------------------------------------------- | ------ |
@@ -234,12 +372,18 @@ docs は「リスクを下げるが完全な隔離境界ではない」として
 | sandbox runtime             | Claude Code プロセス全体（ファイルツール・MCP・フック） | 不要   |
 | dev container・独自コンテナ | 開発環境全体                                            | 必要   |
 | VM                          | OS 全体                                                 | 不要   |
-| クラウドセッション          | Anthropic 管理の VM                                     | 不要   |
+| クラウドセッション          | Anthropic 管理の VM のシェルとファイル編集（既定）      | 不要   |
 
-- Bash サンドボックスだけでは無人実行に不十分です。`--dangerously-skip-permissions` は常にコンテナ・VM・sandbox runtime の中で動かします。
-- sandbox runtime は docs で「beta research preview」とされています。`npm install -g @anthropic-ai/sandbox-runtime` の後 `srt claude` で起動し、設定は `~/.srt-settings.json` です。
+- Bash サンドボックスだけでは無人実行に不十分です。`--dangerously-skip-permissions` は常にコンテナ・VM・sandbox runtime の中で、root 以外で動かします。
+- どの方式でも、ネットワークに出られるセッションは読めるデータを漏らせます。モデルに送る内容も変わりません。
 - Claude Code 自身が強制するのは Bash サンドボックスだけです。dev container は慣習であり、強制の境界ではありません（[セキュリティ](/claude-code-deep-dive/ja/settings/security/#ch26-devcontainer)）。
 
+### sandbox runtime
+
+- docs で「beta research preview」とされ、設定の形式は変わることがあります。`npm install -g @anthropic-ai/sandbox-runtime` の後、`srt claude` で起動します。Linux・WSL2 では `ripgrep` も PATH に要ります。
+- 設定は `~/.srt-settings.json` です。プロジェクト、`~/.claude`、`~/.claude.json`、一時ディレクトリへの書き込みと、`api.anthropic.com`・`claude.ai`・`platform.claude.com` への接続を許可します。
+- 設定ファイルがなくても、ネットワークを止めた状態で起動します。ファイルが空か不正なら起動しません。
+
 <div class="src">
-  出典: [sandboxing#limitations](https://code.claude.com/docs/en/sandboxing#limitations) · [sandbox-environments](https://code.claude.com/docs/en/sandbox-environments) · changelog 2.1.319, 2.1.321
+  出典: [sandbox-environments#compare-sandboxing-approaches](https://code.claude.com/docs/en/sandbox-environments#compare-sandboxing-approaches) · [#how-isolation-relates-to-permission-modes](https://code.claude.com/docs/en/sandbox-environments#how-isolation-relates-to-permission-modes) · [#set-up-and-launch-the-runtime](https://code.claude.com/docs/en/sandbox-environments#set-up-and-launch-the-runtime) · [sandbox-reference#git-data-written-inside-the-sandbox](https://code.claude.com/docs/en/sandbox-reference#git-data-written-inside-the-sandbox)
 </div>

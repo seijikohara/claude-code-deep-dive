@@ -1,13 +1,13 @@
 ---
 title: "権限ルール"
-description: "allow・ask・deny の権限ルールを扱います。確認プロンプトと保存先、評価順とスコープ間の優先、フック・mod との関係、構文、Bash の照合規則と限界、Read・Edit のパス規則、WebFetch・MCP・Agent・Skill・Cd のルール、作業ディレクトリとワークスペース信頼までを示します。"
+description: "allow・ask・deny の権限ルールを扱います。確認プロンプトと保存先、評価順とスコープ間の優先、フック・mod との関係、構文、Bash の照合規則と限界、Read・Edit のパス規則、WebFetch・MCP・Agent・Skill・Cd のルール、確認の代わりに拒否する設定、作業ディレクトリとワークスペース信頼までを示します。"
 sidebar:
   order: 22
 ---
 
 import { Badge } from "@astrojs/starlight/components";
 
-allow・ask・deny の権限ルールを扱います。確認プロンプトと保存先、評価順とスコープ間の優先、フック・mod との関係、構文、Bash の照合規則と限界、Read・Edit のパス規則、WebFetch・MCP・Agent・Skill・Cd のルール、作業ディレクトリとワークスペース信頼までを示します。
+allow・ask・deny の権限ルールを扱います。確認プロンプトと保存先、評価順とスコープ間の優先、フック・mod との関係、構文、Bash の照合規則と限界、Read・Edit のパス規則、WebFetch・MCP・Agent・Skill・Cd のルール、確認の代わりに拒否する設定、作業ディレクトリとワークスペース信頼までを示します。
 
 <span id="ch22-layers" />
 
@@ -19,7 +19,7 @@ Manual mode で実行前に確認するかどうか（他のモードの違い�
 | -------------------------------------- | ---------------------------------------------- | ------------------------------ |
 | 読み取り専用（ファイル読み取り、Grep） | 不要（作業ディレクトリと追加ディレクトリ内）   | なし                           |
 | Bash                                   | 必要。組み込みの読み取り専用コマンドを除く     | リポジトリ・コマンド単位で永続 |
-| ファイル変更                           | 必要                                           | セッション終了まで             |
+| ファイル変更                           | 必要。計画ファイルや auto memory などを除く    | セッション終了まで             |
 | WebFetch                               | 必要。事前承認済みのドキュメントドメインを除く | リポジトリ・ドメイン単位で永続 |
 | WebSearch                              | 必要                                           | リポジトリ単位で永続           |
 
@@ -53,6 +53,8 @@ Manual mode の Bash 確認の例（docs の画面）には 4 つの選択肢が
 4. **No**
 
 - 永続する承認は、git リポジトリのルートの `.claude/settings.local.json` に保存されます。worktree からはメインのチェックアウトに解決されます。サブディレクトリや worktree で始めたセッションにも効きます。
+- 秘密情報を含むように見えるルールと、git が追跡する `settings.local.json` に入るルールは保存されず、そのセッションだけで効きます（v2.1.323 以降）。
+- 送信前の入力が残っている間、確認は待ちます。入力を送るか消すか、<kbd>Ctrl</kbd>+<kbd>S</kbd> で退避すると答えられます（v2.1.339 以降）。
 - ファイル変更の承認はファイルに保存されず、セッション終了まで有効です。
 - git の外や Windows では、リポジトリルート以外に保存されることがあります。
 - コマンドの前方一致を保存すると、空白区切りの形（`npm test *`）で書かれます。
@@ -60,10 +62,10 @@ Manual mode の Bash 確認の例（docs の画面）には 4 つの選択肢が
 
 * **複合コマンド**: 承認が必要だったサブコマンドごとに別のルールを保存します（最大 5 個）。`git status && npm test` なら `npm test` のルールだけです。作業ディレクトリ外への `cd` はそのパスの Read ルールになります。
 * **1 回限りの承認しか出ない確認**: 選択肢が許す範囲をすべて表示できないとき、Claude Code は「今後は確認しない」系の選択肢を出しません。必要なら `/permissions` でルールを書きます。
-* **コメント**: Yes か No に移って <kbd>Tab</kbd> を押すと入力欄が開き、<kbd>Enter</kbd> で回答と一緒に送ります。Yes では結果の後に Claude へ届きます。No では拒否の理由になり、Claude は作業を続けます。メイン会話の確認でコメントなしの No を選ぶとターンが止まります。WebFetch とブラウザの確認には入力欄がありません。
+* **コメント**: Yes か No に移って <kbd>Tab</kbd> を押すと入力欄が開き、<kbd>Enter</kbd> で回答と一緒に送ります。もう一度 <kbd>Tab</kbd> を押すと、回答せずに欄を閉じます。Yes では結果の後に Claude へ届きます。No では拒否の理由になり、Claude は作業を続けます。メイン会話の確認でコメントなしの No を選ぶとターンが止まります。WebFetch とブラウザの確認、セッション中の許可やルールの保存を選ぶ選択肢には、入力欄がありません。
 
 <div class="src">
-  出典: [permissions#permission-system](https://code.claude.com/docs/en/permissions#permission-system) · [#add-a-comment-when-you-answer-a-permission-prompt](https://code.claude.com/docs/en/permissions#add-a-comment-when-you-answer-a-permission-prompt) · [#compound-commands](https://code.claude.com/docs/en/permissions#compound-commands) · [#wildcard-patterns](https://code.claude.com/docs/en/permissions#wildcard-patterns)
+  出典: [permissions#permission-system](https://code.claude.com/docs/en/permissions#permission-system) · [#add-a-comment-when-you-answer-a-permission-prompt](https://code.claude.com/docs/en/permissions#add-a-comment-when-you-answer-a-permission-prompt) · [#compound-commands](https://code.claude.com/docs/en/permissions#compound-commands) · [#wildcard-patterns](https://code.claude.com/docs/en/permissions#wildcard-patterns) · changelog 2.1.323, 2.1.339
 </div>
 
 <span id="ch22-permissions-cmd" />
@@ -73,28 +75,22 @@ Manual mode の Bash 確認の例（docs の画面）には 4 つの選択肢が
 - すべてのルールと、それぞれの出所の `settings.json` を一覧します。ルールの追加・削除、作業ディレクトリの管理、auto mode の拒否の確認ができます。別名は `/allowed-tools` です。
 - Claude の作業中にも開けます。ルールの変更は同じターンの次のツール呼び出しから効きます（v2.1.234 以降。それ以前はターン終了まで保留）。
 - `/permissions` で足したルールの `/path` は、保存先の設定ファイルを基準に解決されます。
-- **Recently blocked** タブ: auto mode が止めた操作を <kbd>r</kbd> で承認し再試行させます。**Auto mode** タブ: 分類器のルールと environment を編集します（v2.1.246 以降。auto が使えるときのみ）。詳細は [Auto mode](/claude-code-deep-dive/ja/settings/auto-mode/#ch24-config-2)。
+- **Recently blocked** タブ: auto mode が止めた操作を <kbd>r</kbd> で承認し再試行させます（Desktop の `/permissions` にはありません）。**Auto mode** タブ: 分類器のルールと environment を編集します（v2.1.246 以降。auto が使えるときのみ）。詳細は [Auto mode](/claude-code-deep-dive/ja/settings/auto-mode/#ch24-config-2)。
 - ルール削除とディレクトリ削除の確認は既定で No です（2.1.280）。
 
 * deny・ask ルールのツール名が既知のツールに一致しないと、起動時に警告します。`_` か `*` を含む名前と、`TaskOutput` のような削除済みツールは対象外です。
-* 対話セッションではバナーの下の行と debug log に出ます（`--debug-file <path>`）。
+* 警告の出る場所は、対話セッションでは起動バナーの下の行と debug log（`--debug-file <path>`）、テキスト出力の `-p` では stderr です。
 
-project 設定と `--settings` に deny ルールを置き、`--debug-file` を付けた `-p` の debug log（抜粋。行頭のタイムスタンプは省略）:
+`--settings` に deny ルール `Bash(command:rm *)` と `Stop Task` を置いた `-p` の stderr（抜粋）:
 
-```text title="実測 2.1.321" frame="terminal"
-[DEBUG] Applying permission update: Adding 1 deny rule(s)
-  to destination 'projectSettings': ["Bash(ls *)"]
-[DEBUG] Applying permission update: Adding 2 deny rule(s)
-  to destination 'flagSettings': ["Bash(command:rm *)","Stop Task"]
-[WARN] [permissions] Permission deny rule "Bash(command:rm *)"
-  targets command as a raw string and will not match — use
-  Bash(…) for Bash's own matcher.
-[WARN] [permissions] Permission deny rule "Stop Task" matches
-  no known tool — check for typos.
+```text title="実測 2.1.354" frame="terminal"
+Permission deny rule "Bash(command:rm *)" targets command as a raw
+string and will not match — use Bash(…) for Bash's own matcher.
+Permission deny rule "Stop Task" matches no known tool — check for typos.
 ```
 
 <div class="src">
-  出典: [permissions#manage-permissions](https://code.claude.com/docs/en/permissions#manage-permissions) · [commands](https://code.claude.com/docs/en/commands) · [auto-mode-config#review-denials](https://code.claude.com/docs/en/auto-mode-config#review-denials) · [errors#matches-no-tool](https://code.claude.com/docs/en/errors#matches-no-tool) · changelog 2.1.280, 2.1.305 · 実機確認 2.1.321
+  出典: [permissions#manage-permissions](https://code.claude.com/docs/en/permissions#manage-permissions) · [commands](https://code.claude.com/docs/en/commands) · [auto-mode-config#review-denials](https://code.claude.com/docs/en/auto-mode-config#review-denials) · [errors#matches-no-tool](https://code.claude.com/docs/en/errors#matches-no-tool) · changelog 2.1.280, 2.1.305 · 実機確認 2.1.354
 </div>
 
 <span id="ch22-order" />
@@ -111,7 +107,7 @@ project 設定と `--settings` に deny ルールを置き、`--debug-file` を�
 
 project 設定 `"deny": ["Bash(ls *)"]`、user 設定なしの `-p`。`--allowedTools "Bash(ls *)"` を足しても結果は同じでした。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 {"type":"system","subtype":"permission_denied",
  "tool_name":"Bash","tool_use_id":"…",
  "decision_reason_type":"subcommandResults", "message": …}
@@ -124,14 +120,14 @@ project 設定 `"deny": ["Bash(ls *)"]`、user 設定なしの `-p`。`--allowed
 2 つ目は複合コマンドの `ls` 部分に deny が一致した例です。末尾の `*` は引数なしの `ls` にも一致します。結果イベントの `permission_denials` にも記録されます。
 
 <div class="src">
-  出典: [permissions#manage-permissions](https://code.claude.com/docs/en/permissions#manage-permissions) · [#match-all-uses-of-a-tool](https://code.claude.com/docs/en/permissions#match-all-uses-of-a-tool) · [#tool-name-wildcards](https://code.claude.com/docs/en/permissions#tool-name-wildcards) · 実機確認 2.1.321
+  出典: [permissions#manage-permissions](https://code.claude.com/docs/en/permissions#manage-permissions) · [#match-all-uses-of-a-tool](https://code.claude.com/docs/en/permissions#match-all-uses-of-a-tool) · [#tool-name-wildcards](https://code.claude.com/docs/en/permissions#tool-name-wildcards) · 実機確認 2.1.354
 </div>
 
 <span id="ch22-scopes" />
 
 ## スコープ間の優先と managed 専用のロック
 
-- 権限ルールは他の設定と同じ優先順位に従い、managed settings が最上位です。コマンドライン引数を含め、どの層も managed のルールを上書きできません（優先順位は [設定ファイル](/claude-code-deep-dive/ja/settings/settings-files/)）。
+- 権限ルールは、すべての設定の層とコマンドライン引数のものを合わせて使います。1 つの層が別の層を置き換えることはなく、合わせたルールを deny → ask → allow の順に評価します（設定全体の優先順位は [設定ファイル](/claude-code-deep-dive/ja/settings/settings-files/)）。
 - どこかの層で deny されたツールは、他の層では allow できません。user の allow は project の deny に負け、逆も同じです。deny はどのスコープのものも allow より先に評価されるためです。
 - managed の deny は `--allowedTools` で上書きできません。`--disallowedTools` は managed の上にさらに制限を足せます。
 - `disableBypassPermissionsMode` はどのスコープでも効きます。user 設定に書けば自分自身を bypass から締め出せます。
@@ -139,10 +135,11 @@ project 設定 `"deny": ["Bash(ls *)"]`、user 設定なしの `-p`。`--allowed
 
 ### `allowManagedPermissionRulesOnly`（managed 専用）
 
-- user・project・local・`--settings` の allow・ask・deny を無視し、`--allowedTools` も無視します。確認の「常に許可」系の選択肢を隠し、新しいルールを保存しません。
+- user・project・local・`--settings` の allow・ask・deny と `--allowedTools` のうち、適用されるものを制限します。残したいルールは managed settings に移します。
+- サンドボックスが有効な場合、開発者の `Edit`・`WebFetch(domain:…)` の allow ルールは、シェルコマンドの書き込み先と接続先を広げられます。止めるキーは [サンドボックス](/claude-code-deep-dive/ja/settings/sandbox/#ch25-credentials-org) が扱います。
 - `--disallowedTools` とセッション中の deny・ask は残ります。制限するだけで広げられないためです。
-- v2.1.282 以降は、リポジトリの `.claude/`、`~/.claude/skills/`・`~/.claude/commands/`、`--add-dir` などにある Skill とコマンドの `allowed-tools` frontmatter も無視します。managed とバンドル Skill のものは残ります。
-- このキーがあると、埋め込みホストが渡す方針（SDK の `managedSettings` など）の `allow` と `additionalDirectories` も捨てられます。
+- v2.1.282 以降は、リポジトリの `.claude/`、`~/.claude/skills/`・`~/.claude/commands/`、`--add-dir` などにある Skill とコマンドの `allowed-tools` frontmatter も無視します。マーケットプレイスのプラグインは v2.1.284 以降です。managed とバンドル Skill のものは残ります。
+- 埋め込みホストが渡す方針（SDK の `managedSettings` など）の `allow` と `additionalDirectories` も捨てます。`deny` と `ask` は、`!` で始まる `Read`・`Edit` を除いて残ります。
 
 <div class="src">
   出典: [permissions#settings-precedence](https://code.claude.com/docs/en/permissions#settings-precedence) · [#managed-settings](https://code.claude.com/docs/en/permissions#managed-settings) · [settings-reference#allowmanagedpermissionrulesonly](https://code.claude.com/docs/en/settings-reference#allowmanagedpermissionrulesonly)
@@ -156,6 +153,7 @@ project 設定 `"deny": ["Bash(ls *)"]`、user 設定なしの `-p`。`--allowed
 - フックの `"allow"`・`"ask"` は deny・ask ルールを越えられません。managed の deny も同じです。
 - exit 2 で止めるフックはルール評価より前に呼び出しを止めるので、allow ルールにも勝ちます。docs は、`"Bash"` を allow し、特定のコマンドだけフックで止める構成を例示しています。
 - plan mode では、フックの `"allow"` は読み取り専用以外の呼び出しに効きません（`ExitPlanMode` を除く）。`updatedInput` は適用されます。
+- auto mode では、Skill・コマンド・サブエージェントに書いた PreToolUse・PermissionRequest フックの `"allow"` を無視します（v2.1.345 以降）。拒否は効きます。信頼するフックの承認を効かせるには、設定ファイルへ移します。移したフックは常に動き、許可した呼び出しは分類器を通らないことがあります。
 - `requiresUserInteraction` の MCP ツール、ネットワークパスの読み取り、組織が `ask` にしたコネクタは、フックが `"allow"` を返しても確認します。
 - フックの仕様は [Hooks](/claude-code-deep-dive/ja/extensions/hooks/) が扱います。
 
@@ -163,14 +161,16 @@ mod の `tool.check` は PreToolUse フックの後に答えます。結果は�
 
 | 条件                                                                              | mod が承認したとき                                                                                                   |
 | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| managed settings、`managed-mcp.json`、Team・Enterprise の `/login` のどれかがある | deny は拒否のまま。ask とフックの確認は残る。フックのブロックも残る。プロンプトツール・`canUseTool` にも問い合わせる |
-| どれもない（API キーや `CLAUDE_CODE_OAUTH_TOKEN` の利用を含む）                   | deny やフックのブロックを越えて承認できる。ask の確認も出ない                                                        |
+| managed settings、`managed-mcp.json`、Team・Enterprise の `/login` のどれかがある | deny は拒否のまま。ask・フック・`blockReadsOutsideWorkingDirectories` の確認は残る。フックのブロックも残る。プロンプトツール・`canUseTool` にも問い合わせる |
+| どれもない（API キーや `CLAUDE_CODE_OAUTH_TOKEN` の利用を含む）                   | フックのブロックと、deny が拒否する一部の呼び出しを承認できる。ask やフックの確認、プロンプトツール・`canUseTool` への問い合わせも省ける |
 
-- どの条件でも: auto mode では分類器を通さず実行、plan mode では読み取り専用以外を承認できない、`dontAsk` ではモードだけが拒否する呼び出しを承認できる。
+- 「どれもない」条件では、モードごとの結果も加わります。auto mode では分類器を通さず実行し、`dontAsk` ではモードだけが拒否する呼び出しを承認できます。
+- plan mode では、mod も読み取り専用以外の呼び出しを承認できません。止めることはできます。
+- `AskUserQuestion` や `requiresUserInteraction` のツールの確認は、mod の承認でも省けません（v2.1.292 以降）。
 - mod 自身のツール呼び出しの扱いは 2.1.321 で変わりました。詳細は [Mods](/claude-code-deep-dive/ja/extensions/mods/)。
 
 <div class="src">
-  出典: [permissions#extend-permissions-with-hooks](https://code.claude.com/docs/en/permissions#extend-permissions-with-hooks) · [#precedence-among-rules-hooks-and-mods](https://code.claude.com/docs/en/permissions#precedence-among-rules-hooks-and-mods) · [#hook-approvals-in-plan-mode](https://code.claude.com/docs/en/permissions#hook-approvals-in-plan-mode) · changelog 2.1.321
+  出典: [permissions#extend-permissions-with-hooks](https://code.claude.com/docs/en/permissions#extend-permissions-with-hooks) · [#precedence-among-rules-hooks-and-mods](https://code.claude.com/docs/en/permissions#precedence-among-rules-hooks-and-mods) · [#hook-approvals-in-plan-mode](https://code.claude.com/docs/en/permissions#hook-approvals-in-plan-mode) · [#hook-approvals-in-auto-mode](https://code.claude.com/docs/en/permissions#hook-approvals-in-auto-mode) · changelog 2.1.321, 2.1.345
 </div>
 
 <span id="ch22-syntax" />
@@ -179,6 +179,7 @@ mod の `tool.check` は PreToolUse フックの後に答えます。結果は�
 
 - 形式は `Tool` か `Tool(specifier)` です。指定子の中の括弧は文字どおりに扱われ、エスケープは要りません。
 - `Bash`・`WebFetch`・`Read` のように名前だけ書くと全使用に一致します。`Bash(*)` は `Bash` と同じです。
+- `Edit(*)`・`Write(*)`・`NotebookEdit(*)` の allow は、作業ディレクトリ内だけを事前承認します（v2.1.317 以降）。外も承認するには `Edit` のように名前だけ書きます。docs は、この形をツールを作業ディレクトリに閉じ込める手段として使わないよう注意しています。`Read(*)` の allow は既定に何も足しません。
 - 表示ラベルではなく正式名で書きます。トランスクリプトの `Stop Task` の正式名は `TaskStop` です。ルールもフックの matcher もラベルには一致しません。旧名 `Task(...)` は `Agent` の別名として残っています。
 - **ツール名の glob**: deny・ask は `"*"`（全ツール）と `"mcp__*"`（全 MCP ツール）を受け付けます。allow の glob は `mcp__<server>__` を文字どおりに書いた後だけ有効です（`mcp__github__get_*`）。`"*"`・`"B*"`・`"mcp__*"` の allow は無視されます。
 
@@ -190,13 +191,23 @@ mod の `tool.check` は PreToolUse フックの後に答えます。結果は�
 | `Agent(isolation:worktree)`    | git worktree を指定した Agent 呼び出し |
 | `Bash(run_in_background:true)` | バックグラウンド実行の Bash            |
 
-- 入力の最上位のスカラー値だけが対象です。1 ルール 1 パラメータで、`*` を使えます。省略された値には一致しません。
+- 入力の最上位のスカラー値だけが対象です。1 ルール 1 パラメータで、`*` を使えます。省略された値には一致しません。コロンの前後の空白は無視されます。
 - 値は正規化前に比べます。`Agent(model:opus)` はエイリアス `opus` に一致し、完全なモデル ID には一致しません。
 - 主内容のフィールド（`command`・`file_path`・`path`・`notebook_path`・`url`）は指定できません。`Bash(command:rm *)` は複合コマンドで回避できるため、警告して無視されます。
-- MCP ツールのパラメータルールは `--disallowedTools` で渡します。設定ファイルは括弧つきの `mcp__` ルールを読み飛ばします。
+- MCP ツールの deny・ask も `mcp__github__create_pull_request(repo:acme*)` の形で書けます（v2.1.352 以降）。allow では使えず、起動時の警告で読み飛ばされます。
+- Claude が送る名前と値は、`claude -p … --output-format stream-json --verbose` の `tool_use` で確認できます。
+
+:::danger[食い違い]
+設定ファイルに書いた MCP ツールのパラメータルールの扱いが食い違っています。
+
+- **permissions**: 設定ファイルは括弧つきの `mcp__` ルールを読み飛ばす。パラメータの指定は `--disallowedTools` の deny で渡す
+- **changelog 2.1.352**: 設定ファイルの deny と ask で、MCP ツールの 1 パラメータを指定できるようになった
+
+2.1.354 の `-p` では、project 設定の deny が読み込まれ、同じ形の allow だけが読み飛ばされました。
+:::
 
 <div class="src">
-  出典: [permissions#permission-rule-syntax](https://code.claude.com/docs/en/permissions#permission-rule-syntax) · [#match-by-input-parameter](https://code.claude.com/docs/en/permissions#match-by-input-parameter) · [#tool-name-wildcards](https://code.claude.com/docs/en/permissions#tool-name-wildcards) · [sub-agents](https://code.claude.com/docs/en/sub-agents)
+  出典: [permissions#permission-rule-syntax](https://code.claude.com/docs/en/permissions#permission-rule-syntax) · [#match-by-input-parameter](https://code.claude.com/docs/en/permissions#match-by-input-parameter) · [#tool-name-wildcards](https://code.claude.com/docs/en/permissions#tool-name-wildcards) · [#allow-a-file-tool-outside-the-working-directories](https://code.claude.com/docs/en/permissions#allow-a-file-tool-outside-the-working-directories) · [sub-agents](https://code.claude.com/docs/en/sub-agents) · changelog 2.1.317, 2.1.352 · 実機確認 2.1.354
 </div>
 
 <span id="ch22-bash-wildcards" />
@@ -218,7 +229,7 @@ mod の `tool.check` は PreToolUse フックの後に答えます。結果は�
 - 空白に続く末尾の `*` は、それが唯一のワイルドカードのとき引数なしのコマンドにも一致します。
 - 末尾 `*` の前の空白はルールの一部です。`Bash(ls *)` は `lsof` に一致しません。
 - `:*` は末尾でだけ同じ意味になります（`Bash(ls:*)`）。`Bash(git:* push)` のコロンは文字として扱われます。
-- `*` はサブコマンドの後に置きます。`Bash(git * main)` の `*` は `-c`（任意のプログラムを実行させる）にも一致します。サブコマンドより前に `*` がある allow ルールは起動時に警告されます。
+- `*` はサブコマンドの後に置きます。`Bash(git * main)` の `*` は `-c`（任意のプログラムを実行させる）にも一致します。サブコマンドより前に `*` がある allow ルールは起動時に警告されます。`Bash(PORT=* npm run dev)` のように変数の値に `*` を使うルールも同じです（v2.1.323 以降）。
 
 ```json
 {
@@ -230,7 +241,7 @@ mod の `tool.check` は PreToolUse フックの後に答えます。結果は�
 ```
 
 <div class="src">
-  出典: [permissions#wildcard-patterns](https://code.claude.com/docs/en/permissions#wildcard-patterns) · [errors#has-a-wildcard-before-the-rest-of-the-command](https://code.claude.com/docs/en/errors#has-a-wildcard-before-the-rest-of-the-command)
+  出典: [permissions#wildcard-patterns](https://code.claude.com/docs/en/permissions#wildcard-patterns) · [errors#has-a-wildcard-before-the-rest-of-the-command](https://code.claude.com/docs/en/errors#has-a-wildcard-before-the-rest-of-the-command) · changelog 2.1.323
 </div>
 
 <span id="ch22-bash-compound" />
@@ -246,13 +257,13 @@ mod の `tool.check` は PreToolUse フックの後に答えます。結果は�
 
 ### ラッパーと環境変数
 
-- 照合前に外すラッパーは固定です: `timeout`・`time`・`nice`・`nohup`・`stdbuf`・`command`・`builtin`・zsh の `noglob`・フラグなしの `xargs`。`command -v`・`nocorrect`・`xargs -n1 …` は外しません。
+- 照合前に外すラッパーは固定です: `timeout`・`time`・`nice`・`nohup`・`stdbuf`・`command`・`builtin`・zsh の `noglob`・フラグなしの `xargs`。`command -v`・`nocorrect`・`xargs -n1 …` は外しません。`Bash(rm *)` や `Bash(sed *)` のような allow は、`xargs` が動かす同じコマンドを承認しません（v2.1.347 以降）。
 - 安全と分かっている環境変数の代入は allow の照合で外します（`NODE_ENV=test npm test`）。deny・ask はどの代入も越えて一致します（`FOO=bar rm -rf tmp/` は deny `Bash(rm *)` に一致）。
 - `direnv exec`・`devbox run`・`mise exec`・`npx`・`docker exec` は外しません。`Bash(devbox run *)` は `devbox run rm -rf .` にも一致するので、`Bash(devbox run npm test)` のように中身まで書きます。
 - `watch`・`setsid`・`ionice`・`flock` と、`-exec`・`-delete`・`-rm`・`-fprint`・`-files0-from` つきの `find` は前方一致ルールで承認されません。`*` を含まない完全一致ルール（`Bash(find build -type f -delete)`）か PreToolUse フックを使います。
 
 <div class="src">
-  出典: [permissions#compound-commands](https://code.claude.com/docs/en/permissions#compound-commands) · [#process-wrappers](https://code.claude.com/docs/en/permissions#process-wrappers) · [#exec-wrappers-and-find-actions](https://code.claude.com/docs/en/permissions#exec-wrappers-and-find-actions) · [#powershell](https://code.claude.com/docs/en/permissions#powershell)
+  出典: [permissions#compound-commands](https://code.claude.com/docs/en/permissions#compound-commands) · [#process-wrappers](https://code.claude.com/docs/en/permissions#process-wrappers) · [#exec-wrappers-and-find-actions](https://code.claude.com/docs/en/permissions#exec-wrappers-and-find-actions) · [#powershell](https://code.claude.com/docs/en/permissions#powershell) · changelog 2.1.347
 </div>
 
 <span id="ch22-bash-limits" />
@@ -269,17 +280,24 @@ Bash ルールは Claude が書いたコマンド文字列に一致します。�
 
 文字列によらない強制にはサンドボックス（[サンドボックス](/claude-code-deep-dive/ja/settings/sandbox/)）、コマンド全体を独自に検査するには PreToolUse フックを使います。
 
-- 組み込みの読み取り専用コマンドは全モードで確認なしに動きます: `ls`・`cat`・`echo`・`pwd`・`head`・`tail`・`grep`・`find`・`wc`・`which`・`diff`・`stat`・`du`・`cd`・読み取り専用の `git` など。一覧は変更できず、確認させたいときは ask か deny を足します。
+### 組み込みの読み取り専用コマンド
 
-- Manual mode でも確認になる例外:
+- `ls`・`cat`・`echo`・`pwd`・`head`・`tail`・`grep`・`find`・`wc`・`which`・`diff`・`stat`・`du`・`cd`・読み取り専用の `git` などは、作業ディレクトリ内のパスなら確認なしで動きます。
+- 確認させたいときは ask ルールを足します。auto mode では分類器の審査を待つことがあります。
+- Agent SDK のアプリと Claude Code GitHub Actions では、`$` や角括弧などのシェル構文を含む読み取り専用コマンドに、アプリの許可か `Bash` の allow ルールが必要です（v2.1.347 以降）。
 
-  - 書き込み可能なフラグを持つコマンド（`find`・`sort`・`sed`・`git`）と引用符なしの glob
-  - 別デーモンを指す `docker`（`-H`・`--context`）、`file -m`/`-f`、`e` オプションつきの `ps`（`ps auxe`）、`which -i`
-  - Windows の UNC パス、`PATH`・`IFS` の変更、解析できないコマンド、10,000 文字を超えるコマンド
-  - 別ディレクトリへの `cd` と `git` の組み合わせ（フック実行の恐れ）、解決先が曖昧な `cd` とリダイレクトの組み合わせ（`/dev/null` を除く）
+Manual mode でも確認になる例外:
+
+- 作業ディレクトリ外のパス
+- 書き込み可能なフラグを持つコマンド（`find`・`sort`・`sed`・`git`）と引用符なしの glob。`ls *.ts` や `head src/*.py` は確認なしで動く
+- 別デーモンを指す `docker`（`-H`・`--context`）、`file -m`/`-f`、`e` オプションとして働く引数つきの `ps`（`ps auxe`・`ps aux -e`）、`which -i`・`which --read-functions`
+- Windows の UNC パス、`PATH`・`IFS` などの特別な変数の変更、解析できないコマンド、10,000 文字を超えるコマンド
+- 別ディレクトリへの `cd` と `git` の組み合わせ（フック実行の恐れ）、解決先が曖昧な `cd` とリダイレクトの組み合わせ（`/dev/null` を除く）
+- 先に `cd` で入った別リポジトリでの `git`（v2.1.325 以降）。`permissions.additionalDirectories` に足しても残る
+- 信頼がリポジトリ内のフォルダだけにあるときの `git status`・`diff`・`log`（v2.1.349 以降）。リポジトリの最上位を信頼するか `--add-dir` で足す。auto mode は対象外
 
 <div class="src">
-  出典: [permissions#bash-rule-limits](https://code.claude.com/docs/en/permissions#bash-rule-limits) · [#read-only-commands](https://code.claude.com/docs/en/permissions#read-only-commands)
+  出典: [permissions#bash-rule-limits](https://code.claude.com/docs/en/permissions#bash-rule-limits) · [#read-only-commands](https://code.claude.com/docs/en/permissions#read-only-commands) · changelog 2.1.325, 2.1.347, 2.1.349
 </div>
 
 <span id="ch22-bash-redirect" />
@@ -292,11 +310,11 @@ Bash ルールは Claude が書いたコマンド文字列に一致します。�
 - `<` の読み込み元は Read ルールと作業ディレクトリで検査します（v2.1.257 以降）。glob や、同じコマンド内の `cd` の後の相対パスは allow があっても承認が必要です。
 - `/dev/null`、`2>&1`・`<&3`、ヒアドキュメントとヒアストリングは検査しません。
 - `tee` の書き込み先も同じく検査します（`make | tee build.log` を含む。v2.1.269 以降）。
-- Read・Edit の deny は `cat`・`head`・`tail`・`sed`・`tee` と リダイレクト先にも効きます。`grep -r pattern .` やファイルを自分で開くスクリプトには効きません。
+- Read・Edit の deny は `cat`・`head`・`tail`・`sed`・`tee` とリダイレクト先にも効きます。`grep -r pattern .` やファイルを自分で開くスクリプトには効きません。
 
 ### URL を絞るルールは壊れやすい
 
-`Bash(curl http://github.com/ *)` は次の形に一致しません。
+allow ルール `Bash(curl http://github.com/*)` は次の形を承認しません。
 
 - URL の前のオプション: `curl -X GET http://github.com/...`
 - 別のプロトコル: `curl https://github.com/...`
@@ -329,7 +347,8 @@ docs の推奨は、`curl`・`wget` を deny し、`WebFetch(domain:github.com)`
 
 - gitignore の構文です。`/Users/alice/file` は絶対パスではありません。絶対パスは `//` で書きます。user 設定の `Read(/secrets/**)` が止めるのは `~/.claude/secrets/**` です。
 - Windows のパスは `/c/Users/alice` の形に直して照合します。全ドライブは `//**/.env` です。
-- `Edit` ルールはすべての編集ツールに効きます。`Read` の deny は Grep・Glob・`@` メンション・IDE の選択範囲・貼り付けた画像パス・`@` したディレクトリの一覧にも、できる範囲で適用されます。
+- local 設定のルールは、ファイルの保存先であるリポジトリルートではなく、セッションの主作業ディレクトリを基準に解決されます。
+- `Edit` ルールはすべての編集ツールに効きます。`Read` の deny は Grep・Glob・`@` メンション・IDE の選択範囲にも、できる範囲で適用されます。貼り付けた画像パスと、`@` したディレクトリの一覧は v2.1.290 以降で対象です。
 - `Read` の deny は同じパスの Edit・Write（新規作成を含む）も止めますが、NotebookEdit は止めません。`Edit` の deny も足します。
 - `Write(path)`・`Glob(path)`・`Grep(path)`・`NotebookEdit(path)`・`MultiEdit(path)` は受け付けられますが、一致しません。`Edit(...)` か `Read(...)` で書きます。
 
@@ -347,7 +366,7 @@ docs の推奨は、`curl`・`wget` を deny し、`WebFetch(domain:github.com)`
 
 ## パスの深さ・`!` 否定・symlink・ネットワークパス
 
-- ファイル名だけのパターンはどの深さにも一致します（`Read(.env)` ≡ `Read(**/.env)`）。
+- ファイル名だけのパターンはどの深さにも一致します（`Read(.env)` ≡ `Read(**/.env)`）。起点は、カレントディレクトリに加えて、起動したディレクトリと各追加ディレクトリです（v2.1.325 以降）。
 - ディレクトリ 1 段の相対パターンは種類で深さが変わります。
 
 | ルール                         | `src/app.ts` | `vendor/pkg/src/lib.js` |
@@ -358,21 +377,24 @@ docs の推奨は、`curl`・`wget` を deny し、`WebFetch(domain:github.com)`
 | `Edit(**/src/**)`              | 一致         | 一致                    |
 
 - `!` 否定（deny・ask のみ）は、同じ出所の前にある `path`・`./path` ルールから除外します。`Read(*.env)` の後の `Read(!sample.env)` など。一覧の最初に置いた `!` ルール、`/`・`~/`・`//` アンカーのルール、丸ごと止めたディレクトリの内側には効きません。
-- 確認から保存したパスは `[`・`]`・`*` がエスケープされます。括弧はそのままです（`Edit(./Finance (2024)/**)`）。
+- 括弧は文字どおりに書きます（`Edit(./Finance (2024)/**)`）。gitignore のパターンとして使えないパスの allow は、何も承認しません。
 
 ### symlink
 
 - allow は要求パスと解決先の両方が一致したときだけ効きます。deny はどちらかが一致すれば効きます。
 - 例: `Read(./project/**)` を allow、`Read(~/.ssh/**)` を deny のとき、`~/.ssh/id_rsa` を指す `./project/key` は拒否されます。
 - symlink のディレクトリ経由で書いた deny・ask は実体の場所にも効きます（v2.1.268 以降）。macOS の `Read(//etc/**)` は `/private/etc/hosts` も止めます。
+- `@` メンション・貼り付けた画像・変更後に読み直すファイル・IDE の選択範囲も、名前のパスか解決先が `Read` の deny に一致すると会話に入りません。プロジェクトの外を指す symlink の `@` メンションも省かれることがあり、リンク先への `Read` の allow で添付できます（v2.1.354 以降）。
 - 書き込み先そのものが symlink なら、Edit・Write は拒否してリンク先へ誘導します。
+- 途中のディレクトリが symlink で、解決先が作業ディレクトリの外にある書き込みは、`acceptEdits` では自動承認されません。auto mode では、allow ルールに一致しない限り分類器ではなく確認になります。
 
 ### ネットワークパス
 
-- UNC（`\\server\share\file`）や `/net/...` の読み取りは常に確認します（v2.1.292 以降）。allow ルール、フックの `"allow"`、auto mode では省略されず、`dontAsk` では拒否、`bypassPermissions` では実行されます。
+- UNC（`\\server\share\file`）や `/net/...` の読み取りは常に確認します（v2.1.292 以降）。allow ルール、フックの `"allow"`、auto mode では省略されず、`dontAsk` では拒否されます。`bypassPermissions` と、bypass が使える対話ターミナルの plan mode では確認なしで実行されます。
+- ネットワークパスの大半は作業ディレクトリに追加できません。Windows ではドライブ文字に割り当てて `--add-dir` で渡し、macOS・Linux ではローカルのパスにマウントします。
 
 <div class="src">
-  出典: [permissions#how-deep-a-pattern-matches](https://code.claude.com/docs/en/permissions#how-deep-a-pattern-matches) · [#special-characters-and-negation](https://code.claude.com/docs/en/permissions#special-characters-and-negation) · [#symlinks](https://code.claude.com/docs/en/permissions#symlinks) · [#network-paths](https://code.claude.com/docs/en/permissions#network-paths)
+  出典: [permissions#how-deep-a-pattern-matches](https://code.claude.com/docs/en/permissions#how-deep-a-pattern-matches) · [#special-characters-and-negation](https://code.claude.com/docs/en/permissions#special-characters-and-negation) · [#symlinks](https://code.claude.com/docs/en/permissions#symlinks) · [#network-paths](https://code.claude.com/docs/en/permissions#network-paths) · changelog 2.1.325, 2.1.354
 </div>
 
 <span id="ch22-webfetch-mcp" />
@@ -388,16 +410,20 @@ docs の推奨は、`curl`・`wget` を deny し、`WebFetch(domain:github.com)`
 | `WebFetch`           | 確認なしで取得。サンドボックスの到達先は変えない | ツールを外す。サンドボックスは変えない               |
 | `WebFetch(domain:*)` | 確認なしで取得し、サンドボックスも全ホストへ     | ツールを残して毎回拒否。サンドボックスも全ホスト不可 |
 
+- `domain:` つきのルールは、サンドボックスの許可・拒否ドメインにも加わります。
+- managed 専用の `permissions.webFetchAllowRulesSkipAsk` を有効にすると、allow したサイトは、ほかの全サイトを確認させる ask ルールがあっても確認なしで取得します（changelog 2.1.345。設定リファレンスには載っていません）。
+
 artifact の読み取りは、`claude.ai` か `*.claudeusercontent.com` を含む `domain:` ルールが対象です。素の `WebFetch` ルールは効きません（v2.1.268 以降）。
 
 - `mcp__puppeteer` と `mcp__puppeteer__*` はサーバーの全ツール、`mcp__puppeteer__puppeteer_navigate` は 1 ツールに一致します。
 - サーバー名の `.` や空白は `_` になります（`my.server` → `mcp__my_server__*`）。プラグインのサーバーは `mcp__plugin_my-plugin_database-tools__*` の形です。claude.ai のコネクタは `mcp__claude_ai_<server>__<tool>` です。
 - 名前に `__` を含むか `_` で終わるサーバー（`reports__v2`）を allow するには `mcp__reports__v2__*` と全名で書きます。deny・ask では短い `mcp__reports` もそのサーバーを覆います。
+- MCP ツールの allow に指定子（括弧）を付けると、どの呼び出しにも一致しません。
 - 組織が `ask` にしたコネクタツールは allow が効かず、auto や bypass でも毎回確認します。`dontAsk` では拒否です。
 - Cowork では、ツール全体を指定した `Bash`・`WebFetch` の deny が `mcp__workspace__bash`・`mcp__workspace__web_fetch` にも効きます。allow は引き継がれません。
 
 <div class="src">
-  出典: [permissions#webfetch](https://code.claude.com/docs/en/permissions#webfetch) · [#allow-or-deny-every-fetch](https://code.claude.com/docs/en/permissions#allow-or-deny-every-fetch) · [#mcp](https://code.claude.com/docs/en/permissions#mcp)
+  出典: [permissions#webfetch](https://code.claude.com/docs/en/permissions#webfetch) · [#allow-or-deny-every-fetch](https://code.claude.com/docs/en/permissions#allow-or-deny-every-fetch) · [#mcp](https://code.claude.com/docs/en/permissions#mcp) · changelog 2.1.345
 </div>
 
 <span id="ch22-agent-skill-cd" />
@@ -417,7 +443,8 @@ artifact の読み取りは、`claude.ai` か `*.claudeusercontent.com` を含�
 
 - `Skill` で全 Skill、`Skill(commit)` で完全一致、`Skill(review-pr *)` で引数つきの前方一致です。allow は Skill 自身の名前にだけ一致します。
 - deny は別名でも効きます。`Skill(review)` は `/code-review` も止め、`Skill(deploy)` は入れ子の `apps/web:deploy` も止めます（v2.1.260 以降）。`Skill(skill:deploy)` は表示名を含むすべての名前に一致します。
-- claude.ai から同期した Skill の承認は `Skill(anthropic-skills:pdf)` のように予約名前空間で書きます。
+- claude.ai から同期した Skill の承認は `Skill(anthropic-skills:pdf)` のように予約名前空間で書きます。全件は `Skill(anthropic-skills *)` です。
+- MCP サーバーの Skill は `Skill(mcp__docs__*)` のようにサーバー単位で書きます（v2.1.331 以降）。allow は user・managed の設定に置きます。コネクタ・`.mcp.json`・プラグインのサーバーには allow が効きません。
 
 ### Cd（ユーザーの `/cd` 用）
 
@@ -433,7 +460,57 @@ artifact の読み取りは、`claude.ai` か `*.claudeusercontent.com` を含�
 | `Cd(**/node_modules)` | 任意の深さの `node_modules` | `node_modules/pkg`         |
 
 <div class="src">
-  出典: [permissions#agent-subagents](https://code.claude.com/docs/en/permissions#agent-subagents) · [#cd](https://code.claude.com/docs/en/permissions#cd) · [skills#restrict-claude's-skill-access](https://code.claude.com/docs/en/skills#restrict-claude%E2%80%99s-skill-access)
+  出典: [permissions#agent-subagents](https://code.claude.com/docs/en/permissions#agent-subagents) · [#cd](https://code.claude.com/docs/en/permissions#cd) · [skills#restrict-claude's-skill-access](https://code.claude.com/docs/en/skills#restrict-claude%E2%80%99s-skill-access) · [mcp#block-a-servers-skills-or-ask-first](https://code.claude.com/docs/en/mcp#block-a-servers-skills-or-ask-first)
+</div>
+
+<span id="ch22-deny-instead" />
+
+## 確認の代わりに拒否する `denyInsteadOfPrompting`
+
+確認に答える人がいないセッションを止めずに進めるキーです（v2.1.319 以降）。確認を待つはずの呼び出しを拒否し、ターンは続きます。
+
+```json title="~/.claude/settings.json"
+{
+  "permissions": {
+    "defaultMode": "auto",
+    "denyInsteadOfPrompting": true
+  }
+}
+```
+
+- 効くのは user・managed・`--settings` の `true` だけです。リポジトリの設定では有効になりません。
+- `-p`、対話ターミナル、VS Code 拡張、Desktop のローカルセッションと SSH セッション、サブエージェント、エージェントチームに適用されます。
+- allow ルール、パーミッションモード、auto mode の分類器が承認した呼び出しは実行されます。残りの大半を許可するには `PermissionRequest` フックで答えます。
+- `dontAsk` は独立したモードです。このキーは現在のモードと組み合わせて使います。
+- 1 回の `-p` だけに効かせるときは `--permission-prompts none` を使います（[パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/#ch23-dontask-headless)）。
+
+| 一緒に止まるもの                          | 動作                                                                                                                          |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 質問と計画のツール                        | `AskUserQuestion`・`EnterPlanMode`・`ExitPlanMode` を外す。plan mode のセッションは自力で抜けられない。チームメイトは計画のツールを保つ |
+| MCP の elicitation                        | `Elicitation` フックが答えない限り取り消す                                                                                    |
+| `canUseTool`・`--permission-prompt-tool`  | 問い合わせない                                                                                                                |
+| auto mode の分類器の課金通知              | ダイアログを出さず、その要求が要る操作を拒否する                                                                              |
+
+- 信頼ダイアログと、project の MCP サーバーの承認は待ち続けます。先に答えてからセッションを離れます。
+- 拒否文は `Permission for this tool use was denied. It requires approval, and this session has no approval surface` で始まることがあります。
+- auto mode では、分類器のブロックか安全確認の拒否が 20 回続くと `20 actions were refused and no work went ahead in between, so Claude stopped.` を出してターンを終えます。`-p` は `error_during_execution` を返します。
+
+<div class="src">
+  出典: [settings-reference#permissions-denyinsteadofprompting](https://code.claude.com/docs/en/settings-reference#permissions-denyinsteadofprompting) · [permissions#permission-modes](https://code.claude.com/docs/en/permissions#permission-modes)
+</div>
+
+<span id="ch22-sandbox" />
+
+## サンドボックスとの組み合わせ
+
+- 権限ルールは「どのツールを使えるか」を、サンドボックスは「シェルコマンドがどこに届くか」を決めます。Claude Code は、サンドボックス設定のパス・ドメインと権限ルールのものを合わせて適用します。
+- `sandbox.autoAllowBashIfSandboxed` を `true` にすると、サンドボックス内の Bash は確認なしで動きます。素の `Bash`・`Bash(*)` の ask ルールも省かれます。
+- `Bash(git push *)` のように範囲を絞った ask ルールは確認を出します。`excludedCommands` などサンドボックス外で動くコマンドには、素の `Bash` の ask が効きます。
+- plan mode ではこの省略が効きません。素の `Bash` の ask があると、読み取り専用のコマンドも確認になります。
+- auto mode でも `autoAllowBashIfSandboxed` は承認しません（v2.1.345 以降）。素の `Bash` の ask はすべての Bash に効くので、分類器に任せるときはルールを外すか絞ります。
+
+<div class="src">
+  出典: [permissions#how-permissions-interact-with-sandboxing](https://code.claude.com/docs/en/permissions#how-permissions-interact-with-sandboxing) · changelog 2.1.345
 </div>
 
 <span id="ch22-workdirs" />
@@ -441,27 +518,35 @@ artifact の読み取りは、`claude.ai` か `*.claudeusercontent.com` を含�
 ## 作業ディレクトリと外部アクセスの遮断
 
 - 起動したディレクトリが主作業ディレクトリです。広げるには `--add-dir <path>`（起動時）、`/add-dir`（セッション中）、`permissions.additionalDirectories`（設定）を使います。追加先にも同じルールが効きます。
-- 追加ディレクトリはファイルへのアクセスを広げるだけです。設定の読み込み元になるのは `--add-dir`・`/add-dir` の場合だけで、`permissions.additionalDirectories` では何も読みません。
+- 信頼していないフォルダを対話ターミナルの `--add-dir`・`/add-dir` で足すと、先に信頼を確認します（v2.1.326 以降）。
+- 追加ディレクトリはファイルへのアクセスを広げるもので、`.claude/` の設定の大半は読みません。例外は次の表です。`--add-dir`・`/add-dir` と、Agent SDK が渡すディレクトリに当てはまります。
 
 | `--add-dir` 先の設定                   | 読み込み                                                    |
 | -------------------------------------- | ----------------------------------------------------------- |
 | `.claude/skills/`                      | する（ライブリロードあり）                                  |
 | `.claude/commands/`・`.claude/agents/` | する（ライブリロードなし）                                  |
 | `.claude/settings*.json`               | `enabledPlugins` と `extraKnownMarketplaces` のみ           |
-| CLAUDE.md・`.claude/rules/`            | `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` のときのみ |
+| CLAUDE.md・`.claude/rules/`・`CLAUDE.local.md` | `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` のときのみ |
+
+- `permissions.additionalDirectories` に書いたディレクトリから Skill・コマンド・サブエージェントを読むには、`.claude/settings.local.json` に書きます（v2.1.349 以降）。プロジェクトが git リポジトリにあり、git がこのファイルを追跡したことがなく、両方のフォルダを信頼していることが条件です。
+- 主作業ディレクトリのサブディレクトリを `/add-dir` に渡すと、作業ディレクトリは増やさず、その Skill・コマンド・サブエージェントをセッション中だけ読みます（v2.1.257 以降）。
 
 ### 外部の読み書きを止めるキー
 
-- `permissions.blockReadsOutsideWorkingDirectories`（v2.1.257 以降）: Read・Grep・Glob・LSP が作業ディレクトリ外を拒否します。`bypassPermissions` を含む全モードで効きます。
+- `permissions.blockReadsOutsideWorkingDirectories`（v2.1.257 以降）: Read・Grep・Glob・LSP が作業ディレクトリ外を拒否します。`bypassPermissions` を含む全モードで効きます。`~/.claude/` の Skill・プラグイン・ルールなど、Claude Code 自身が要るファイルは読めます。
 - `permissions.blockWritesOutsideWorkingDirectories`（v2.1.314 以降）: Write・Edit・NotebookEdit が外を拒否します。シェル・MCP・フックは制限しません。`EnterWorktree`・`ExitWorktree` も外します。managed の `permissions` を読めない間は既定で有効です。
-- どちらもどのファイルの `true` でも有効になり、リポジトリは自分には有効にできても、ユーザーの設定を解除できません。通すには作業ディレクトリに追加します。
+- どちらもどのファイルの `true` でも有効になり、リポジトリは自分には有効にできても、ユーザーの設定を解除できません。
+- 特定のディレクトリを通すには、`/add-dir`・`--add-dir` か、user・managed の `additionalDirectories` で作業ディレクトリに足します。allow ルールでは通せず、リポジトリの設定だけで足したディレクトリは数えません。
+- 解除するには、設定したすべてのファイルからキーを消し、動いているセッションを再起動します。
 
 ### `/cd <path>`
 
-- 会話を保ったまま主作業ディレクトリを移し、移動先の project 設定・フック・`.mcp.json`・Skill・サブエージェント・`env` をすぐ適用します（v2.1.246 以降）。信頼の確認には、有効になる allow ルール・ディレクトリ・フックが並びます。
+- 会話を保ったまま主作業ディレクトリを移し、移動先の project 設定・フック・`.mcp.json`・プラグイン・Skill・サブエージェント・`env` をすぐ適用します（v2.1.246 以降）。
+- 移動前の project・local スコープの MCP サーバーは切断されます。`--add-dir`・`/add-dir` で足したディレクトリは残り、前のディレクトリの設定で足した分は入れ替わります。
+- 信頼していない移動先では、有効になる allow ルール・追加ディレクトリ・フック・ヘルパーコマンドを信頼の確認に並べます。
 
 <div class="src">
-  出典: [permissions#working-directories](https://code.claude.com/docs/en/permissions#working-directories) · [#additional-directories-grant-file-access-not-configuration](https://code.claude.com/docs/en/permissions#additional-directories-grant-file-access-not-configuration) · [#move-the-session-to-another-directory](https://code.claude.com/docs/en/permissions#move-the-session-to-another-directory) · [settings-reference](https://code.claude.com/docs/en/settings-reference#permissions-blockreadsoutsideworkingdirectories)
+  出典: [permissions#working-directories](https://code.claude.com/docs/en/permissions#working-directories) · [#additional-directories-grant-file-access-not-configuration](https://code.claude.com/docs/en/permissions#additional-directories-grant-file-access-not-configuration) · [#move-the-session-to-another-directory](https://code.claude.com/docs/en/permissions#move-the-session-to-another-directory) · [#load-skills-from-a-listed-directory](https://code.claude.com/docs/en/permissions#load-skills-from-a-listed-directory) · [settings-reference#permissions-blockreadsoutsideworkingdirectories](https://code.claude.com/docs/en/settings-reference#permissions-blockreadsoutsideworkingdirectories) · [#permissions-blockwritesoutsideworkingdirectories](https://code.claude.com/docs/en/settings-reference#permissions-blockwritesoutsideworkingdirectories) · changelog 2.1.326, 2.1.349
 </div>
 
 <span id="ch22-trust" />
@@ -469,7 +554,10 @@ artifact の読み取りは、`claude.ai` か `*.claudeusercontent.com` を含�
 ## ワークスペース信頼とリポジトリが持ち込む設定
 
 - project の `permissions.allow` と `additionalDirectories` は、信頼ダイアログを受け入れた後にだけ適用されます。deny と ask は制限だけなので常に効きます。
-- 信頼はリポジトリでは git ルート（worktree ならメインのチェックアウト）、外では起動ディレクトリで記録されます。ホームディレクトリではそのセッション限りです。
+- 信頼はリポジトリでは git ルート（worktree ならメインのチェックアウト）、外では起動ディレクトリで記録されます。中に入れ子になった別のリポジトリ（submodule や clone）には及びません。ホームディレクトリではそのセッション限りです。
+- 信頼したフォルダのファイルは、フックや `apiKeyHelper` などを通じてコマンドを実行できます。docs は、他人のリポジトリを信頼する前に、サブディレクトリを含む `.claude/` と `.mcp.json` を読むよう勧めています。
+- VS Code 拡張は `Trust this folder in Claude Code?` のダイアログで同じ信頼を確認します。
+- バックグラウンドセッションも起動時に信頼を確認します。ダイアログを出せないスクリプトからの `claude --bg` は `Workspace not trusted` で終了します。
 - `-p` と SDK はダイアログを出しません。親フォルダを信頼しても、project の `permissions.allow` と `additionalDirectories` には数えません。
 - `.claude/settings.local.json` が git で追跡されているか `.claude` が symlink なら、リポジトリ由来として信頼まで保留されます。
 - 手動で信頼するには `~/.claude.json` の `projects["<path>"].hasTrustDialogAccepted` を `true` にします。
@@ -478,10 +566,10 @@ artifact の読み取りは、`claude.ai` か `*.claudeusercontent.com` を含�
 
 | リポジトリが持ち込むもの                                              | 親フォルダだけ信頼         | `-p`・SDK（未信頼）                                       |
 | --------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------- |
-| 設定のフック、`env`、`apiKeyHelper`、project Skill の `allowed-tools` | 使う                       | 使う                                                      |
+| 設定のフック、`env`、`apiKeyHelper`、project Skill の `allowed-tools`・フック | 使う                       | 使う                                                      |
 | `permissions.allow`・`additionalDirectories`                          | ダイアログ承認まで使わない | 使わない。stderr に `this workspace has not been trusted` |
-| サブエージェント frontmatter のフック、`extraKnownMarketplaces`       | 使わない                   | 使わない                                                  |
-| `.mcp.json` のサーバー                                                | 接続前に確認               | 確認なしで接続                                            |
+| サブエージェント frontmatter のフックと `mcpServers`、project の `@skills-dir` プラグイン、`extraKnownMarketplaces` | 使わない                   | 使わない                                                  |
+| `.mcp.json` のサーバー                                                | 接続前に確認。リポジトリ自身の承認は数えない | 確認なしで接続                                            |
 | `.mcp.json` の `headersHelper`                                        | 承認まで実行しない         | 実行しない                                                |
 
 <div class="src">
