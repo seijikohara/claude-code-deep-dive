@@ -26,6 +26,7 @@ import { version } from "../../../../version.mjs";
 - Advisor（`/advisor`、`--advisor`、`advisorModel`）（[Advisor](/claude-code-deep-dive/ja/fundamentals/advisor/)）。2027 年 1 月に停止
 - MCP の SSE トランスポート（[MCP](/claude-code-deep-dive/ja/extensions/mcp/)）
 - マーケットプレイスの `claude-community` と `claude-code-plugins`（[マーケットプレイス](/claude-code-deep-dive/ja/extensions/marketplaces/)）
+- プラグインの `agent` 設定（[プラグイン](/claude-code-deep-dive/ja/extensions/plugins/)）
 - `--remote`（`--cloud` の旧名）（[クラウドセッション](/claude-code-deep-dive/ja/platforms/cloud/)）
 
 ### <Badge text="Preview" variant="tip" size="small" class="badge preview" />
@@ -37,6 +38,7 @@ import { version } from "../../../../version.mjs";
 - クラウドのスケジュール実行（[スケジュール実行](/claude-code-deep-dive/ja/parallel/scheduling/)）
 - Opus 5 の fast mode（[Fast mode](/claude-code-deep-dive/ja/fundamentals/fast-mode/)）
 - PowerShell ツール（[組み込みツール](/claude-code-deep-dive/ja/settings/tools/)）
+- `@anthropic-ai/sandbox-runtime`（[サンドボックス](/claude-code-deep-dive/ja/settings/sandbox/)）。ドキュメントの表記は「beta research preview」
 
 ### <Badge text="Removed" variant="danger" size="small" class="badge removed" />
 
@@ -47,7 +49,7 @@ import { version } from "../../../../version.mjs";
 - OTel の `claude_code.safety_event`（2.1.312 で送信停止）（[監視・コスト・分析](/claude-code-deep-dive/ja/enterprise/monitoring-costs/)）
 
 <div class="src">
-  出典: 各機能ページの現在の表記 — [agent-teams](https://code.claude.com/docs/en/agent-teams) · [code-mode](https://code.claude.com/docs/en/code-mode) · [hooks](https://code.claude.com/docs/en/hooks) · [settings-reference](https://code.claude.com/docs/en/settings-reference) · [advisor](https://code.claude.com/docs/en/advisor) · [mcp](https://code.claude.com/docs/en/mcp) · [cli-reference](https://code.claude.com/docs/en/cli-reference) · [agent-view](https://code.claude.com/docs/en/agent-view) · [channels](https://code.claude.com/docs/en/channels) · [fullscreen](https://code.claude.com/docs/en/fullscreen) · [ultrareview](https://code.claude.com/docs/en/ultrareview) · [routines](https://code.claude.com/docs/en/routines) · [fast-mode](https://code.claude.com/docs/en/fast-mode) · [tools-reference](https://code.claude.com/docs/en/tools-reference) · [plugins/anthropic-marketplaces](https://code.claude.com/docs/en/plugins/anthropic-marketplaces) · [commands](https://code.claude.com/docs/en/commands) · [monitoring-usage](https://code.claude.com/docs/en/monitoring-usage) · changelog 2.1.198, 2.1.219, 2.1.312, 2.1.349
+  出典: 各機能ページの現在の表記 — [agent-teams](https://code.claude.com/docs/en/agent-teams) · [code-mode](https://code.claude.com/docs/en/code-mode) · [hooks](https://code.claude.com/docs/en/hooks) · [settings-reference](https://code.claude.com/docs/en/settings-reference) · [advisor](https://code.claude.com/docs/en/advisor) · [mcp](https://code.claude.com/docs/en/mcp) · [cli-reference](https://code.claude.com/docs/en/cli-reference) · [agent-view](https://code.claude.com/docs/en/agent-view) · [channels](https://code.claude.com/docs/en/channels) · [fullscreen](https://code.claude.com/docs/en/fullscreen) · [ultrareview](https://code.claude.com/docs/en/ultrareview) · [routines](https://code.claude.com/docs/en/routines) · [fast-mode](https://code.claude.com/docs/en/fast-mode) · [tools-reference](https://code.claude.com/docs/en/tools-reference) · [plugins/anthropic-marketplaces](https://code.claude.com/docs/en/plugins/anthropic-marketplaces) · [commands](https://code.claude.com/docs/en/commands) · [monitoring-usage](https://code.claude.com/docs/en/monitoring-usage) · [sandbox-environments](https://code.claude.com/docs/en/sandbox-environments) · changelog 2.1.198, 2.1.219, 2.1.312, 2.1.323, 2.1.349
 </div>
 
 <span id="ch62-board-2" />
@@ -56,7 +58,7 @@ import { version } from "../../../../version.mjs";
 
 ### <Badge text="Beta" variant="note" size="small" class="badge beta" />
 
-- PR Steward、Claude Approvals、`/eval-builder`（[Claude Ship](/claude-code-deep-dive/ja/automation/claude-ship/)）。Team・Enterprise が対象
+- PR Steward、Claude Approvals、`/eval-builder`（[Claude Ship](/claude-code-deep-dive/ja/automation/claude-ship/)）。PR Steward と Claude Approvals は Team・Enterprise が対象
 - `/big-bets`（[クラウドセッション](/claude-code-deep-dive/ja/platforms/cloud/)）
 - Projects（[Projects・Slack・Claude Tag](/claude-code-deep-dive/ja/platforms/projects-slack-tag/)）
 - セルフホスト環境とセルフホスト Agent Proxy（[セルフホスト環境](/claude-code-deep-dive/ja/platforms/self-hosted/)）

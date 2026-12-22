@@ -9,6 +9,8 @@ import { Badge } from "@astrojs/starlight/components";
 
 ドキュメント、changelog、2.1.354 の実機（`--help`・init イベント・実行結果）の記述が一致しなかった項目と、本資料での判定の一覧です。判定の基本は「新しく明示的な changelog が古いドキュメントより優先」「実機の観察が strings からの推測より優先」です。
 
+best-practices ページと、Anthropic のブログ・開発者向けドキュメントとの食い違いは [やめてよい習慣](/claude-code-deep-dive/ja/guide/stop-doing/) にあります。
+
 <span id="ch67-models-permissions" />
 
 ## 動作の説明が異なる項目: 権限・セッション
@@ -27,7 +29,7 @@ import { Badge } from "@astrojs/starlight/components";
 | <span class="undocumented">`fable[1m]`</span> | エイリアスの表に載せるのは `sonnet[1m]` と `opus[1m]` だけ | 実機は `fable[1m]` を受け付け、`claude-fable-5-2` に解決した | 受け付けるが効果なし。<Badge text="Undocumented" variant="default" size="small" class="badge undocumented" />（[モデル選択](/claude-code-deep-dive/ja/fundamentals/models/)） |
 
 <div class="src">
-  出典: [permission-modes](https://code.claude.com/docs/en/permission-modes) · [permissions](https://code.claude.com/docs/en/permissions) · [goal](https://code.claude.com/docs/en/goal) · [claude-code-on-the-web](https://code.claude.com/docs/en/claude-code-on-the-web) · [remote-control](https://code.claude.com/docs/en/remote-control) · [code-mode](https://code.claude.com/docs/en/code-mode) · [workflows](https://code.claude.com/docs/en/workflows) · [claude-tag/users/models](https://claude.com/docs/claude-tag/users/models) · [model-config](https://code.claude.com/docs/en/model-config) · changelog 2.1.283, 2.1.284, 2.1.339, 2.1.340, 2.1.347, 2.1.352, 2.1.354 · 実機確認 2.1.354
+  出典: [permission-modes](https://code.claude.com/docs/en/permission-modes) · [permissions](https://code.claude.com/docs/en/permissions) · [goal](https://code.claude.com/docs/en/goal) · [claude-code-on-the-web](https://code.claude.com/docs/en/claude-code-on-the-web) · [remote-control](https://code.claude.com/docs/en/remote-control) · [code-mode](https://code.claude.com/docs/en/code-mode) · [workflows](https://code.claude.com/docs/en/workflows) · [claude-tag/concepts/for-claude-code-users](https://claude.com/docs/claude-tag/concepts/for-claude-code-users) · [model-config](https://code.claude.com/docs/en/model-config) · changelog 2.1.283, 2.1.284, 2.1.339, 2.1.340, 2.1.347, 2.1.352, 2.1.354 · 実機確認 2.1.354
 </div>
 
 <span id="ch67-cli-commands" />
@@ -36,8 +38,8 @@ import { Badge } from "@astrojs/starlight/components";
 
 | 項目 | ドキュメント | changelog・実機 | 判定（詳細の章） |
 | --- | --- | --- | --- |
-| `--help` に行がないフラグ | `--advisor`、`--permission-prompt-tool`、`--exec`、`--teammate-mode`、`--channels`、`--append-subagent-system-prompt` を記載 | `--help` に専用の行がない | docs の記載が事実（[CLI フラグとサブコマンド全件](/claude-code-deep-dive/ja/appendix/cli/)） |
-| <span class="undocumented">`--file <specs...>`</span> | 記載なし | `--help` に記載あり | <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" />（[CLI フラグとサブコマンド全件](/claude-code-deep-dive/ja/appendix/cli/)） |
+| `--help` に行がないフラグ | `--advisor`、`--permission-prompt-tool`、`--exec`、`--teammate-mode`、`--channels`、`--append-subagent-system-prompt` などを記載。`--help` は全フラグを載せないとも説明 | `--help` に専用の行がない | docs の記載が事実（[CLI フラグとサブコマンド全件](/claude-code-deep-dive/ja/appendix/cli/)） |
+| <span class="undocumented">`--file <specs...>`・`--brief`</span> | 記載なし | `--help` に記載あり | <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" />（[CLI フラグとサブコマンド全件](/claude-code-deep-dive/ja/appendix/cli/)） |
 | 組み込みツールの数 | 表に 60 行（現行 58、削除済み 2） | `-p --safe-mode` の init は 26。うち 1 つは MCP ツール | 不在の理由は docs にある分だけ記載（[組み込みツール](/claude-code-deep-dive/ja/settings/tools/#ch21-init-diff)） |
 | 同梱の Skill の数 | 27（Skill 26、Workflow 1） | init の `skills` は 20 | docs の印で数える（[スラッシュコマンド完全ガイド](/claude-code-deep-dive/ja/operation/commands/)） |
 | `/mcp` の構文 | `/mcp [(reconnect\|enable\|disable) (<server>\|all)]`。サーバー名か `all` を必ず付ける | 実機の usage 行はサーバー名を省ける。2.1.335: 端末で名前を省いた `enable`・`disable` は MCP の画面を開く | スクリプトではサーバー名か `all` を書く（[スラッシュコマンド完全ガイド](/claude-code-deep-dive/ja/operation/commands/#ch12-sources)） |
@@ -85,7 +87,7 @@ import { Badge } from "@astrojs/starlight/components";
 | `CLAUDE_CODE_SHOW_HIDDEN_CHARACTERS` | 2.1.326 | 2.1.353 |
 | `claude mcp add --web` | 2.1.330（Pro・Max・Ultra）、2.1.332（Team・Enterprise） | 2.1.335 |
 | MCP サーバーの Skill | 2.1.331 | 2.1.332 |
-| MCP のファイル転送 | 2.1.333 | 2.1.354（コネクタが渡すファイルの保存） |
+| コネクタへのファイル送信 | 2.1.333 | 2.1.354 |
 | `/access` | 2.1.334 | 2.1.335 |
 | MCP events | 2.1.345 | 2.1.349 |
 | `/eval-builder` | 2.1.346 | 2.1.347 |
