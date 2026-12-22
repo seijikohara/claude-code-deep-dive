@@ -174,8 +174,10 @@ gh api repos/OWNER/REPO/check-runs/CHECK_RUN_ID --jq '
 
 `normal` が Important の件数です。push の前の結果を引き継いだ check run のタイトルは、`Code review skipped — no new changes`（未解決の Important がない）か `Code review not repeated — earlier findings still open` です。後者には件数の行がありません。
 
+`Code review skipped: PR Steward's own push` は、[PR Steward の push のレビューを省く設定](/claude-code-deep-dive/ja/automation/claude-ship/#ship-pr-steward)で省いた check run です。件数は前回のレビューの写しで、修正済みの指摘を含むことがあり、省いたコミットの問題は含みません。マージ前にレビューを必須にするには、このタイトルでジョブを失敗させます。
+
 <div class="src">
-  出典: [code-review](https://code.claude.com/docs/en/code-review) · [code-review-setup](https://code.claude.com/docs/en/code-review-setup) · [code-review-pull-requests](https://code.claude.com/docs/en/code-review-pull-requests)（コマンドは転記） · [#when-a-push-keeps-the-earlier-result](https://code.claude.com/docs/en/code-review-pull-requests#when-a-push-keeps-the-earlier-result) · changelog 2.1.304・2.1.307
+  出典: [code-review](https://code.claude.com/docs/en/code-review) · [code-review-setup](https://code.claude.com/docs/en/code-review-setup) · [code-review-pull-requests](https://code.claude.com/docs/en/code-review-pull-requests)（コマンドは転記） · [#when-a-push-keeps-the-earlier-result](https://code.claude.com/docs/en/code-review-pull-requests#when-a-push-keeps-the-earlier-result) · [code-review-troubleshooting](https://code.claude.com/docs/en/code-review-troubleshooting) · changelog 2.1.304・2.1.307
 </div>
 
 <span id="ch47-review-md" />
@@ -224,6 +226,7 @@ docs の `REVIEW.md` の例の前半です。後半は「Do not report」と「A
 - usage credits でトークン量に応じて組織に課金し、Bedrock などの組織でも Anthropic の請求に載ります。1 回の定額はありません。
 - `claude.ai/analytics/code-review` のリポジトリ別の表にある **Avg $/run** 列から、試験運用で見積もります。費用の CSV は、Code Review の管理者設定の **Download CSV** で書き出せます。
 - 月の上限は `claude.ai/admin-settings/usage` で設定します。設定するまで上限はありません。リポジトリごとの月の上限（全リポジトリの既定値か個別の値）も設定できます（changelog 2.1.354）。
+- PR Steward の push のレビューは、[設定で省けます](/claude-code-deep-dive/ja/automation/claude-ship/#ship-pr-steward)。レビューなしでマージされる条件があるため、先に注意書きを確認します。
 - 上限・組織の上限・残高が尽きるか、残りが 1 回分に満たないとスキップし、PR に理由をコメントします。
 
 <div class="src">

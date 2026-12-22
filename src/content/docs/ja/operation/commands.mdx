@@ -27,7 +27,7 @@ import DataTable from "../../../../components/DataTable.astro";
 
 ### -p セッションの init（実測）
 
-- -p の init: 54（コマンド 34＋Skill 20）。サインインの種類や環境変数で変わります。
+- -p の init: 55（コマンド 35＋Skill 20）。段階的に提供中の `/big-bets` <Badge text="Beta" variant="note" size="small" class="badge beta" /> を含みます。`/big-bets` が届いていないアカウントでは 54 です。サインインの種類や環境変数でも変わります。
 - init はその -p セッションで実行できる正式名だけを列挙し、docs は全サーフェスの全コマンドを列挙します。別名は init に出ません。
 - `terminal_slash_commands` は 4 件（`doctor`・`color`・`focus`・`reload-plugins`）。UI がローカル端末に結び付いた項目で、リモートやモバイルのクライアントがメニューから隠すために使います。
 
@@ -307,7 +307,7 @@ import DataTable from "../../../../components/DataTable.astro";
 | -p での応答 | 意味 | 例 |
 | --- | --- | --- |
 | 実行される | 例のコマンドはモデルのターンを使わない | `/config --help` `/mcp` `/agents` `/model` `/usage` `/output-style` |
-| `/<name> isn't available in this environment.` | 組み込みの名前として認識するが、このセッションでは動かない。ターンを使わない | `/theme` `/permissions` `/resume` `/vim` `/btw` `/voice` `/tui` `/access` `/project` `/tags` `/buddy` `/big-bets` |
+| `/<name> isn't available in this environment.` | 組み込みの名前として認識するが、このセッションでは動かない。ターンを使わない | `/theme` `/permissions` `/resume` `/vim` `/btw` `/voice` `/tui` `/access` `/project` `/tags` `/buddy` |
 | モデルへ渡る | そのセッションのどのコマンドにも一致しない名前。コマンドを実行しなかったという注記付きの通常のプロンプトになる（v2.1.274 以降） | `/pr-comments` `/ultraplan` `/design-login` `/notifications` `/changelog` |
 
 `/changelog` はモデルへ渡りますが、旧名の `/release-notes` は「使えない」のメッセージを返します。スクリプトから呼ぶ前に、init の `slash_commands` に名前があるかを確認してください。
@@ -315,7 +315,7 @@ import DataTable from "../../../../components/DataTable.astro";
 | init の区分 | 名前（init の表記） |
 | --- | --- |
 | Skill | `deep-research` `design-sync` `dataviz` `update-config` `verify` `debug` `code-review` `simplify` `batch` `fewer-permission-prompts` `doctor` `claude-approvals` `loop` `schedule` `eval-builder` `claude-api` `workflow-authoring` `run` `run-skill-generator` `plugin-authoring` |
-| コマンド | `advisor` `agents` `auto-mode-setup` `autocompact` `clear` `color` `compact` `config` `output-style` `context` `effort` `fast` `focus` `heapdump` `init` `mcp` `import` `model` `reload-plugins` `reload-skills` `rename` `ultrareview` `security-review` `usage-credits` `usage` `insights` `recap` `skill-doctor` `goal` `list-agents` `team-onboarding` |
+| コマンド | `advisor` `agents` `auto-mode-setup` `autocompact` `clear` `color` `compact` `config` `output-style` `context` `effort` `fast` `focus` `heapdump` `init` `mcp` `import` `model` `reload-plugins` `reload-skills` `rename` `ultrareview` `security-review` `usage-credits` `usage` `insights` `recap` `skill-doctor` `goal` `list-agents` `team-onboarding` `big-bets` <Badge text="Beta" variant="note" size="small" class="badge beta" /> |
 | 表記が違う | `extra-usage`（`/usage-credits` の旧名） |
 | docs に無い | <span class="undocumented">`__remote-workflow`</span> <span class="undocumented">`workflow-launch-exec`</span> <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" /> |
 
