@@ -1,24 +1,32 @@
 ---
 title: "診断"
-description: "設定が効かないとき、何が読み込まれ、どの値が勝ったかを確かめる手段をまとめます。/status、claude doctor、--debug、--setting-sources による切り分け、--safe-mode と clean-config による再現の順に扱います。"
+description: "設定が効かないとき、何が読み込まれ、どの値が勝ったかを確かめる手段をまとめます。/status、claude doctor、--debug、--setting-sources による切り分け、--safe-mode と clean-config による再現、壊れた ~/.claude.json の復元、メモリ使用量の順に扱います。"
 sidebar:
   order: 27
 ---
 
 import { Badge, Steps } from "@astrojs/starlight/components";
 
-設定が効かないとき、何が読み込まれ、どの値が勝ったかを確かめる手段をまとめます。`/status`、`claude doctor`、`--debug`、`--setting-sources` による切り分け、`--safe-mode` と clean-config による再現の順に扱います。
+設定が効かないとき、何が読み込まれ、どの値が勝ったかを確かめる手段をまとめます。`/status`、`claude doctor`、`--debug`、`--setting-sources` による切り分け、`--safe-mode` と clean-config による再現、壊れた `~/.claude.json` の復元、メモリ使用量の順に扱います。
 
 <span id="ch27-status" />
 
 ## `/status`: 読み込まれた設定ソースを見る
 
 - 設定ダイアログの Status タブを開きます。バージョン、モデル、アカウント、接続状態を表示し、Claude の応答中でも使えます。`/config` は同じダイアログの別タブです。
-- `Setting sources` 行は、このセッションが読んだファイルを並べます（`User settings`、`Project local settings` など）。
+- `Setting sources` 行は、このセッションが読んだファイルを並べます（`User settings`、`Project local settings` など）。空のファイルは出ません。`--settings` で渡した設定は `Command line arguments` と表示します。
 - managed が効いていると `Enterprise managed settings` の後ろの括弧に経路が出ます。
 - 見つかったが選ばれなかった managed ソースは `Skipped sources` 行に出ます（2.1.242 以降）。
-- `Session kind` 行は `interactive` か、背景セッションでは `background job · attached` などです。
-- `Organization policy` 行は、組織ポリシーを読めたかと、その結果を待っている機能（WebFetch など）を示します。
+- 一部だけ適用した managed ソースは `Partly applied sources` 行に出ます（2.1.336 以降）。
+- `Session kind` 行は `interactive` か、背景セッションでは `background job · attached` か `background job · unattended` です。
+- `Organization policy` 行は、組織ポリシーを読めたかと、その結果を待っている機能（WebFetch など）を示します。`Organization configuration` 行の `HIPAA` は、WebFetch などを止める組織の構成です。
+
+`/status` は、次の問題も一覧で示します（changelog）。
+
+- 壊れたエージェント・Skill・コマンド・出力スタイルのファイル、キーバインドのエラー、使えないサンドボックス、無視した権限設定、一致することのないフックの `matcher`（2.1.327 以降）
+- プロバイダや `DISABLE_TELEMETRY` などの環境変数が止めている機能（2.1.326 以降）
+- 送信先のない OpenTelemetry exporter（2.1.328 以降）と、自動更新されない managed マーケットプレイス（2.1.329 以降）
+- 200 行または 25 KB の読み込み上限を超えた `MEMORY.md`（2.1.354 以降。起動時にも警告）
 
 | 括弧内の表示                                | 経路                                             |
 | ------------------------------------------- | ------------------------------------------------ |
@@ -35,30 +43,34 @@ import { Badge, Steps } from "@astrojs/starlight/components";
 :::
 
 <div class="src">
-  出典: [settings#confirm-what-loaded](https://code.claude.com/docs/en/settings#confirm-what-loaded) · [managed-settings#read-the-source-in-/status](https://code.claude.com/docs/en/managed-settings#read-the-source-in-%2Fstatus) · [commands](https://code.claude.com/docs/en/commands)（`/status`）· [tools-reference#webfetch-availability](https://code.claude.com/docs/en/tools-reference#webfetch-availability)
+  出典: [settings#confirm-what-loaded](https://code.claude.com/docs/en/settings#confirm-what-loaded) · [managed-settings#read-the-source-in-/status](https://code.claude.com/docs/en/managed-settings#read-the-source-in-%2Fstatus) · [commands](https://code.claude.com/docs/en/commands)（`/status`）· [tools-reference#webfetch-availability](https://code.claude.com/docs/en/tools-reference#webfetch-availability) · [changelog 2.1.326〜2.1.329, 2.1.354](https://code.claude.com/docs/en/changelog)
 </div>
 
 <span id="ch27-doctor" />
 
 ## `claude doctor` と `/doctor`（実測）
 
-|          | `claude doctor`                                                                                                                            | `/doctor`                                                                   |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| 実行場所 | ターミナル。セッションを開始しない                                                                                                         | セッション内。Skill                                                         |
-| 動作     | 読み取り専用の診断                                                                                                                         | 修正を提案し、確認後に適用                                                  |
-| 対象     | インストール、自動更新、managed の取得、組織ポリシー、不正な設定、Remote Control                                                           | インストール、不正な設定、未使用の拡張、サブエージェント名の重複、CLAUDE.md |
-| 補足     | <span class="undocumented">カレントディレクトリの設定を trust の確認なしで読む <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" /></span> | 別名 `/checkup`。`DISABLE_DOCTOR_COMMAND=1` で隠せる                        |
+|          | `claude doctor`                                                                                                                                        | `/doctor`                                                                                                     |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| 実行場所 | ターミナル。セッションを開始しない                                                                                                                     | セッション内。Skill                                                                                           |
+| 動作     | 読み取り専用の診断                                                                                                                                     | 修正を提案し、確認後に適用                                                                                    |
+| 対象     | インストール、自動更新、managed の取得、組織ポリシー、API への接続、不正な設定、Remote Control、macOS のファイル監視サービスのメモリとシェルの起動時間 | インストール、不正な設定、未使用の拡張、遅いフック、サブエージェント名の重複、CLAUDE.md、権限、プランの使用量 |
+| 補足     | <span class="undocumented">カレントディレクトリの設定を trust の確認なしで読む <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" /></span> | 別名 `/checkup`。`/doctor prompt-audit [path]` は指示ファイルを監査（2.1.283 以降）。`DISABLE_DOCTOR_COMMAND=1` で隠せる |
 
 - `-p` の実行が設定を捨てたときは、ターミナルで `claude doctor` を実行して何が落ちたかを確かめます。
-- 次の実測ブロックは不正な `defaultMode` を置いたディレクトリでの出力です。Suggested fix が挙げるモードは 4 つで、エラー文の 6 つより少なくなっています。プランなどを含む値は … にしました。
+- `claude doctor` は、Claude in Chrome を止めている組織ポリシーと、自分の設定にある Windows 形式のサンドボックスパスも報告します（2.1.353 以降、changelog）。
+- 次の実測ブロックは、不正なエントリを置いたディレクトリと、不正な `defaultMode` を置いたディレクトリでの出力です。後者の Suggested fix が挙げるモードは 4 つで、エラー文の 6 つより少なくなっています。プランなどを含む値は … にしました。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude doctor
 Claude Code doctor
 
 Running: …
 …
 Organization policy: …
+
+API connectivity
+…
 
 Invalid settings
 - <cwd>/.claude/settings.json › permissions.allow:
@@ -68,18 +80,18 @@ Invalid settings
 …
 ```
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 Invalid settings
 - <cwd>/.claude/settings.json › permissions.defaultMode:
   Invalid value. Expected one of: "acceptEdits", "auto",
   "bypassPermissions", "default", "dontAsk", "plan"
-  Suggested fix: Valid modes: "acceptEdits" (ask before
-  file changes), "plan" (analysis only), "bypassPermissions"
+  Suggested fix: Valid modes: "acceptEdits" (auto-accept
+  file edits), "plan" (analysis only), "bypassPermissions"
   (auto-accept all), or "default" (standard behavior)
 ```
 
 <div class="src">
-  出典: [cli-reference#cli-commands](https://code.claude.com/docs/en/cli-reference#cli-commands) · [commands](https://code.claude.com/docs/en/commands)（`/doctor`）· [debug-your-config#check-resolved-settings](https://code.claude.com/docs/en/debug-your-config#check-resolved-settings) · [env-vars](https://code.claude.com/docs/en/env-vars#variables) · 実機確認 2.1.321
+  出典: [cli-reference#cli-commands](https://code.claude.com/docs/en/cli-reference#cli-commands) · [commands](https://code.claude.com/docs/en/commands)（`/doctor`）· [debug-your-config#check-resolved-settings](https://code.claude.com/docs/en/debug-your-config#check-resolved-settings) · [env-vars](https://code.claude.com/docs/en/env-vars#variables) · [changelog 2.1.331, 2.1.352, 2.1.353](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354
 </div>
 
 <span id="ch27-debug" />
@@ -98,27 +110,31 @@ claude --debug-file /tmp/claude-debug.log
 - セッションの途中からは `/debug [description]`（Skill）でログを取り始め、Claude にログを読ませて診断させます。
 - フックが発火しないときは `claude --debug` で、イベント、照合した matcher、終了コードと出力を確かめます（[Hooks](/claude-code-deep-dive/ja/extensions/hooks/)）。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p --setting-sources project \
     --debug-file ./d1.log "/advisor"
 … [DEBUG] MDM settings load completed in 0ms
 … [DEBUG] Broken symlink or missing file encountered
-  for settings.json at path: /Library/Application
-  Support/ClaudeCode/managed-settings.json
-… [DEBUG] Broken symlink or missing file encountered
   for settings.json at path: <cwd>/.claude/settings.json
+… [DEBUG] Broken symlink or missing file encountered
+  for settings.json at path: <cwd>/.claude/settings.local.json
 … [DEBUG] Watching for changes in setting files
-  ~/.claude/settings.json...
+  ~/.claude/settings.json, <cwd>/.claude/settings.json, …
 ```
 
-設定に関する行の抜粋。時刻は … に置き換え
+`.claude/` に設定ファイルが無いディレクトリでの、設定に関する行の抜粋。時刻は … に置き換え
 
-- `--debug=mcp` のログは 14 行、`--debug='!mcp'` は 135 行で、`[MCP]` の行はそれぞれ 2 行と 0 行でした。
+- `--debug=mcp` のログは `[MCP]` の 2 行だけでした。`--debug='!mcp'` は 252 行で、`[MCP]` の行は 0 行でした。
 - `--debug=hooks` を付けた同じ実行では、ログファイルが作られませんでした。
 - <span class="undocumented">`--debug-file` は同じディレクトリに、最新のログを指す `latest` シンボリックリンクを作りました <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" /></span>
 
+### 起動時の通知と起動時間
+
+- 起動時に隠れた通知は <kbd>Ctrl</kbd>+<kbd>O</kbd> で読めます（2.1.326 以降、changelog）。
+- 起動が遅いときは `CLAUDE_CODE_EMIT_STARTUP_TIMING=1` で内訳を調べます（2.1.274 以降）。SDK か、`-p --output-format stream-json --verbose` の最初の init に、段階ごとの時間を持つ `startup_timing` が加わります。実測では `phases` に `settings_load_ms` や `plugin_skills_load_ms` が並びました。
+
 <div class="src">
-  出典: [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · [env-vars#variables](https://code.claude.com/docs/en/env-vars#variables) · [commands](https://code.claude.com/docs/en/commands)（`/debug`）· [debug-your-config#check-hooks](https://code.claude.com/docs/en/debug-your-config#check-hooks) · 実機確認 2.1.321
+  出典: [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · [env-vars#variables](https://code.claude.com/docs/en/env-vars#variables) · [commands](https://code.claude.com/docs/en/commands)（`/debug`）· [debug-your-config#check-hooks](https://code.claude.com/docs/en/debug-your-config#check-hooks) · [changelog 2.1.326](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354
 </div>
 
 <span id="ch27-which-won" />
@@ -146,7 +162,7 @@ $ claude -p --setting-sources project \
 | `/skills`        | project・user・プラグインの Skill                                                             |
 
 <div class="src">
-  出典: [debug-your-config#see-what-loaded-into-context](https://code.claude.com/docs/en/debug-your-config#see-what-loaded-into-context) · [#check-resolved-settings](https://code.claude.com/docs/en/debug-your-config#check-resolved-settings) · [settings#troubleshoot-a-setting-that-doesnt-apply](https://code.claude.com/docs/en/settings#troubleshoot-a-setting-that-doesnt-apply) · 実機確認 2.1.321
+  出典: [debug-your-config#see-what-loaded-into-context](https://code.claude.com/docs/en/debug-your-config#see-what-loaded-into-context) · [#check-resolved-settings](https://code.claude.com/docs/en/debug-your-config#check-resolved-settings) · [settings#troubleshoot-a-setting-that-doesnt-apply](https://code.claude.com/docs/en/settings#troubleshoot-a-setting-that-doesn’t-apply) · 実機確認 2.1.354
 </div>
 
 <span id="ch27-isolate" />
@@ -156,7 +172,7 @@ $ claude -p --setting-sources project \
 ### `--safe-mode`（`CLAUDE_CODE_SAFE_MODE=1`）
 
 - 読み込まないもの: CLAUDE.md、Skill、プラグイン、フック、MCP サーバー、カスタムコマンドとエージェント、出力スタイル、workflow、カスタムテーマ、キーバインド、ステータスラインとファイル候補のコマンド、LSP サーバー、auto memory。
-- 認証、モデル選択、組み込みツール、権限は通常どおり動きます。managed のポリシーとフックは残り、managed のプラグイン・Skill・CLAUDE.md・MCP は止まります。
+- 認証、モデル選択、組み込みツール、権限は通常どおり動きます。managed のうち、ポリシー、ステータスラインとファイル候補のコマンド、フックは残ります。強制有効化したプラグインのフックと、組織の mod も残ります（2.1.326 以降）。managed の Skill・CLAUDE.md・MCP と、強制有効化したプラグインの Skill・エージェント・コマンド・MCP は止まります。
 - 問題が消えたら、止めたもののどれかが原因です。
 
 ### `--bare`（`CLAUDE_CODE_SIMPLE=1`）
@@ -172,14 +188,62 @@ CLAUDE_CONFIG_DIR=~/claude-clean/config \
 ```
 
 - 初回セットアップ画面が出れば、空の設定ディレクトリが効いています。managed settings と claude.ai のコネクタは残ります。
-- **問題が消えた**: 原因は user か project の設定です。`~/.claude.json` と `~/.claude` のファイルを 1 つずつ戻して探します。
+- **問題が消えた**: 原因は user か project の設定です。`~/.claude.json` と `~/.claude` のファイルを 1 つずつ `~/claude-clean/config` にコピーして探します。再発しなければ、プロジェクトのディレクトリで `--setting-sources user` を外して起動します。
 - **問題が残った**: `/status` で managed を確かめ、シェルの環境変数を確かめます。
 
 ### よくある取り違え
 
 - `permissions`・`hooks`・`env` を `~/.claude.json` に書いている。
 - `mcpServers` を `settings.json` に書いている。project は `.mcp.json`、user は `claude mcp add --scope user`。
+- `.mcp.json` を `.claude/` の下に置いているか、`mcpServers` ではなく `servers` キーに書いている。
+- フックの `matcher` を配列で書いている。`"Edit|Write"` のように 1 つの文字列で書く。大文字小文字も区別する。
 
 <div class="src">
   出典: [debug-your-config#test-against-a-clean-configuration](https://code.claude.com/docs/en/debug-your-config#test-against-a-clean-configuration) · [#check-common-causes](https://code.claude.com/docs/en/debug-your-config#check-common-causes) · [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags)
+</div>
+
+<span id="ch27-config-backup" />
+
+## 壊れた `~/.claude.json` を戻す
+
+`~/.claude.json` は、アカウント情報、MCP サーバー、プロジェクトごとの状態を持つファイルです。JSON として読めない場合、`-p` は exit 1 で終わり、対話セッションは、終了して直すか、既定の設定にリセットするかを尋ねます。Claude Code は壊れたファイルを `~/.claude/backups/.claude.json.corrupted.<timestamp>` にコピーします。
+
+<Steps>
+
+1. 出力に `cp` の行があれば、ターミナルで実行する。バックアップを `~/.claude.json` に戻すコマンドである。
+2. `cp` の行がなければ、`~/.claude.json` の JSON を直す。直せない場合は、`~/.claude/backups/` の `.claude.json.backup.<timestamp>` をコピーする。
+3. 戻せるファイルがなければ、`~/.claude.json` の名前を変える。Claude Code は既定の設定で起動する。
+
+</Steps>
+
+無人の実行では、起動環境に `CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP=1` を設定すると、`-p` がバックアップから戻して続行します（2.1.348 以降）。設定ファイルの `env` に書いた値は無視します。
+
+```text title="実測 2.1.354" frame="terminal"
+$ CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP=1 claude -p …
+Claude configuration file at <config>/.claude.json is
+corrupted: JSON Parse error: Unexpected EOF
+The corrupted file has been backed up to:
+<config>/backups/.claude.json.corrupted.<timestamp>
+
+Restored <config>/.claude.json from
+<config>/backups/.claude.json.backup.<timestamp>. Changes
+made since that backup are lost.
+```
+
+`CLAUDE_CONFIG_DIR` で指定した `<config>` に、壊れたファイルとバックアップを置いて実行。長い行は折り返し
+
+<div class="src">
+  出典: [errors#configuration-error-in-claude-json](https://code.claude.com/docs/en/errors#configuration-error-in-claude-json) · [settings#fix-a-broken-settings-file](https://code.claude.com/docs/en/settings#fix-a-broken-settings-file) · [env-vars#variables](https://code.claude.com/docs/en/env-vars#variables) · 実機確認 2.1.354
+</div>
+
+<span id="ch27-memory" />
+
+## メモリ使用量が増えたとき
+
+- ヒープが 2.5 GB を超えると、重大なメモリ使用の警告が出ます。Claude Code を終了し、`claude --continue` で会話を続けるとメモリが空きます。
+- `--safe-mode` で使用量が下がれば、プラグイン・MCP サーバー・フックのどれかが原因です。
+- `/heapdump` は、ヒープのスナップショットとメモリの内訳を `~/Desktop` に書き出します。`.heapsnapshot` には会話の全文と認証情報が入るため、公開の Issue に添付しません。
+
+<div class="src">
+  出典: [troubleshooting#high-cpu-or-memory-usage](https://code.claude.com/docs/en/troubleshooting#high-cpu-or-memory-usage)
 </div>

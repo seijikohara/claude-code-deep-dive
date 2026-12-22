@@ -1,154 +1,244 @@
 ---
 title: "組み込みツール"
-description: "tools-reference に載る全ツール（削除済みの TaskOutput を含む）を用途別に並べ、主な上限、-p の init に出るツールとの差、起動モードとフラグによるツールセットの違いを扱います。ツール名は権限ルール、サブエージェントの tools、フックの matcher にそのまま書く文字列です。全件の説明は「組み込みツール全件」にあります。"
+description: "tools-reference に載る全ツール（削除済みの SendFeedback と TaskOutput を含む）を用途別に並べ、ツールの種類ごとの権限、主な上限、-p の init に出るツールとの差、起動モードとフラグによるツールセットの違い、JavaScript からツールを呼ぶ Code Mode を扱います。ツール名は権限ルール、サブエージェントの tools、フックの matcher にそのまま書く文字列です。全件の説明は「組み込みツール全件」にあります。"
 sidebar:
   order: 21
 ---
 
 import { Badge } from "@astrojs/starlight/components";
 
-tools-reference に載る全ツール（削除済みの `TaskOutput` を含む）を用途別に並べ、主な上限、`-p` の init に出るツールとの差、起動モードとフラグによるツールセットの違いを扱います。ツール名は権限ルール、サブエージェントの `tools`、フックの `matcher` にそのまま書く文字列です。全件の説明は [組み込みツール全件](/claude-code-deep-dive/ja/appendix/tools/) にあります。
+tools-reference に載る全ツール（削除済みの `SendFeedback` と `TaskOutput` を含む）を用途別に並べ、ツールの種類ごとの権限、主な上限、`-p` の init に出るツールとの差、起動モードとフラグによるツールセットの違い、JavaScript からツールを呼ぶ Code Mode を扱います。ツール名は権限ルール、サブエージェントの `tools`、フックの `matcher` にそのまま書く文字列です。全件の説明は [組み込みツール全件](/claude-code-deep-dive/ja/appendix/tools/) にあります。
 
 <span id="ch21-list-1" />
 
 ## 一覧: ファイル・シェル・Web・エージェント
 
-| ツール         | 用途                                                  | 権限 | init |
-| -------------- | ----------------------------------------------------- | ---- | ---- |
-| `Read`         | 読み取り（画像・PDF も）                              | 不要 | あり |
-| `Edit`         | ファイルの部分編集                                    | 要   | あり |
-| `Write`        | 作成・上書き                                          | 要   | あり |
-| `NotebookEdit` | Jupyter のセル編集                                    | 要   | あり |
-| `Glob`         | ファイル名の検索                                      | 不要 | —    |
-| `Grep`         | ファイル内容の検索                                    | 不要 | —    |
-| `Bash`         | シェルコマンド                                        | 要   | あり |
-| `PowerShell`   | PowerShell <Badge text="Preview" variant="tip" size="small" class="badge preview" /> | 要   | —    |
-| `Monitor`      | 背景コマンドの出力を監視                              | 要   | あり |
-| `LSP`          | 定義・参照・型エラー                                  | 不要 | —    |
+| ツール         | 用途                                  | init |
+| -------------- | ------------------------------------- | ---- |
+| `Read`         | 読み取り（画像・PDF・ノートブックも） | あり |
+| `Edit`         | ファイルの部分編集                    | あり |
+| `Write`        | 作成・上書き                          | あり |
+| `NotebookEdit` | Jupyter のセル編集                    | あり |
+| `Glob`         | ファイル名の検索                      | —    |
+| `Grep`         | ファイル内容の検索                    | —    |
+| `Bash`         | シェルコマンド                        | あり |
+| `PowerShell`   | PowerShell <Badge text="Preview" variant="tip" size="small" class="badge preview" /> | —    |
+| `Monitor`      | 背景コマンドの出力か WebSocket を監視 | あり |
+| `LSP`          | 定義・参照・型エラー                  | —    |
+| `REPL`         | Code Mode の JavaScript を実行 <Badge text="Experimental" variant="caution" size="small" class="badge experimental" /> | —    |
 
-| ツール                                            | 用途                                               | 権限 | init   |
-| ------------------------------------------------- | -------------------------------------------------- | ---- | ------ |
-| `WebFetch`                                        | URL の取得と抽出                                   | 要   | —      |
-| `WebSearch`                                       | Web 検索                                           | 要   | あり   |
-| `Agent`                                           | サブエージェントの起動                             | 不要 | `Task` |
-| `SendMessage`                                     | 他エージェントへ送信                               | 不要 | あり   |
-| `ListAgents`                                      | 送信できる相手の一覧                               | 不要 | あり   |
-| `TaskStop`                                        | 背景タスクの停止                                   | 不要 | あり   |
-| `SubagentHandback`                                | 最終報告（auto mode）                              | 不要 | —      |
-| `Workflow`                                        | workflow の実行                                    | 要   | あり   |
-| `TaskCreate`・`TaskGet`・`TaskList`・`TaskUpdate` | タスクリスト                                       | 不要 | —      |
-| `TodoWrite`                                       | 旧チェックリスト                                   | 不要 | —      |
-| `TaskOutput`                                      | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.277 | —    | —      |
+| ツール                                            | 用途                                    | init   |
+| ------------------------------------------------- | --------------------------------------- | ------ |
+| `WebFetch`                                        | URL の取得と抽出                        | —      |
+| `WebSearch`                                       | Web 検索                                | あり   |
+| `Agent`                                           | サブエージェントの起動                  | `Task` |
+| `SendMessage`                                     | 他エージェントへ送信                    | あり   |
+| `ListAgents`                                      | 送信できる相手の一覧                    | あり   |
+| `TaskStop`                                        | 背景タスクの停止                        | あり   |
+| `SubagentHandback`                                | サブエージェントの最終報告（auto mode） | —      |
+| `Workflow`                                        | workflow の実行                         | あり   |
+| `TaskCreate`・`TaskGet`・`TaskList`・`TaskUpdate` | タスクリスト                            | —      |
+| `TodoWrite`                                       | 旧チェックリスト                        | —      |
+| `TaskOutput`                                      | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.277。背景タスクの出力ファイルは `Read` で読む | —      |
 
-権限: Manual モードで作業ディレクトリ内のパスに確認が出るか。init: `-p` の init の `tools` に出たか。
+init: 手元の `-p` の init の `tools` に出たか。
 
 <div class="src">
-  出典: [tools-reference](https://code.claude.com/docs/en/tools-reference) · [sub-agents](https://code.claude.com/docs/en/sub-agents) · 実機確認 2.1.321
+  出典: [tools-reference](https://code.claude.com/docs/en/tools-reference) · [sub-agents](https://code.claude.com/docs/en/sub-agents) · 実機確認 2.1.354
 </div>
 
 <span id="ch21-list-2" />
 
 ## 一覧: 対話・モード・スケジュール・通知・MCP
 
-| ツール            | 用途                   | 権限 | init |
-| ----------------- | ---------------------- | ---- | ---- |
-| `AskUserQuestion` | 選択式の質問           | 不要 | —    |
-| `EnterPlanMode`   | plan mode に入る       | 不要 | —    |
-| `ExitPlanMode`    | 計画を提示して終了     | 要   | —    |
-| `EnterWorktree`   | worktree の作成・移動  | 要   | あり |
-| `ExitWorktree`    | worktree から戻る      | 不要 | あり |
-| `EndConversation` | セッションを終える     | 不要 | —    |
-| `Skill`           | Skill の実行           | 要   | あり |
-| `ToolSearch`      | 遅延ツールの読み込み   | 不要 | あり |
-| `Artifact`        | claude.ai に公開       | 要   | —    |
-| `ReportFindings`  | レビュー指摘の構造化   | 不要 | あり |
-| `SendFeedback`    | フィードバックの下書き | 不要 | —    |
+| ツール            | 用途                                                                                                                                             | init |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---- |
+| `AskUserQuestion` | 選択式の質問                                                                                                                                     | —    |
+| `EnterPlanMode`   | plan mode かサイドバーで計画を立てる                                                                                                             | —    |
+| `ExitPlanMode`    | 計画を提示して終了                                                                                                                               | —    |
+| `EnterWorktree`   | worktree の作成・移動                                                                                                                            | あり |
+| `ExitWorktree`    | worktree から戻る                                                                                                                                | あり |
+| `EndConversation` | セッションを終える                                                                                                                               | —    |
+| `Skill`           | Skill の実行                                                                                                                                     | あり |
+| `ToolSearch`      | 遅延ツールの読み込み                                                                                                                             | あり |
+| `Artifact`        | claude.ai に公開（有料プランと `/login`）                                                                                                        | —    |
+| `ReportFindings`  | レビュー指摘の構造化                                                                                                                             | あり |
+| `CodeHost`        | `/ship`・`/steward` の監視中に、GitLab・Bitbucket・Azure DevOps へ自分の名前でコメント、スレッドの解決、失敗したチェックの再実行（2.1.348 以降） | —    |
+| `SendFeedback`    | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2026-12-07。フィードバックの下書き                                  | —    |
 
-| ツール                                 | 用途                                                            | 権限 | init |
-| -------------------------------------- | --------------------------------------------------------------- | ---- | ---- |
-| `CronCreate`・`CronDelete`・`CronList` | セッション内の定期実行                                          | 不要 | あり |
-| `ScheduleWakeup`                       | `/loop` の次回を決める                                          | 不要 | あり |
-| `RemoteTrigger`                        | クラウドの定期タスク <Badge text="Preview" variant="tip" size="small" class="badge preview" /> | 不要 | あり |
-| `PushNotification`                     | 通知とプッシュ                                                  | 不要 | あり |
-| `SendUserFile`                         | ファイルをユーザーへ送る                                        | 不要 | —    |
-| `ShareOnboardingGuide`                 | `ONBOARDING.md` の共有                                          | 要   | —    |
-| `ListMcpResourcesTool`                 | MCP リソースの一覧                                              | 不要 | —    |
-| `ReadMcpResourceTool`                  | MCP リソースを読む                                              | 不要 | —    |
-| `WaitForMcpServers`                    | MCP の接続を待つ                                                | 不要 | —    |
+| ツール                                 | 用途                                                                    | init |
+| -------------------------------------- | ----------------------------------------------------------------------- | ---- |
+| `CronCreate`・`CronDelete`・`CronList` | セッション内の定期実行                                                  | あり |
+| `ScheduleWakeup`                       | `/loop` の次回を決める                                                  | あり |
+| `RemoteTrigger`                        | クラウドの定期タスク（旧 routines） <Badge text="Preview" variant="tip" size="small" class="badge preview" /> | あり |
+| `PushNotification`                     | 通知とプッシュ                                                          | あり |
+| `ReadNotifications`                    | MCP イベントと、クラウド・Remote Control のセッションに届いた通知を読む | —    |
+| `SendUserFile`                         | ファイルをユーザーへ送る                                                | —    |
+| `ShareOnboardingGuide`                 | `ONBOARDING.md` の共有                                                  | —    |
+| `ListMcpResourcesTool`                 | MCP リソースの一覧                                                      | —    |
+| `ReadMcpResourceTool`                  | MCP リソースを読む                                                      | —    |
+| `McpEvents`                            | MCP サーバーのイベントの一覧と購読 <Badge text="Beta" variant="note" size="small" class="badge beta" /> | —    |
+| `WaitForMcpServers`                    | MCP の接続を待つ                                                        | —    |
 
-「不要」のファイル系ツール（`Read`・`Glob`・`Grep` など）も、作業ディレクトリの外では確認が出ます。`Bash` は読み取り専用コマンドの組み込みセットを確認なしで実行します。advisor はサーバー側のツールで、権限ルールやフックの `matcher` に書ける名前を持ちません（[Advisor](/claude-code-deep-dive/ja/fundamentals/advisor/)）。スケジュール系の詳細は [スケジュール実行](/claude-code-deep-dive/ja/parallel/scheduling/) です。
+claude.ai のコネクタ・プラグイン・Skill を探して提案するツールは、使えるセッションが限られます。手元の `-p` の init には出ません。
+
+| ツール                                                     | 用途                                                 | 使えるセッション                                                               |
+| ---------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `ListConnectors`・`SearchMcpRegistry`・`SuggestConnectors` | コネクタの一覧・検索・提案                           | クラウドセッションだけ                                                         |
+| `ListPlugins`・`SearchPlugins`・`SuggestPluginInstall`     | プラグインの一覧・検索・提案カード                   | クラウドセッションかデスクトップアプリ。サードパーティのプロバイダでは使えない |
+| `ListSkills`・`SearchSkills`・`SuggestSkills`              | Skill の一覧・検索・提案カード                       | 同上                                                                           |
+| `propose_skills`                                           | 提案した Skill を確認して claude.ai に保存するカード | 一部の Projects とクラウドの Cowork                                            |
+
+advisor はサーバー側のツールで、権限ルールやフックの `matcher` に書ける名前を持ちません（[Advisor](/claude-code-deep-dive/ja/fundamentals/advisor/)）。スケジュール系の詳細は [スケジュール実行](/claude-code-deep-dive/ja/parallel/scheduling/) です。
 
 <div class="src">
-  出典: [tools-reference](https://code.claude.com/docs/en/tools-reference) · [#check-which-tools-are-available](https://code.claude.com/docs/en/tools-reference#check-which-tools-are-available) · 実機確認 2.1.321
+  出典: [tools-reference](https://code.claude.com/docs/en/tools-reference) · [#check-which-tools-are-available](https://code.claude.com/docs/en/tools-reference#check-which-tools-are-available) · 実機確認 2.1.354
+</div>
+
+<span id="ch21-permissions" />
+
+## ツールの種類ごとの権限
+
+Manual モードで確認が出るかは、ツールの種類で決まります。
+
+| 種類                                   | 確認                                                            | 「今後は確認しない」の範囲         |
+| -------------------------------------- | --------------------------------------------------------------- | ---------------------------------- |
+| 読み取り（`Read`・`Grep` など）        | 作業ディレクトリと追加ディレクトリの中では出ない                | —                                  |
+| シェル（`Bash` など）                  | 出る。組み込みの読み取り専用コマンドは除く                      | リポジトリとコマンドの組ごとに永続 |
+| ファイルの変更（`Edit`・`Write` など） | 出る。Claude Code 自身の plan ファイルと auto memory などは除く | セッションの終わりまで             |
+| `WebFetch`                             | 出る。組み込みの承認済みドキュメントドメインは除く              | リポジトリとドメインの組ごとに永続 |
+| `WebSearch`                            | 出る                                                            | リポジトリごとに永続               |
+
+表の種類に入らないツールのうち、次のものは docs が確認の条件を個別に書いています。
+
+- `RemoteTrigger`: タスクの作成・変更・実行に権限が要ります（2.1.317 以降）。
+- `ExitWorktree`: 未 push のコミットか、`git status` に出るファイルがある worktree の削除前に確認します（2.1.327 以降）。
+- `Skill`: `allowed-tools`・`disallowed-tools`・`hooks` を設定した Skill と、MCP サーバーの Skill で確認が出ることがあります。
+
+`Monitor` のコマンドは `Bash` と同じルールで判定します。モードによる違いは [パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/)、ルールの書き方は [権限ルール](/claude-code-deep-dive/ja/settings/permission-rules/) です。
+
+<div class="src">
+  出典: [permissions#permission-system](https://code.claude.com/docs/en/permissions#permission-system) · [tools-reference](https://code.claude.com/docs/en/tools-reference) · [#monitor-tool](https://code.claude.com/docs/en/tools-reference#monitor-tool)
 </div>
 
 <span id="ch21-limits" />
 
 ## 主なツールの上限
 
-| ツール        | 上限と挙動                                                                                                                                                                                                                                                |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Bash`        | タイムアウトは既定 2 分、上限 10 分（`BASH_DEFAULT_TIMEOUT_MS`・`BASH_MAX_TIMEOUT_MS`）。タイムアウトしたコマンドは止めずに背景へ移す（`sleep` で始まるものを除く）。出力が 5 GB を超えると停止                                                           |
-| `Bash` の出力 | 成功は約 30,000 文字までインライン。超えるとファイルのパスと先頭 2,000 文字のプレビュー。失敗は約 10,000 文字の先頭と末尾の抜粋。読み戻しは `BASH_MAX_OUTPUT_LENGTH`（最大 150,000）、インライン上限は `bashOutputMaxChars`（最大 128,000、2.1.261 以降） |
-| `Bash` の背景 | `-p`・SDK・CI・クラウドでは 30 分、`timeout` 指定で最大 2 時間。プロンプトを文字列で渡す `-p` は 10 分。手元の対話セッションは無制限（2.1.288 から）                                                                                                      |
-| `Read`        | 1 回 25,000 トークン。256 KB を超えるファイルの全体読み取りは拒否。`allow_large: true` でコンテキストの残りまで読める（2.1.296 以降）。PDF は 10 ページ超で範囲指定（1 回 20 ページ）、画像は 128 MB まで                                                 |
-| `Glob`        | 100 件まで、更新時刻順。`.gitignore` を無視する（`CLAUDE_CODE_GLOB_NO_IGNORE=false` で尊重）                                                                                                                                                              |
-| `WebFetch`    | 1 回 100,000 文字。キャッシュ 15 分、期限 5 分。`localhost` とドットの無いホストは拒否。別ホストへのリダイレクトは追わず、Claude に返す                                                                                                                   |
-| `WebSearch`   | 1 回の呼び出しで最大 8 回の検索。対話セッションは 200 回まで（1 時間に約 100 回ずつ回復、2.1.290 以降）。`-p` と SDK はターンごとに数える                                                                                                                 |
+| ツール        | 上限と挙動                                                                                                                                                                                                                                                                                                                                                        |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Bash`        | タイムアウトは既定 2 分、上限 10 分（`BASH_DEFAULT_TIMEOUT_MS`・`BASH_MAX_TIMEOUT_MS`）。タイムアウトしたコマンドは止めずに背景へ移せる。`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` と `--bare` では移さずに止める。出力が 5 GB を超えると停止                                                                                                                      |
+| `Bash` の出力 | 成功は約 30,000 文字までインライン。超えるとファイルのパス（64 MiB で切り詰め）と 2,000 文字までのプレビュー。失敗は約 10,000 文字の先頭と末尾の抜粋。読み戻しは `BASH_MAX_OUTPUT_LENGTH`（最大 150,000）、インライン上限は `bashOutputMaxChars`（最大 128,000、2.1.261 以降）                                                                                    |
+| `Bash` の背景 | `-p`・SDK・CI・クラウドでは 30 分、`timeout` 指定で最大 2 時間。プロンプトを文字列で渡す `-p` は 10 分。手元の対話セッションは無制限（2.1.288 から）。`BASH_DEFAULT_TIMEOUT_MS`・`BASH_MAX_TIMEOUT_MS` に既定を超える値を入れると延びる                                                                                                                           |
+| `Monitor`     | 期限は既定 5 分、最大 30 分。プロンプトを 1 つ渡す `-p` では最大 10 分                                                                                                                                                                                                                                                                                            |
+| `Read`        | 1 回のトークン上限は既定 25,000 以上（`CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS`）。全体読み取りが上限を超えると最初のページと `PARTIAL view` を返す。256 KB を超えるファイルの全体読み取りはエラー。`allow_large: true` でコンテキストの残りまで読める（2.1.296 以降）。PDF は 10 ページ超で範囲指定（1 回 20 ページ）、画像は 128 MB、ノートブックは 100 MB まで |
+| `Glob`        | 更新時刻順で、件数に上限がある。上限に達すると切り詰めの印が付く。`.gitignore` を無視する（`CLAUDE_CODE_GLOB_NO_IGNORE=false` で尊重）                                                                                                                                                                                                                            |
+| `WebFetch`    | Claude が直接呼ぶと 1 ページの先頭 100,000 文字。キャッシュ 15 分、期限 5 分。`localhost` とドットの無いホストは拒否。別ホストへのリダイレクトは追わず、Claude に返す                                                                                                                                                                                             |
+| `WebSearch`   | 1 回の呼び出しで最大 8 回の検索。対話セッションは 200 回まで（1 時間に約 100 回ずつ回復、2.1.290 以降）。`-p` と SDK はターンごとに数える。Amazon Bedrock では使えない                                                                                                                                                                                            |
 
 Linux と WSL では `CLAUDE_CODE_TOOL_MEMORY_LIMIT`（例 `4G`）で `Bash`・`PowerShell`・`Monitor` のメモリをまとめて制限できます。
 
 <div class="src">
-  出典: [tools-reference#bash-tool-behavior](https://code.claude.com/docs/en/tools-reference#bash-tool-behavior) · [#read-tool-behavior](https://code.claude.com/docs/en/tools-reference#read-tool-behavior) · [#glob-tool-behavior](https://code.claude.com/docs/en/tools-reference#glob-tool-behavior) · [#webfetch-tool-behavior](https://code.claude.com/docs/en/tools-reference#webfetch-tool-behavior) · [#websearch-tool-behavior](https://code.claude.com/docs/en/tools-reference#websearch-tool-behavior)
+  出典: [tools-reference#bash-tool-behavior](https://code.claude.com/docs/en/tools-reference#bash-tool-behavior) · [#monitor-tool](https://code.claude.com/docs/en/tools-reference#monitor-tool) · [#read-tool-behavior](https://code.claude.com/docs/en/tools-reference#read-tool-behavior) · [#glob-tool-behavior](https://code.claude.com/docs/en/tools-reference#glob-tool-behavior) · [#webfetch-tool-behavior](https://code.claude.com/docs/en/tools-reference#webfetch-tool-behavior) · [#websearch-tool-behavior](https://code.claude.com/docs/en/tools-reference#websearch-tool-behavior)
 </div>
 
 <span id="ch21-init-diff" />
 
-## `-p` の init（24）と docs（46）の差
+## `-p` の init と docs の差
 
-- init の 24 は、docs の現行 45 のうち 23 と、docs に無い `DesignSync` <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" /> です。docs の 22 ツールが init に出ません。
-- MCP サーバーが接続されたセッションでは、`ReadMcpResourceDirTool` も出ました。このツールは tools-reference に無く、SDK リファレンスのみ記載です。
+- 手元の init に出た組み込みツールは 25 です。23 は docs にあり、`McpTaskCheck` と `SavePlugin` は docs にありません <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" />。ほかに MCP ツールの `mcp__claude-code-remote__list_events` が 1 つ出ました。
+- MCP サーバーが接続されたセッションでは、`ListMcpResourcesTool`・`ReadMcpResourceTool` と `ReadMcpResourceDirTool` が加わりました。`ReadMcpResourceDirTool` は tools-reference に無く、SDK リファレンスのみ記載です。
 - ツール名は `Agent` です。2.1.63 で `Task` から改名され、`Task(...)` は別名として今も効きます。`-p` の init は `Task` と表示します。
 
-| init に無いツール                                                          | 理由                                                                                                                               |
-| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `Glob`・`Grep`                                                             | macOS・Linux・WSL では既定セットから外れる。検索は `Bash` の `find`・`grep`（組み込みの bfs・ugrep）で行う                         |
-| `TaskCreate`・`TaskGet`・`TaskList`・`TaskUpdate`・`TodoWrite`             | 既定で出るのは Opus 4.7・Sonnet 4.6・Haiku 4.5 以前だけ。`CLAUDE_CODE_ENABLE_TODO_TOOLS=1` で 4 つの Task ツールが加わった（実測） |
-| `LSP`・`PowerShell`                                                        | コードインテリジェンスのプラグインを入れるまで無効 / macOS・Linux・WSL では opt-in                                                 |
-| `SendUserFile`・`ShareOnboardingGuide`                                     | Remote Control 接続中かクラウドセッションだけ / Team・Enterprise の claude.ai 契約だけ                                             |
-| `SubagentHandback`・`WaitForMcpServers`                                    | auto mode のサブエージェントにだけ渡す / tool search が無効のときだけ                                                              |
-| `SendFeedback`・`EndConversation`                                          | docs が `-p` では出さないと明記している                                                                                            |
-| `ListMcpResourcesTool`・`ReadMcpResourceTool`                              | MCP サーバーが 0 のときは出なかった（実測）。docs に条件の記載は無い                                                               |
-| `WebFetch`・`Artifact`・`AskUserQuestion`・`EnterPlanMode`・`ExitPlanMode` | 理由はドキュメントに記載なし。`WebFetch` には Team・Enterprise 向けの組織ポリシーの待ちがあるが、この環境に当てはまる説明は無い    |
+| init に無いツール                                                                    | 理由                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Glob`・`Grep`                                                                       | macOS・Linux・WSL では既定セットから外れる。検索は `Bash` の `find`・`grep`（組み込みの bfs・ugrep）で行う                                                                                                             |
+| `WebFetch`                                                                           | claude.ai にサインインしたセッションでは、サブエージェント `web-fetch` がページを読む（2.1.287 以降）。init では `agents` に `web-fetch` が出る。`--disallowedTools 'Agent(web-fetch)'` で `WebFetch` が戻った（実測） |
+| `TaskCreate`・`TaskGet`・`TaskList`・`TaskUpdate`・`TodoWrite`                       | 既定で出るのは Opus 4.7・Sonnet 4.6・Haiku 4.5 以前だけ。`CLAUDE_CODE_ENABLE_TODO_TOOLS=1` で 4 つの Task ツールが加わった（実測）                                                                                     |
+| `LSP`・`PowerShell`                                                                  | コードインテリジェンスのプラグインを入れるまで無効 / macOS・Linux・WSL では opt-in                                                                                                                                     |
+| `REPL`                                                                               | Code Mode が有効なときだけ。Code Mode は対話ターミナル専用                                                                                                                                                             |
+| `Artifact`                                                                           | 自分の端末やスクリプトから `-p` で実行すると既定でオフ                                                                                                                                                                 |
+| `SendUserFile`・`ShareOnboardingGuide`                                               | デスクトップアプリ・Remote Control・クラウドセッションだけ / Team・Enterprise の claude.ai 契約だけ                                                                                                                    |
+| `SubagentHandback`・`WaitForMcpServers`                                              | auto mode のサブエージェントにだけ渡す / tool search が無効のときだけ                                                                                                                                                  |
+| `EndConversation`                                                                    | docs が `-p` では出さないと明記している                                                                                                                                                                                |
+| `CodeHost`                                                                           | `/ship`・`/steward` の監視中だけ                                                                                                                                                                                       |
+| `ListMcpResourcesTool`・`ReadMcpResourceTool`                                        | MCP サーバーが 0 のときは出なかった（実測）。docs に条件の記載は無い                                                                                                                                                   |
+| `AskUserQuestion`・`EnterPlanMode`・`ExitPlanMode`・`McpEvents`・`ReadNotifications` | tools-reference に `-p` で出ない理由の記載なし                                                                                                                                                                         |
 
 <div class="src">
-  出典: [tools-reference](https://code.claude.com/docs/en/tools-reference) · [#task-tool-availability](https://code.claude.com/docs/en/tools-reference#task-tool-availability) · [#sessions-without-claude-drafted-feedback](https://code.claude.com/docs/en/tools-reference#sessions-without-claude-drafted-feedback) · [#endconversation-tool-behavior](https://code.claude.com/docs/en/tools-reference#endconversation-tool-behavior) · [sub-agents](https://code.claude.com/docs/en/sub-agents) · [agent-sdk/typescript](https://code.claude.com/docs/en/agent-sdk/typescript) · 実機確認 2.1.321
+  出典: [tools-reference](https://code.claude.com/docs/en/tools-reference) · [#web-fetch-subagent](https://code.claude.com/docs/en/tools-reference#web-fetch-subagent) · [#task-tool-availability](https://code.claude.com/docs/en/tools-reference#task-tool-availability) · [#endconversation-tool-behavior](https://code.claude.com/docs/en/tools-reference#endconversation-tool-behavior) · [artifacts](https://code.claude.com/docs/en/artifacts) · [sub-agents](https://code.claude.com/docs/en/sub-agents) · [agent-sdk/typescript](https://code.claude.com/docs/en/agent-sdk/typescript) · 実機確認 2.1.354
 </div>
 
 <span id="ch21-modes" />
 
 ## 起動モードとフラグによるツールセット（実測）
 
-| 起動オプション                | 数  | 既定の 24 との差                                                                             |
+| 起動オプション                | 数  | 既定の 25 との差                                                                             |
 | ----------------------------- | --- | -------------------------------------------------------------------------------------------- |
-| なし（既定）                  | 24  | —                                                                                            |
-| `--safe-mode`                 | 24  | 差なし                                                                                       |
-| `--restricted`                | 21  | `Bash`・`Monitor`・`CronCreate`・`RemoteTrigger`・`Workflow` が消え、`Glob`・`Grep` が加わる |
+| なし（既定）                  | 25  | —                                                                                            |
+| `--safe-mode`                 | 25  | 差なし                                                                                       |
+| `--restricted`                | 22  | `Bash`・`Monitor`・`CronCreate`・`RemoteTrigger`・`Workflow` が消え、`Glob`・`Grep` が加わる |
 | `--restricted --tools 'Bash'` | 1   | `Bash` だけ                                                                                  |
 | `--bare`                      | 3   | `Bash`・`Edit`・`Read` だけ                                                                  |
 | `--tools 'Bash,Edit,Read'`    | 3   | 列挙したものだけ                                                                             |
 | `--tools ''`                  | 0   | 組み込みツールなし                                                                           |
-| `--tools default`             | 24  | 差なし                                                                                       |
-| `--allowedTools Grep`         | 26  | `Glob`・`Grep` の両方が戻る                                                                  |
-| `--disallowedTools Bash`      | 24  | `Bash`・`Monitor` が消え、`Glob`・`Grep` が加わる                                            |
+| `--tools default`             | 25  | 差なし                                                                                       |
+| `--allowedTools Grep`         | 27  | `Glob`・`Grep` の両方が戻る                                                                  |
+| `--disallowedTools Bash`      | 25  | `Bash`・`Monitor` が消え、`Glob`・`Grep` が加わる                                            |
 
-- 空のディレクトリで `--setting-sources project` を付け、`ENABLE_CLAUDEAI_MCP_SERVERS=false` で実行し、init の `tools` を数えました。プロンプトはローカルコマンドで、モデルへのリクエストは送っていません。
+- 空のディレクトリで `--setting-sources project` を付け、`ENABLE_CLAUDEAI_MCP_SERVERS=false` で実行し、init の `tools` から組み込みツールを数えました。プロンプトはローカルコマンドで、モデルへのリクエストは送っていません。
 - `--restricted` は、コマンドやコードを実行するツールと `WebFetch` を外します。`--tools` で個別に名前を挙げたものだけが戻り、`default` では戻りません。
 - `Bash` を外すと `Glob`・`Grep` が戻るのは docs どおりです。`Monitor` も一緒に消えました。docs のルール形式の表では、`Bash(...)` は `Bash` と `Monitor` の両方に適用されます。
-- settings の allow ルールに `Glob` を書いても戻りません。戻すのは `--tools` と `--allowedTools` です。
-- `--tools` は MCP ツールに効きません。MCP も外すには `--disallowedTools "mcp__*"` を使います。
+- settings の allow ルールに `Glob` を書いても戻りません。起動フラグで戻すのは `--tools` と `--allowedTools` です。
+- `--tools` は、自分で追加した MCP サーバーのツールに効きません。MCP も外すには `--disallowedTools "mcp__*"` を使います。
 - 3 つの起動モードの全体の違いは [ヘッドレス実行](/claude-code-deep-dive/ja/automation/headless/) で扱います。
 
 <div class="src">
-  出典: [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · [tools-reference#glob-tool-behavior](https://code.claude.com/docs/en/tools-reference#glob-tool-behavior) · [#configure-tools-with-permission-rules-and-hooks](https://code.claude.com/docs/en/tools-reference#configure-tools-with-permission-rules-and-hooks) · 実機確認 2.1.321
+  出典: [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · [tools-reference#glob-tool-behavior](https://code.claude.com/docs/en/tools-reference#glob-tool-behavior) · [#configure-tools-with-permission-rules-and-hooks](https://code.claude.com/docs/en/tools-reference#configure-tools-with-permission-rules-and-hooks) · 実機確認 2.1.354
+</div>
+
+<span id="ch21-code-mode" />
+
+## Code Mode <Badge text="Experimental" variant="caution" size="small" class="badge experimental" />
+
+Code Mode では、Claude がツールを 1 つずつ呼ぶ代わりに、複数のツール呼び出しをまとめた JavaScript を書き、Claude Code が `REPL` ツールで実行します。既定はオフで、docs は変更や削除の可能性を明記しています。多数のファイルに同じ変更を入れる作業、検索結果を絞り込んでから読む作業、独立したコマンドの並列実行に向きます。
+
+```bash
+CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 claude
+```
+
+- `1` が効くのは、シェル、user 設定の `env`、`--settings` です。project・local・managed の `1` ではオンになりません。
+- シェル・user 設定・`--settings`・managed 設定のどこか 1 か所に `0` があれば、オフのままです。組織で禁止するには managed 設定の `env` に `0` を書きます。
+- 初回は確認が出ます。オンのセッションには `Code Mode (experimental) is on` で始まる行が出ます。
+- 会話にはツール呼び出しが表示されます。コードは <kbd>Ctrl</kbd>+<kbd>O</kbd> の transcript で **Code** の行を開いて読みます。
+- サブエージェントの `tools` を列挙している場合は、`REPL` を加えると、そのサブエージェントも Code Mode を使います。
+
+| 要件         | 内容                                                                                                                            |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| バージョン   | 2.1.323 以降。クラウドプロバイダは 2.1.331 以降                                                                                 |
+| 認証         | Claude のサブスクリプション、Console、クラウドプロバイダ。ゲートウェイ経由、Claude for Government、HIPAA 構成の組織では使えない |
+| モデル       | Opus 5.5・Sonnet 5.5・Haiku 5.5・Fable 5.2 以降                                                                                 |
+| 画面         | 対話ターミナルだけ。VS Code のパネル、デスクトップアプリ、クラウドセッションでは使えない                                        |
+| インストール | ネイティブビルド。Windows は Git for Windows も必要                                                                             |
+
+権限の扱いは、モードで変わります。
+
+- **auto mode**: 分類器がコードを実行前に 1 回審査します。ツール呼び出しごとの審査ではなく、実行時に決まる値は見えません。
+- **ほかのモード**: そのモードで確認が出る呼び出しごとに確認します。
+- **ルールとフック**: `deny`・`ask` ルールと `PreToolUse` フックは、`Bash` など通常のツール名で効きます。コードは `Bash` を通さずに `Grep`・`Glob` を呼べるため、検索を制限するルールには両方を加えます。
+- **コード単位の承認**: `ask` に `REPL` を書くと、コードごとに確認します。
+- **サンドボックス**: 対象はコードが実行するシェルコマンドだけです。JavaScript 自体と、ファイル・Web・MCP の呼び出しは外で動きます。
+
+コードの完了を待つ場合は 10 分で止まります。auto と `bypassPermissions` で始めたセッションでは背景で動き、最大 2 時間です。Claude in Chrome、computer use、MCP イベント、コネクタへのファイル送信は使えません。
+
+:::danger[食い違い]
+セッションの移動と再開の扱いが食い違っています。
+
+- **code-mode ページ**: Remote Control は使えない。背景セッションにできず、`/fork` は背景のコピーを始められない。Code Mode がオフだと再開を拒否する
+- **changelog 2.1.339**: Remote Control・`/background`・`/fork` を Code Mode に追加。オフで再開すると、拒否せずに通常のツールへ移ることが多い
+
+:::
+
+<div class="src">
+  出典: [code-mode](https://code.claude.com/docs/en/code-mode) · [#requirements](https://code.claude.com/docs/en/code-mode#requirements) · [#permission-checks](https://code.claude.com/docs/en/code-mode#permission-checks) · [#long-running-code](https://code.claude.com/docs/en/code-mode#long-running-code) · [settings-reference#variables-claude-code-ignores-in-env](https://code.claude.com/docs/en/settings-reference#variables-claude-code-ignores-in-env) · changelog 2.1.339
 </div>
