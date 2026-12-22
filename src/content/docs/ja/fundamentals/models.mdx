@@ -1,13 +1,13 @@
 ---
 title: "モデル選択"
-description: "セッションがどのモデルで動くかは、エイリアスの解決、指定元の優先順位、許可リスト、自動の切り替えで決まります。この章では、エイリアスとモデル ID、プロバイダ差、価格、優先順位と再開時の扱い、ピン留めと上書き、opusplan、サブエージェント、フォールバック、Fable と 1M コンテキストを扱います。"
+description: "セッションがどのモデルで動くかは、エイリアスの解決、指定元の優先順位、許可リスト、自動の切り替えで決まります。この章では、エイリアスとモデル ID、プロバイダ差、Opus 5.6 / Sonnet 5.6 への移行、価格、優先順位と再開時の扱い、ピン留めと上書き、opusplan、サブエージェント、フォールバック、Fable と 1M コンテキストを扱います。"
 sidebar:
   order: 2
 ---
 
 import { Badge } from "@astrojs/starlight/components";
 
-セッションがどのモデルで動くかは、エイリアスの解決、指定元の優先順位、許可リスト、自動の切り替えで決まります。この章では、エイリアスとモデル ID、プロバイダ差、価格、優先順位と再開時の扱い、ピン留めと上書き、`opusplan`、サブエージェント、フォールバック、Fable と 1M コンテキストを扱います。
+セッションがどのモデルで動くかは、エイリアスの解決、指定元の優先順位、許可リスト、自動の切り替えで決まります。この章では、エイリアスとモデル ID、プロバイダ差、Opus 5.6 / Sonnet 5.6 への移行、価格、優先順位と再開時の扱い、ピン留めと上書き、`opusplan`、サブエージェント、フォールバック、Fable と 1M コンテキストを扱います。
 
 <span id="ch02-overview" />
 
@@ -16,7 +16,7 @@ import { Badge } from "@astrojs/starlight/components";
 ### モデルの書き方
 
 - **エイリアス**: `fable`, `opus`, `sonnet`, `haiku`, `best`, `opusplan`、1M 版の `opus[1m]` / `sonnet[1m]`、特別値 `default`。解決先はプロバイダと Claude Code のバージョンで変わります。
-- **モデル名**: Anthropic API は完全なモデル名（例: `claude-opus-5-5`）、Amazon Bedrock は inference profile ARN、Microsoft Foundry は deployment 名、Google Cloud's Agent Platform は version 名です。
+- **モデル名**: Anthropic API は完全なモデル名（例: `claude-opus-5-6`）、Amazon Bedrock は inference profile の ID か ARN、Microsoft Foundry は deployment 名、Google Cloud's Agent Platform は version 名です。
 
 :::note[補足]
 `ANTHROPIC_BASE_URL` が変えるのはリクエストの送り先で、応答するモデルではありません。
@@ -31,7 +31,7 @@ import { Badge } from "@astrojs/starlight/components";
 | セッションのモデル | `/model`, `--model`, `ANTHROPIC_MODEL`, `model`, 組織既定モデル, `ANTHROPIC_DEFAULT_MODEL` |
 | エイリアスの解決先 | プロバイダ, `ANTHROPIC_DEFAULT_*_MODEL`, `modelOverrides`                                  |
 | 選べるモデル       | `availableModels`, `deniedModels`, 組織のモデル制限                                        |
-| 自動の切り替え     | `opusplan`, `fallbackModel`, 安全分類器によるフォールバック                                |
+| 自動の切り替え     | `opusplan`, `fallbackModel`, モデルを使えないときの切り替え, 安全分類器によるフォールバック |
 | サブエージェント   | 呼び出し時の `model`, frontmatter, `CLAUDE_CODE_SUBAGENT_MODEL`                            |
 
 関連: effort は [Effort と思考](/claude-code-deep-dive/ja/fundamentals/effort/)、fast mode は [Fast mode](/claude-code-deep-dive/ja/fundamentals/fast-mode/)、Advisor は [Advisor](/claude-code-deep-dive/ja/fundamentals/advisor/)、auto-compact window は [コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/)、プロバイダ固有の設定は [クラウドプロバイダ](/claude-code-deep-dive/ja/enterprise/providers/)。
@@ -44,80 +44,147 @@ import { Badge } from "@astrojs/starlight/components";
 
 ## エイリアスの解決結果（実測）
 
-| エイリアス   | ドキュメント上の動作                                                         |
-| ------------ | ---------------------------------------------------------------------------- |
-| `default`    | モデルの上書きを消し、アカウントの実行時既定に戻す特別値。エイリアスではない |
-| `best`       | `opus` と同じモデル                                                          |
-| `fable`      | プロバイダの Fable モデル。最も難しく長い作業向け                            |
-| `opus`       | 最新の Opus。複雑な推論向け                                                  |
-| `sonnet`     | 最新の Sonnet。日常のコーディング向け                                        |
-| `haiku`      | 高速で効率のよい Haiku。単純な作業向け                                       |
-| `sonnet[1m]` | 1M コンテキストの Sonnet。Sonnet 5.5 / 5 に解決される場合は効果なし          |
-| `opus[1m]`   | 1M コンテキストの Opus。Opus 4.7 以降に解決される場合は効果なし              |
-| `opusplan`   | plan mode では `opus`、実行時は `sonnet`                                     |
+| エイリアス   | ドキュメント上の動作                                                               |
+| ------------ | ---------------------------------------------------------------------------------- |
+| `default`    | `--model` と `/model` で、アカウントの実行時既定に戻す                             |
+| `best`       | `opus` と同じモデル                                                                |
+| `fable`      | プロバイダの Fable モデル。最も難しく長い作業向け                                  |
+| `opus`       | Opus。多くのコーディングと、複雑な複数ステップの作業で推奨される出発点             |
+| `sonnet`     | Sonnet。軽めで範囲がはっきりした作業向け                                           |
+| `haiku`      | 高速で効率のよい Haiku。単純な作業向け                                             |
+| `sonnet[1m]` | 1M コンテキストの Sonnet。Sonnet 5 以降に解決される場合は効果なし                  |
+| `opus[1m]`   | 1M コンテキストの Opus。Opus 4.7 以降に解決される場合は効果なし                    |
+| `opusplan`   | plan mode では `opus`、実行時は `sonnet`                                           |
 
 ### Anthropic API での解決（実機）
 
-```text title="実測 2.1.321" frame="terminal"
-default    model= claude-opus-5-5 …
-best       model= claude-opus-5-5 …
-opus       model= claude-opus-5-5 …
-sonnet     model= claude-sonnet-5-5 …
+```text title="実測 2.1.354" frame="terminal"
+default    model= claude-opus-5-6 …
+best       model= claude-opus-5-6 …
+opus       model= claude-opus-5-6 …
+sonnet     model= claude-sonnet-5-6 …
 haiku      model= claude-haiku-5-5 …
 fable      model= claude-fable-5-2 …
-opusplan   model= claude-sonnet-5-5 …
-opus[1m]   model= claude-opus-5-5 …
+opusplan   model= claude-sonnet-5-6 …
+opus[1m]   model= claude-opus-5-6 …
 fable[1m]  model= claude-fable-5-2 …
 ```
 
 `--model <alias>` ごとの init イベントの `model`。`--setting-sources project`、到達しない `ANTHROPIC_BASE_URL` で実行（リクエストは送られない）
 
-- `default` → `claude-opus-5-5` は Anthropic API・サブスクリプションの場合です（他の種別は次の節）。`opusplan` は plan mode 外のため Sonnet です。
-- `best` は 2.1.321 から `opus` と同じです。それより前は `fable` と同じモデルでした（docs の版履歴）。
+- `default` の解決先はアカウントの種別とプロバイダで変わります（次の節）。`opusplan` は plan mode 外のため Sonnet です。
+- `best` は 2.1.321 から `opus` と同じです。それより前は、Fable を使える環境では `fable` と同じモデルでした（docs の版履歴）。
 - `[1m]` は効果のないモデルでは ID から外れます（2.1.311）。<span class="undocumented">`fable[1m]` も受け付けますが効果はありません</span> <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" />
+- エイリアスの解決先は更新で変わります。版を固定するには、`claude-opus-5-5` のような完全なモデル名か `ANTHROPIC_DEFAULT_OPUS_MODEL` などの変数を使います。
 
 <div class="src">
-  出典: [model-config#model-aliases](https://code.claude.com/docs/en/model-config#model-aliases) · [#version-history](https://code.claude.com/docs/en/model-config#version-history) · changelog 2.1.311 · 実機確認 2.1.321
+  出典: [model-config#model-aliases](https://code.claude.com/docs/en/model-config#model-aliases) · [#version-history](https://code.claude.com/docs/en/model-config#version-history) · changelog 2.1.311 · 実機確認 2.1.354
 </div>
 
 <span id="ch02-providers" />
 
 ## プロバイダ別のエイリアスと `default`
 
-| プロバイダ              | `opus`   | `sonnet`   | `haiku`   |
-| ----------------------- | -------- | ---------- | --------- |
-| Anthropic API           | Opus 5.5 | Sonnet 5.5 | Haiku 5.5 |
-| Claude Platform on AWS  | Opus 5.5 | Sonnet 4.6 | Haiku 4.5 |
-| Bedrock, Agent Platform | Opus 5.5 | Sonnet 4.5 | Haiku 4.5 |
-| Microsoft Foundry       | Opus 4.6 | Sonnet 4.5 | Haiku 4.5 |
+| プロバイダ                                        | `opus`               | `sonnet`             | `haiku`                                                        |
+| ------------------------------------------------- | -------------------- | -------------------- | -------------------------------------------------------------- |
+| Anthropic API                                     | Opus 5.6             | Sonnet 5.6           | Haiku 5.5                                                      |
+| Claude Platform on AWS                            | Opus 5.6             | Sonnet 5.6           | Haiku 4.5                                                      |
+| Claude Models on Google Cloud (Anthropic managed) | Opus 5.6             | Sonnet 5.6           | Haiku 4.5                                                      |
+| Amazon Bedrock                                    | Opus 5.6             | Sonnet 5.6           | Haiku 4.5                                                      |
+| Agent Platform, Microsoft Foundry                 | Opus 5.6             | Sonnet 5.6           | Haiku 4.5                                                      |
+| Claude apps gateway                               | ゲートウェイが決める | ゲートウェイが決める | Haiku 4.5。なければゲートウェイが提供する最新の Haiku（v2.1.354 以降） |
 
-- `fable` は Claude apps gateway のセッションでは Fable 5、それ以外では Fable 5.2 です（`ANTHROPIC_DEFAULT_FABLE_MODEL` 未設定時）。
-- 古いモデルに解決されるプロバイダで新しいモデルを使うには、完全なモデル名を指定するか、`ANTHROPIC_DEFAULT_OPUS_MODEL` / `ANTHROPIC_DEFAULT_SONNET_MODEL` を設定します。
+次の場合、エイリアスは表より古い版に解決されます。
+
+- **Bedrock**: Mantle エンドポイントを使う場合と、リージョンが古い版を保つ場合（次の節）
+- **組織の制限**: 組織が表の版を許可していない場合
+- **Fast mode**: `opus` を保存していて、fast mode が ON の場合（[Fast mode](/claude-code-deep-dive/ja/fundamentals/fast-mode/#ch04-opus56)）
+
+`fable` は Claude apps gateway のセッションでは Fable 5、それ以外では Fable 5.2 です。
 
 ### `default` の解決先
 
-- Pro, Max, Ultra, Team, Enterprise, Anthropic API: Opus 5.5
-- Claude Platform on AWS, Bedrock, Agent Platform: Opus 5.5
-- Microsoft Foundry: Sonnet 4.5
-- 組織既定モデルがあればそちらが優先されます（v2.1.196 以降）。Fable はどのプランでもアカウントの既定になりません。
+| アカウントの種別                                                                          | 既定のモデル                                               |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Pro, Max, Ultra, Team, Anthropic API                                                      | Opus 5.6                                                   |
+| Enterprise                                                                                | Opus 5.5。Opus 5.6 を選ぶには組織の許可が必要              |
+| Claude Platform on AWS, Claude Models on Google Cloud (Anthropic managed), Agent Platform | Opus 5.6                                                   |
+| Amazon Bedrock                                                                            | Opus 5.6。Mantle とリージョンの条件によっては古い Opus     |
+| Claude apps gateway                                                                       | ゲートウェイが設定する Opus または Sonnet                  |
+| Microsoft Foundry                                                                         | Sonnet 5.6                                                 |
+| `claude setup-token` のトークン（保存済みログインのないマシン。CI ランナーなど）          | Sonnet 5.6                                                 |
 
-| 版      | エイリアスの変更                                                             |
-| ------- | ---------------------------------------------------------------------------- |
-| 2.1.321 | `fable` → Fable 5.2（apps gateway を除く）                                   |
-| 2.1.321 | `best` → `opus` と同じ（以前は `fable` と同じ）                              |
-| 2.1.293 | `haiku` → Haiku 5.5（Anthropic API）                                         |
-| 2.1.284 | `sonnet` → Sonnet 5.5（Anthropic API）                                       |
-| 2.1.280 | `opus` → Opus 5.5（Anthropic API, Platform on AWS, Bedrock, Agent Platform） |
-| 2.1.257 | `fable` → Fable 5.1（apps gateway を除く）                                   |
-| 2.1.219 | `opus` → Opus 5（Anthropic API, Platform on AWS, Bedrock, Agent Platform）   |
-| 2.1.207 | `opus` → Opus 4.8（Platform on AWS, Bedrock, Agent Platform）                |
-| 2.1.197 | `sonnet` → Sonnet 5（Anthropic API）                                         |
-| 2.1.154 | `opus` → Opus 4.8（Anthropic API）                                           |
+- 組織既定モデルがあればそちらが優先されます（v2.1.196 以降）。Fable はどのプラン・プロバイダでもアカウントの既定になりません。
+- Anthropic API とサブスクリプションでは、fast mode が ON だと、既定が Opus 5.6 の新しいセッションも Opus 5.5 で始まることがあります。
+
+| 版      | エイリアスの変更                                                                                                         |
+| ------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 2.1.354 | `opus` → Opus 5.6、`sonnet` → Sonnet 5.6。apps gateway は、ゲートウェイが提供した後に切り替わる                          |
+| 2.1.354 | `default` → Sonnet 5.5 だった環境（Foundry など）は Sonnet 5.6。Enterprise 以外の Opus の既定は Opus 5.6                 |
+| 2.1.352 | apps gateway の `opus` と `sonnet` → ゲートウェイが決める版                                                              |
+| 2.1.332 | `sonnet` → Sonnet 5.5（Agent Platform, Foundry）、Sonnet 5（Mantle 単独）。Foundry の `opus` → Opus 5.5、`default` → Sonnet 5.5 |
+| 2.1.321 | `fable` → Fable 5.2（apps gateway を除く）                                                                               |
+| 2.1.321 | `best` → `opus` と同じ（以前は `fable` と同じ）                                                                          |
+| 2.1.293 | `haiku` → Haiku 5.5（Anthropic API）                                                                                     |
+| 2.1.284 | `sonnet` → Sonnet 5.5（Anthropic API）                                                                                   |
+| 2.1.280 | `opus` → Opus 5.5（Anthropic API, Platform on AWS, Bedrock, Agent Platform）                                             |
+| 2.1.280 | `default` → Opus 5.5（サブスクリプション, Anthropic API）。以前の Pro と Team Standard は Sonnet                         |
+| 2.1.257 | `fable` → Fable 5.1（apps gateway を除く）                                                                               |
+| 2.1.219 | `opus` → Opus 5（Anthropic API, Platform on AWS, Bedrock, Agent Platform）                                               |
+| 2.1.207 | `opus` → Opus 4.8（Platform on AWS, Bedrock, Agent Platform）                                                            |
+| 2.1.197 | `sonnet` → Sonnet 5（Anthropic API）                                                                                     |
+| 2.1.154 | `opus` → Opus 4.8（Anthropic API）                                                                                       |
 
 プロバイダごとの設定手順は [クラウドプロバイダ](/claude-code-deep-dive/ja/enterprise/providers/) を参照してください。
 
 <div class="src">
   出典: [model-config#model-aliases](https://code.claude.com/docs/en/model-config#model-aliases) · [#default-model-setting](https://code.claude.com/docs/en/model-config#default-model-setting) · [#version-history](https://code.claude.com/docs/en/model-config#version-history)
+</div>
+
+<span id="ch02-migrate-56" />
+
+## Opus 5.6 / Sonnet 5.6 への移行
+
+Opus 5.6（`claude-opus-5-6`）と Sonnet 5.6（`claude-sonnet-5-6`）は v2.1.354 で追加されました。使うには v2.1.354 以降が必要です。
+
+### 保存済みの選択と設定
+
+- アカウントに保存した Opus 5.5 / Sonnet 5.5 の選択は 5.6 に移ります。設定ファイルに書いたモデル ID は変わりません。戻すには `/model claude-opus-5-5` を実行します。
+- 5.5 用に保存した effort レベルと auto-compact window は引き継ぎません。5.6 は `medium` で始まります。必要なら `/effort` と `/autocompact` で設定し直します。
+- `sonnet` を使う環境で `CLAUDE_CODE_EXTRA_BODY` の思考を `disabled` か `between_tools` にしていると、Sonnet 5.6 はエラーを返します。設定を外すか、Sonnet 5.5 に固定します（`between_tools` は Sonnet 5.5 なら受け付けます）。
+
+### Enterprise
+
+- Opus 5.6 と Sonnet 5.6 は最初は OFF です。管理者が ON にすると、`opus`・`sonnet` と、保存済みの 5.5 の選択が 5.6 を使います。
+- ON にしても、アカウント種別の既定は Opus 5.5 のままです。
+
+### データ保持（ZDR）
+
+- Opus 5.6 は Covered Model です。zero data retention（ZDR）で使えると Anthropic が確認した組織を除き、データ保持が必要です。
+- `In order to access this model, your organization or workspace must have data retention enabled.` と表示されたら、`/model claude-opus-5-5` で切り替えます。組織全体で Opus 5.5 に留めるには `ANTHROPIC_DEFAULT_OPUS_MODEL` を設定します。
+- Bedrock と Agent Platform でも、ZDR の確認がない場合はデータ保持・データ共有が条件です。Bedrock でデータ保持が OFF のアカウントは、リクエストを拒否されます。
+
+### プロバイダごとの違い
+
+| プロバイダ          | 5.6 での動作                                                                                                                                                                                               |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bedrock（Invoke API） | EU とアジア太平洋のプレフィックスでは、アカウントのリージョン用プロファイルに 5.6 が載るまで Opus 5.5 と Sonnet 4.5 が既定。`ANTHROPIC_BEDROCK_REGION_PREFIX=global` で全モデルを global プロファイルへ移す |
+| Bedrock（Mantle）   | Opus 5.6 / Sonnet 5.6 は未提供                                                                                                                                                                             |
+| Agent Platform      | 5.5 用に設定したリージョンを使う。`VERTEX_REGION_CLAUDE_5_6_OPUS` / `VERTEX_REGION_CLAUDE_5_6_SONNET` で変更できる                                         |
+| Microsoft Foundry   | 既定は Sonnet 5.6。`claude-sonnet-5-6` をデプロイするか、`ANTHROPIC_DEFAULT_SONNET_MODEL` にデプロイ済みのモデルを設定する                                                                                 |
+| Claude apps gateway | `auto_include_builtin_models` には 5.6 が含まれない。管理者が `models` に載せるまで拒否される                                                                                                              |
+
+Bedrock と Agent Platform では、既定モデルのクォータがないとリクエストが失敗することがあります。クォータを上げるか、`ANTHROPIC_DEFAULT_OPUS_MODEL` と `ANTHROPIC_DEFAULT_SONNET_MODEL` で版をピン留めします。
+
+Bedrock で `claude-opus-5-6` のような完全な ID を指定すると、リージョンにプロファイルがない場合は `global.` のプロファイルへ送られることがあります。リージョン内に留めるには、`modelOverrides` でリージョンのプロファイルに対応付けます。
+
+### Sonnet 4.6（Pro・Max・Ultra）
+
+- 2026-12-17 に、Pro・Max・Ultra のモデル一覧から Sonnet 4.6 が外れました。使い続けるには `claude --model claude-sonnet-4-6` で起動します。
+- user 設定に保存した Sonnet 4.6 は、`sonnet` に変更されることがあります。その場合、次の起動時に `Your default is now Sonnet 5.6, as 4.6 left the model list` と表示されます。
+
+<div class="src">
+  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.354 · [model-config#default-model-setting](https://code.claude.com/docs/en/model-config#default-model-setting) · [zero-data-retention#model-availability-under-zdr](https://code.claude.com/docs/en/zero-data-retention#model-availability-under-zdr) · [amazon-bedrock#when-a-default-model-would-run-outside-your-region](https://code.claude.com/docs/en/amazon-bedrock#when-a-default-model-would-run-outside-your-region) · [amazon-bedrock#data-retention-on-amazon-bedrock](https://code.claude.com/docs/en/amazon-bedrock#data-retention-on-amazon-bedrock) · [google-vertex-ai#startup-model-checks](https://code.claude.com/docs/en/google-vertex-ai#startup-model-checks) · [claude-apps-gateway-config#offer-opus-5-6-or-sonnet-5-6](https://code.claude.com/docs/en/claude-apps-gateway-config#offer-opus-5-6-or-sonnet-5-6) · [model-config#sonnet-4-6-on-pro-max-and-ultra-plans](https://code.claude.com/docs/en/model-config#sonnet-4-6-on-pro-max-and-ultra-plans)
 </div>
 
 <span id="ch02-ids" />
@@ -128,9 +195,11 @@ fable[1m]  model= claude-fable-5-2 …
 | ------------------ | ------------------------------------------------------------ | ------------------ | ----------------------------------- |
 | Fable 5.2          | `claude-fable-5-2`                                           | 1M（標準）         | v2.1.321 以降                       |
 | Fable 5.1 / 5      | `claude-fable-5-1` / `claude-fable-5`                        | 1M（標準）         | Fable 5.1 は v2.1.257 以降          |
+| Opus 5.6           | `claude-opus-5-6`                                            | 1M（標準）         | v2.1.354 以降                       |
 | Opus 5.5           | `claude-opus-5-5`                                            | 1M（標準）         | v2.1.280 以降                       |
 | Opus 5 / 4.8 / 4.7 | `claude-opus-5` / `claude-opus-4-8` / `claude-opus-4-7`      | 1M（標準）         | v2.1.219 / v2.1.154 / v2.1.111 以降 |
 | Opus 4.6           | `claude-opus-4-6`                                            | 200K。`[1m]` で 1M | 記載なし                            |
+| Sonnet 5.6         | `claude-sonnet-5-6`                                          | 1M（標準）         | v2.1.354 以降                       |
 | Sonnet 5.5         | `claude-sonnet-5-5`                                          | 1M（標準）         | v2.1.284 以降                       |
 | Sonnet 5           | `claude-sonnet-5`                                            | 1M（標準）         | v2.1.197 以降                       |
 | Sonnet 4.6         | `claude-sonnet-4-6`                                          | 200K。`[1m]` で 1M | 記載なし                            |
@@ -138,36 +207,45 @@ fable[1m]  model= claude-fable-5-2 …
 | Haiku 5.5          | `claude-haiku-5-5`                                           | 1M（全プラン）     | v2.1.293 以降                       |
 | Haiku 4.5          | `claude-haiku-4-5`                                           | 1M の対象外        | 記載なし                            |
 
-- 5.x 系モデルの日付付き ID はドキュメントにありません。古いバージョンでこれらを要求すると失敗します。`claude update` で更新します。
+- 5.x 系モデルの日付付き ID はドキュメントにありません。
+- 古いバージョンで新しいモデルを要求すると、`Claude Code <version> does not support this model; version <version> or newer is required` で失敗することがあります。`claude update` で更新します。
+- Sonnet 4.5 は、Agent Platform、Foundry、Claude Platform on AWS、Claude Models on Google Cloud (Anthropic managed) で引退済みです。設定に残っている場合、リクエストは失敗します。
+- Anthropic API では、Opus 4 / 4.1 の ID で始めたセッションは、既定で `opus` の解決先で動きます。
 - 実機: Haiku 5.5 の `modelUsage` は `contextWindow` 1000000、`maxOutputTokens` 128000 でした。
 
 <div class="src">
-  出典: [model-config#model-aliases](https://code.claude.com/docs/en/model-config#model-aliases) · [#work-with-fable](https://code.claude.com/docs/en/model-config#work-with-fable) · [#extended-context](https://code.claude.com/docs/en/model-config#extended-context) · [#restrict-model-selection](https://code.claude.com/docs/en/model-config#restrict-model-selection) · [errors](https://code.claude.com/docs/en/errors#thinking-type-enabled-is-not-supported-for-this-model) · 実機確認 2.1.321
+  出典: [model-config#model-aliases](https://code.claude.com/docs/en/model-config#model-aliases) · [#work-with-fable](https://code.claude.com/docs/en/model-config#work-with-fable) · [#extended-context](https://code.claude.com/docs/en/model-config#extended-context) · [#restrict-model-selection](https://code.claude.com/docs/en/model-config#restrict-model-selection) · [#pin-models-for-third-party-deployments](https://code.claude.com/docs/en/model-config#pin-models-for-third-party-deployments) · [errors#claude-code-does-not-support-this-model](https://code.claude.com/docs/en/errors#claude-code-does-not-support-this-model) · [#thinking-type-enabled-is-not-supported-for-this-model](https://code.claude.com/docs/en/errors#thinking-type-enabled-is-not-supported-for-this-model) · 実機確認 2.1.354
 </div>
 
 <span id="ch02-pricing" />
 
 ## 価格表
 
-| モデル     | 入力 / 出力 (MTok)                                   | キャッシュ読み取り                              | 版      |
-| ---------- | ---------------------------------------------------- | ----------------------------------------------- | ------- |
-| Fable 5.2  | $8 / $40                                             | $0.20                                           | 2.1.321 |
-| Fable 5.1  | $10 / $50                                            | $0.25                                           | 2.1.257 |
-| Opus 5.5   | $4 / $20                                             | $0.20                                           | 2.1.280 |
-| Sonnet 5.5 | $2 / $10                                             | $0.10（2.1.296 で訂正。2.1.284 の告知は $0.20） | 2.1.284 |
-| Sonnet 5   | $2 / $10                                             | 記載なし                                        | 2.1.243 |
-| Haiku 5.5  | $0.10 / $0.50（100K 超のプロンプトは $0.50 / $2.50） | 記載なし                                        | 2.1.293 |
+単位は 100 万トークン（MTok）あたりの USD です。
 
-changelog が示す Claude Code のコスト計算用の単価です。docs のページには標準価格の表がありません。Opus 5・Opus 4.8 の標準価格は記載がありません。
+| モデル                         | 入力  | 5 分キャッシュ書き込み | 1 時間キャッシュ書き込み | キャッシュ読み取り | 出力  |
+| ------------------------------ | ----- | ---------------------- | ------------------------ | ------------------ | ----- |
+| Fable 5.2                      | $8    | $10                    | $16                      | $0.20              | $40   |
+| Fable 5.1                      | $10   | $12.50                 | $20                      | $0.25              | $50   |
+| Fable 5                        | $10   | $12.50                 | $20                      | $1                 | $50   |
+| Opus 5.6 / 5.5                 | $4    | $5                     | $8                       | $0.20              | $20   |
+| Opus 5 / 4.8 / 4.7 / 4.6       | $5    | $6.25                  | $10                      | $0.50              | $25   |
+| Sonnet 5.6 / 5.5               | $2    | $2.50                  | $4                       | $0.10              | $10   |
+| Sonnet 5                       | $2    | $2.50                  | $4                       | $0.20              | $10   |
+| Sonnet 4.6                     | $3    | $3.75                  | $6                       | $0.30              | $15   |
+| Haiku 5.5（100K トークン以下） | $0.10 | $0.125                 | $0.20                    | $0.01              | $0.50 |
+| Haiku 5.5（100K トークン超）   | $0.50 | $0.625                 | $1                       | $0.05              | $2.50 |
+| Haiku 4.5                      | $1    | $1.25                  | $2                       | $0.10              | $5    |
 
-- Anthropic API の 1M コンテキストは標準価格で、200K を超えた分の割増はありません。例外は Haiku 5.5 で、100K トークンを超えるプロンプトは単価が上がります。
+- 4.6 以降のモデルは、1M コンテキスト全体が標準価格です。例外は Haiku 5.5 で、プロンプトが 100K トークンを超えるリクエストは単価が上がります。長さには、キャッシュの読み取りと書き込みも含まれます。
+- 表は Anthropic の価格です。Bedrock と Agent Platform の価格は、各クラウドの価格表で決まります。
 - fast mode の単価（Fable 5.2 は $16 / $80 など）は [Fast mode](/claude-code-deep-dive/ja/fundamentals/fast-mode/) を参照してください。
 - `/model` ピッカーの価格は、Anthropic API に直接、またはそれを中継する LLM ゲートウェイ経由で接続したときだけ表示されます。Bedrock などのサードパーティプロバイダと Claude apps gateway では表示されません。
 - ピッカーの価格は表示用のラベルです。選ばれるモデルや請求額には影響しません。
 - セッションのコスト表示（`/usage`）と契約単価の設定（`modelPricing`）は [監視・コスト・分析](/claude-code-deep-dive/ja/enterprise/monitoring-costs/) で扱います。
 
 <div class="src">
-  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.243 / 2.1.257 / 2.1.280 / 2.1.284 / 2.1.293 / 2.1.296 / 2.1.321 · [model-config#extended-context](https://code.claude.com/docs/en/model-config#extended-context) · [#setting-your-model](https://code.claude.com/docs/en/model-config#setting-your-model)
+  出典: [Pricing](https://platform.claude.com/docs/en/about-claude/pricing#model-pricing)（Claude developer docs）· [Long context pricing](https://platform.claude.com/docs/en/about-claude/pricing#long-context-pricing) · [model-config#haiku-5-5-context-window-and-pricing](https://code.claude.com/docs/en/model-config#haiku-5-5-context-window-and-pricing) · [#setting-your-model](https://code.claude.com/docs/en/model-config#setting-your-model) · changelog 2.1.354
 </div>
 
 <span id="ch02-precedence" />
@@ -183,28 +261,29 @@ changelog が示す Claude Code のコスト計算用の単価です。docs の�
 7. Default オプション（アカウントに記録したモデル、またはアカウント種別の既定）
 
 - docs の番号付きリストには組織既定モデルがありません。5 の位置は組織既定モデルと `ANTHROPIC_DEFAULT_MODEL` の節から決まります。
+- `--model` と `ANTHROPIC_MODEL` は、managed 設定の `model` よりも優先されます。効くのは起動したセッションだけです。
 - 組織既定を「ユーザーの選択を上書き」にすると、user・project・local の `model` より上になります。`--model`、`ANTHROPIC_MODEL`、managed、`--settings` の `model` は上書きできません。
 - `ANTHROPIC_DEFAULT_MODEL` は、値が `default`・`inherit`・`opusplan`・`haiku` の場合、`enforceAvailableModels` が ON の場合、制限や利用不可の場合に無視されます。
-- `--model` などで指定した誤った値は、最初のリクエストで `There's an issue with the selected model` になります。
+- `--model`・`ANTHROPIC_MODEL`・`model` に書いた誤った値は、最初のリクエストで `There's an issue with the selected model` になります。Anthropic API では、値が `claude-` で始まらず、モデル名やエイリアスに近ければ `did you mean "<suggestion>"?` の警告が出ることがあります。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ ANTHROPIC_MODEL=sonnet claude -p --model haiku \
     --settings '{"model":"opus"}' …
 … "model":"claude-haiku-5-5" …
 
 $ ANTHROPIC_MODEL=sonnet claude -p \
     --settings '{"model":"opus"}' …
-… "model":"claude-sonnet-5-5" …
+… "model":"claude-sonnet-5-6" …
 
 $ ANTHROPIC_DEFAULT_MODEL=sonnet claude -p \
     --settings '{"model":"opus"}' …
-… "model":"claude-opus-5-5" …
+… "model":"claude-opus-5-6" …
 
 $ ANTHROPIC_DEFAULT_MODEL=sonnet claude -p …
-… "model":"claude-sonnet-5-5" …
+… "model":"claude-sonnet-5-6" …
 
 $ ANTHROPIC_DEFAULT_MODEL=haiku claude -p …
-… "model":"claude-opus-5-5" …
+… "model":"claude-opus-5-6" …
 ```
 
 stream-json の init 行から抜粋。`--setting-sources project`、到達しない `ANTHROPIC_BASE_URL` で実行
@@ -212,7 +291,7 @@ stream-json の init 行から抜粋。`--setting-sources project`、到達し�
 実測したのは 2・3・4・6 の順と `haiku` の無視です。6 とアカウントに記録したモデルの順位は docs に記載がありません。
 
 <div class="src">
-  出典: [model-config#setting-your-model](https://code.claude.com/docs/en/model-config#setting-your-model) · [#set-a-default-model-for-new-sessions](https://code.claude.com/docs/en/model-config#set-a-default-model-for-new-sessions) · [#organization-default-model](https://code.claude.com/docs/en/model-config#organization-default-model) · [#control-the-model-users-run-on](https://code.claude.com/docs/en/model-config#control-the-model-users-run-on) · 実機確認 2.1.321
+  出典: [model-config#setting-your-model](https://code.claude.com/docs/en/model-config#setting-your-model) · [#set-a-default-model-for-new-sessions](https://code.claude.com/docs/en/model-config#set-a-default-model-for-new-sessions) · [#organization-default-model](https://code.claude.com/docs/en/model-config#organization-default-model) · [#fix-a-mistyped-model-name](https://code.claude.com/docs/en/model-config#fix-a-mistyped-model-name) · [settings-reference#model](https://code.claude.com/docs/en/settings-reference#model) · 実機確認 2.1.354
 </div>
 
 <span id="ch02-picker" />
@@ -223,35 +302,46 @@ stream-json の init 行から抜粋。`--setting-sources project`、到達し�
 
 - `/model <name>` は即座に切り替え、user 設定の `model` に既定として保存します。
 - 引数なしでピッカーを開きます。<kbd>Enter</kbd> は切り替えて保存、<kbd>s</kbd> はこのセッションだけです（`modelPicker:thisSessionOnly` で変更可）。左右キーで effort も変えられます（[Effort と思考](/claude-code-deep-dive/ja/fundamentals/effort/)）。
+- モデルが 25 個を超えると検索欄が出ます（2.1.334）。
 - `-p` の `/model` はセッション限りで保存しません（v2.1.205 以降）。
 - 切り替えは、メイン会話のモデルを継承するサブエージェントにも及びます。
+- プロンプトキャッシュが有効な間は、ターミナルの `/model` が切り替えの確認を求めます。`PreModelSwitch` フックは、切り替えを止めるか、確認を求められます（[フック](/claude-code-deep-dive/ja/extensions/hooks/)）。
+- Enterprise で claude.ai アカウントにログインしている場合、`/model` で保存した既定はアカウントにも記録されます（v2.1.280 以降）。組織既定モデルがなければ、Default オプションが記録したモデルに解決されることがあります。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p "/model"
-Current model: `Opus 5.5 (default)`
+Current model: `Opus 5.6 (default)`
 Usage: /model <name>. Available: sonnet, opus, haiku,
 fable, best, sonnet[1m], opus[1m], fable[1m], opusplan,
 default, or a full model ID.
 
 $ claude -p --model haiku "/model opus"
-Set model to `Opus 5.5` for this session only
+Set model to `Opus 5.6` for this session only
 ```
+
+`Switched back to <model> because …` は、クラウドプロバイダか LLM ゲートウェイが、選んだモデルの確認リクエストを拒否したことを示します。メッセージ末尾のエラーを解消してから選び直します。
 
 ### 再開時（`--resume` / `--continue` / `/resume`）
 
-- 保存時のモデルで再開します。引退済みか `availableModels` で除外されていれば、通常の優先順位に従います。
-- `--model`、`ANTHROPIC_MODEL`、`ANTHROPIC_DEFAULT_OPUS_MODEL` 系の変数（v2.1.195 以降）は、復元されたモデルより優先されます。
-- Bedrock・Agent Platform・Foundry では、トランスクリプトのモデルを復元しません。
-- `model` 設定が `haiku` なら、Haiku 4.5 で保存したセッションも、いま `haiku` が指す Haiku 5.5 で再開します。
+保存時のモデルで再開します。次の場合などは、通常の優先順位に従います。
+
+- `ANTHROPIC_DEFAULT_OPUS_MODEL` などのエイリアス変数を設定している。または `ANTHROPIC_DEFAULT_MODEL` が開始モデルを決めている
+- 保存時のモデルが引退済み、または `availableModels` で除外されている
+- Bedrock・Agent Platform・Foundry のように、プロバイダ固有の ID を使っている
+- `model` 設定が `haiku` で、Haiku か Sonnet で保存した。例: Haiku 4.5 で保存したセッションは Haiku 5.5 で再開する
+- `model` 設定が `opusplan` で、Opus か Sonnet で保存した
+
+再開時のモデルを指定するには、`--model` か `ANTHROPIC_MODEL` を使います。
 
 ### 次のセッションが別のモデルで始まる原因
 
 - 1 セッション限りの選択（<kbd>s</kbd>、`--model`、`-p` の `/model`）
-- 上位の指定（project・managed の `model`、`ANTHROPIC_MODEL`、上書き設定の組織既定）
-- `~/.claude/settings.json` に書き込めなかった、またはセッションを再開した
+- 上位の指定（project・managed の `model`、`ANTHROPIC_MODEL`、組織既定）
+- 選択を保存できなかった、またはセッションを再開した
+- 新しいモデルが保存済みの選択を置き換えた。版を固定するには `/model claude-opus-5-5` のように完全な ID で保存する
 
 <div class="src">
-  出典: [model-config#setting-your-model](https://code.claude.com/docs/en/model-config#setting-your-model) · [#a-new-session-starts-on-a-different-model-than-you-picked](https://code.claude.com/docs/en/model-config#a-new-session-starts-on-a-different-model-than-you-picked) · [commands](https://code.claude.com/docs/en/commands) · 実機確認 2.1.321
+  出典: [model-config#setting-your-model](https://code.claude.com/docs/en/model-config#setting-your-model) · [#which-model-a-resumed-session-uses](https://code.claude.com/docs/en/model-config#which-model-a-resumed-session-uses) · [#a-new-session-starts-on-a-different-model-than-you-picked](https://code.claude.com/docs/en/model-config#a-new-session-starts-on-a-different-model-than-you-picked) · [#claude-code-switches-back-after-you-pick-a-model](https://code.claude.com/docs/en/model-config#claude-code-switches-back-after-you-pick-a-model) · [prompt-caching#switching-models](https://code.claude.com/docs/en/prompt-caching#switching-models) · changelog 2.1.334 · 実機確認 2.1.354
 </div>
 
 <span id="ch02-pinning" />
@@ -274,13 +364,21 @@ export ANTHROPIC_DEFAULT_OPUS_MODEL_SUPPORTED_CAPABILITIES='effort,xhigh_effort,
 
 値は完全なモデル名かプロバイダの ID です（Bedrock なら `us.anthropic.claude-opus-4-8`）。
 
-- サードパーティでは展開前のピン留めが推奨です。未設定時の既定 ID が使えないと、Bedrock・Agent Platform は通知して古い版へ戻ります。Foundry は docs ではエラーですが、changelog 2.1.314 では同じファミリーの古い版へ戻ります（[クラウドプロバイダ](/claude-code-deep-dive/ja/enterprise/providers/)）。
-- 設定すると、ピッカーはそのファミリーの組み込み行の代わりに 1 行だけ出します。`/model opus[1m]` はピン留めしたモデルに `[1m]` を付けます。`[1m]` は変数ごとに読まれ、送信前に外されます。
+- サードパーティでは、展開前のピン留めが推奨です。未設定時の既定モデルが使えないと、Bedrock と Agent Platform は通知を出して古い版へ戻ります。使える Opus がなければ既定の Sonnet になります。Foundry は古いモデルに切り替えるか、リクエストが失敗します（[クラウドプロバイダ](/claude-code-deep-dive/ja/enterprise/providers/)）。
+- 設定すると、ピッカーはそのファミリーの組み込み行の代わりに、ピン留めしたモデルの行を出します。Bedrock と Agent Platform では、v2.1.345 以降、ピン留めした版より古い版も並ぶことがあります。隠すには managed 設定の `modelPicker` で `replaceBuiltInOptions` を `true` にします。
 - `_NAME`・`_DESCRIPTION` は表示を、`_SUPPORTED_CAPABILITIES` は能力（列挙したものだけ ON）を決めます。サードパーティで効き、前の 2 つは LLM ゲートウェイでも効きます。
 - 実機: `ANTHROPIC_DEFAULT_OPUS_MODEL=claude-opus-4-8` と `--model opus` で、init の `model` は `claude-opus-4-8` でした。
 
+| ピン留めした ID                                   | 既定のコンテキスト                                              |
+| ------------------------------------------------- | --------------------------------------------------------------- |
+| ネイティブ 1M のモデルと一致（Opus 4.8 など）     | 1M                                                              |
+| その他の既知モデルと一致                          | 200K。Opus 4.6 と Sonnet 4.6 は `[1m]` を付けると 1M            |
+| 既知モデルと一致しない ID                         | 1M（v2.1.323 以降。以前は 200K）                                |
+
+`[1m]` は変数ごとに読まれ、送信前に外されます。`/model opus[1m]` は、`ANTHROPIC_DEFAULT_OPUS_MODEL` のモデルに `[1m]` を付けます。
+
 <div class="src">
-  出典: [model-config#environment-variables](https://code.claude.com/docs/en/model-config#environment-variables) · [#pin-models-for-third-party-deployments](https://code.claude.com/docs/en/model-config#pin-models-for-third-party-deployments) · [#customize-pinned-model-display-and-capabilities](https://code.claude.com/docs/en/model-config#customize-pinned-model-display-and-capabilities) · changelog 2.1.314 · 実機確認 2.1.321
+  出典: [model-config#environment-variables](https://code.claude.com/docs/en/model-config#environment-variables) · [#pin-models-for-third-party-deployments](https://code.claude.com/docs/en/model-config#pin-models-for-third-party-deployments) · [#context-window-for-a-pinned-model-id](https://code.claude.com/docs/en/model-config#context-window-for-a-pinned-model-id) · [#hide-older-versions-of-a-pinned-model](https://code.claude.com/docs/en/model-config#hide-older-versions-of-a-pinned-model) · [#customize-pinned-model-display-and-capabilities](https://code.claude.com/docs/en/model-config#customize-pinned-model-display-and-capabilities) · 実機確認 2.1.354
 </div>
 
 <span id="ch02-overrides" />
@@ -305,6 +403,7 @@ export ANTHROPIC_DEFAULT_OPUS_MODEL_SUPPORTED_CAPABILITIES='effort,xhigh_effort,
 * `modelPicker` はピッカーの行を順序とラベル付きで定義します（v2.1.242 以降）。読むのは managed・`--settings`・user だけで、最上位の 1 つが全体を決めます。
 * 各行は `model`（必須）、`label`、`description`、`behavesAs`（v2.1.257 以降。既知モデルの能力と effort 既定を借りる）を持ちます。`replaceBuiltInOptions: true` で組み込みの行を隠します。
 * `ANTHROPIC_CUSTOM_MODEL_OPTION`（`_NAME`・`_DESCRIPTION` 付き）は、検証なしの行を 1 つ追加します。`availableModels` を使う場合は、その ID も許可リストに入れます。
+* `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1` を設定すると、LLM ゲートウェイの `/v1/models` からピッカーの行を作ります。
 
 <div class="src">
   出典: [model-config#override-model-ids-per-version](https://code.claude.com/docs/en/model-config#override-model-ids-per-version) · [settings-reference#modelpicker](https://code.claude.com/docs/en/settings-reference#modelpicker) · [model-config#add-a-custom-model-option](https://code.claude.com/docs/en/model-config#add-a-custom-model-option)
@@ -323,9 +422,9 @@ export ANTHROPIC_DEFAULT_OPUS_MODEL_SUPPORTED_CAPABILITIES='effort,xhigh_effort,
 
 - `availableModels` のエントリは、ファミリー（`sonnet`）、版の接頭辞（`claude-fable-5` は 5・5.1・5.2 を許可）、完全な ID のいずれかです。
 - 同じファミリーの具体的なエントリがあると、そのファミリーのワイルドカードは無効になります。managed のリストは下位スコープを置き換えます。
-- Default オプションまで縛るには `enforceAvailableModels: true` を併用します（v2.1.175 以降）。
-- `deniedModels` と `availableModelsMatch: "exact"` は managed 専用で v2.1.283 以降です。上の例は Opus 5.5 をどの表記でもブロックします。
-- Enterprise の組織モデル制限（v2.1.187 以降）は別に効きます。Haiku は無効にできません。配布方法は [管理設定](/claude-code-deep-dive/ja/enterprise/managed-settings/)。
+- Default オプションまで縛るには、managed 設定で `enforceAvailableModels: true` を併用します（v2.1.175 以降）。既定モデルが除外されていれば、Default は一覧のうちメンバーが使える最初のモデルになります。除外された既定が Opus 5.6 / Sonnet 5.6 で、一覧が 5.5 を許可する場合は 5.5 になります。
+- `deniedModels` と `availableModelsMatch: "exact"` は managed 専用で v2.1.283 以降です。上の例は Opus 5.5 をどの表記でもブロックします。古いバージョンは両方のキーを無視するため、`requiredMinimumVersion` も設定します。
+- Enterprise の組織モデル制限（v2.1.187 以降）は別に効きます。Haiku は無効にできません。Enterprise の Cowork には `availableModels` が効かないため（2026-11-30 以降）、組織モデル制限を使います。配布方法は [管理設定](/claude-code-deep-dive/ja/enterprise/managed-settings/)。
 
 | ブロックされた指定                    | 扱い                                                               |
 | ------------------------------------- | ------------------------------------------------------------------ |
@@ -335,16 +434,17 @@ export ANTHROPIC_DEFAULT_OPUS_MODEL_SUPPORTED_CAPABILITIES='effort,xhigh_effort,
 | `ANTHROPIC_DEFAULT_MODEL`             | 無視                                                               |
 | サブエージェント・チームメイト        | フォールバックモデルで実行                                         |
 | Skill・コマンドの `model`             | 無視してセッションのモデルで実行                                   |
-| `advisorModel` / `--advisor`          | advisor を無効化 / 起動時にエラー終了                              |
+| `CLAUDE_CODE_AUTO_MODE_MODEL`         | 無視                                                               |
+| `advisorModel` / `--advisor`          | advisor を無効化 / 起動時にエラー終了（バックグラウンドは advisor なしで開始） |
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p --model opus --settings \
     '{"availableModels":["sonnet","claude-opus-4-6"]}' …
 … "model":"claude-opus-4-6" …
 ```
 
 <div class="src">
-  出典: [model-config#restrict-model-selection](https://code.claude.com/docs/en/model-config#restrict-model-selection) · [#merge-behavior](https://code.claude.com/docs/en/model-config#merge-behavior) · [#block-specific-models-or-versions](https://code.claude.com/docs/en/model-config#block-specific-models-or-versions) · [#organization-model-restrictions](https://code.claude.com/docs/en/model-config#organization-model-restrictions) · 実機確認 2.1.321
+  出典: [model-config#restrict-model-selection](https://code.claude.com/docs/en/model-config#restrict-model-selection) · [#enforce-the-allowlist-for-the-default-model](https://code.claude.com/docs/en/model-config#enforce-the-allowlist-for-the-default-model) · [#merge-behavior](https://code.claude.com/docs/en/model-config#merge-behavior) · [#block-specific-models-or-versions](https://code.claude.com/docs/en/model-config#block-specific-models-or-versions) · [#organization-model-restrictions](https://code.claude.com/docs/en/model-config#organization-model-restrictions) · 実機確認 2.1.354
 </div>
 
 <span id="ch02-opusplan" />
@@ -356,15 +456,15 @@ $ claude -p --model opus --settings \
 - 各フェーズのコンテキストは `opus` と `sonnet` と同じです。Anthropic API の現行モデルは両方とも 1M です。そうでない場合は `opusplan[1m]` を指定します（`/model` での指定は v2.1.265 以降）。
 - plan mode の切り替えはモデルの切り替えなので、そのたびにプロンプトキャッシュが新しくなります（[コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/)）。
 
-* `availableModels` が最新の Opus を除外し古い版を許可している場合（例: `["sonnet", "claude-opus-4-6"]`）、計画には許可された最新の Opus を使います。Opus がすべて除外なら Sonnet のままです。
-* 同様に、Haiku のセッションが plan mode で Sonnet に上がる場合は、許可された最新の Sonnet を使います。
-* 古い版への置き換えは Anthropic API と Platform on AWS だけです。Bedrock・Agent Platform・Foundry・Mantle では、除外されていれば plan mode でもセッションのモデルのままです。
+* Anthropic API と Platform on AWS で、`availableModels` が計画に使う Opus を除外している場合（例: `["sonnet", "claude-opus-4-6"]`）、計画には許可された最新の Opus を使います。一覧が既定の Sonnet も許可していることが条件です。該当する版がなければ、plan mode も Sonnet です。
+* `haiku` のセッションは plan mode で Sonnet を使います。除外されている場合は、許可された最新の Sonnet、それもなければ Haiku です。
+* Bedrock・Agent Platform・Foundry・Mantle では、除外された版をピン留めしていると、plan mode でもセッションのモデルのままです。
 * Enterprise で `/model` の選択をアカウントに記録している場合、`opusplan` を選んでも記録は変わりません。
 
-実機では、`-p`（plan mode 外）の init の `model` は `claude-sonnet-5-5` でした。判断の要所だけ強いモデルに相談する方法は [Advisor](/claude-code-deep-dive/ja/fundamentals/advisor/) を参照してください。
+実機では、`-p`（plan mode 外）の init の `model` は `claude-sonnet-5-6` でした。
 
 <div class="src">
-  出典: [model-config#opusplan-model-setting](https://code.claude.com/docs/en/model-config#opusplan-model-setting) · [#environment-variables](https://code.claude.com/docs/en/model-config#environment-variables) · [prompt-caching#switching-models](https://code.claude.com/docs/en/prompt-caching#switching-models) · 実機確認 2.1.321
+  出典: [model-config#opusplan-model-setting](https://code.claude.com/docs/en/model-config#opusplan-model-setting) · [#environment-variables](https://code.claude.com/docs/en/model-config#environment-variables) · [prompt-caching#switching-models](https://code.claude.com/docs/en/prompt-caching#switching-models) · 実機確認 2.1.354
 </div>
 
 <span id="ch02-subagents" />
@@ -372,15 +472,16 @@ $ claude -p --model opus --settings \
 ## サブエージェントのモデル解決
 
 1. 呼び出し時の `model` パラメータ（エイリアスのみ: `sonnet`, `opus`, `haiku`, `fable`）
-2. 定義の frontmatter の `model`（`inherit` はメイン会話のモデル）
+2. 定義の frontmatter の `model`（エイリアス、完全なモデル ID、`inherit`）
 3. `CLAUDE_CODE_SUBAGENT_MODEL`
-4. メイン会話のモデル
+4. 起動元のモデル（メイン会話、ネストした場合は起動元のサブエージェント）
 
-- 1・2 のファミリーエイリアスが、メイン会話と同じファミリーを指す場合は、メイン会話の正確なモデル（`[1m]` を含む）になります。
+- 1・2 のファミリーエイリアスが、起動元と同じファミリーを指す場合は、起動元の正確なモデルになります。別の版にするには、完全なモデル ID を書きます。
+- `inherit` は起動元のモデルです。Haiku のサブエージェントが起動した、`model` のないサブエージェント・Explore・Plan・フォークは Haiku で動きます。
 - `CLAUDE_CODE_SUBAGENT_MODEL` のエイリアスは常にエイリアスの指す版になります。`inherit` は未設定と同じです。単独では組み込みの Explore と Plan のモデルを変えません。
 - v2.1.251 より前は、`CLAUDE_CODE_SUBAGENT_MODEL` が 1・2 より優先されていました。
 - mod の `agent.spawn` フックがモデルを決めると、1 の代わりにそれが使われます。
-- 許可リストでブロックされた値は、許可された最新版または継承モデルに置き換わり、対話セッションでは警告が出ます。
+- 許可リストでブロックされた値は、許可された最新版、`CLAUDE_CODE_SUBAGENT_MODEL`、起動元のモデルの順に、使えるものへ置き換わります。最上位のサブエージェントなら、対話セッションで警告が出ます。
 
 ### 全サブエージェントを 1 つのモデルに固定
 
@@ -395,11 +496,11 @@ $ claude -p --model opus --settings \
 
 - `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`（v2.1.257 以降）は、サブエージェント・チームメイト・workflow エージェントの frontmatter と呼び出し時の指定を無視させます。
 - FORCE だけを設定すると、メイン会話のモデルになります。ただし組み込みの Explore は自分のモデルのままです。
-- フォークと、`model: inherit` でサブエージェント実行する Skill は、常にメイン会話のモデルです。
-- 実際のモデルは `/tasks` の行で確認できます（v2.1.242 以降）。サブエージェント自体は [サブエージェント](/claude-code-deep-dive/ja/parallel/subagents/)。
+- フォークと、`model: inherit` でサブエージェント実行する Skill は、常に起動元の会話のモデルです。
+- 実際のモデルは `/tasks` の行で確認できます（v2.1.242 以降）。サブエージェント自体は [サブエージェント](/claude-code-deep-dive/ja/parallel/subagents/)を参照してください。
 
 <div class="src">
-  出典: [sub-agents#choose-a-model](https://code.claude.com/docs/en/sub-agents#choose-a-model) · [#run-every-subagent-on-one-model](https://code.claude.com/docs/en/sub-agents#run-every-subagent-on-one-model) · [model-config#environment-variables](https://code.claude.com/docs/en/model-config#environment-variables)
+  出典: [sub-agents#choose-a-model](https://code.claude.com/docs/en/sub-agents#choose-a-model) · [#which-model-a-nested-subagent-runs-on](https://code.claude.com/docs/en/sub-agents#which-model-a-nested-subagent-runs-on) · [#which-version-a-model-alias-selects](https://code.claude.com/docs/en/sub-agents#which-version-a-model-alias-selects) · [#run-every-subagent-on-one-model](https://code.claude.com/docs/en/sub-agents#run-every-subagent-on-one-model) · [model-config#environment-variables](https://code.claude.com/docs/en/model-config#environment-variables)
 </div>
 
 <span id="ch02-fallback-chains" />
@@ -412,7 +513,7 @@ claude --fallback-model sonnet,haiku
 
 ```json
 {
-  "fallbackModel": ["claude-sonnet-5", "claude-haiku-4-5"]
+  "fallbackModel": ["claude-sonnet-5", "claude-haiku-5-5"]
 }
 ```
 
@@ -420,40 +521,66 @@ claude --fallback-model sonnet,haiku
 - `--fallback-model` が `fallbackModel` に優先します。各エントリはモデル名かエイリアスで、`"default"` は既定モデルに展開されます。
 - 重複を除いて最大 3 モデルです。`fallbackModel` は設定ファイル間でマージされず、最上位のファイルがチェーン全体を決めます。
 
-* 認証・課金・レート制限・リクエストサイズ・通信のエラーと、組織のポリシーチェックによる拒否では切り替わりません。Bedrock・Agent Platform が呼び出せないモデルを拒否した場合は、利用不可として切り替わります。
+* レート制限・通信のエラー、Anthropic API の認証・リクエストサイズのエラー、組織のポリシーチェックによる拒否では切り替わりません。
+* LLM ゲートウェイ自身が 400・401・402・403 で拒否した場合は、切り替わることがあります。
 * 起動時に確認はなく、`/status` にも出ません。切り替え時の通知が最初の手がかりです。
-* `availableModels` の外のエントリは読み込み時に除かれます。
+* `availableModels` の外のエントリは読み込み時に除かれます。auto mode では、auto mode が対応しないモデルを飛ばします。
 * 圧縮（compaction）にも適用されますが、主モデルよりコンテキストが小さいモデルには切り替えません。
 * サブエージェントにも適用されます（v2.1.247 以降）。セッションのモデルは変わりません。
 * 切り替えたターンは、キャッシュのない状態で始まります（[コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/)）。
 
+### モデルを使えないときの切り替え
+
+- `Switched to <fallback> because <model> is not available` は、アカウントで使えないモデルから、別のモデルへ切り替えたことを示します。チェーンを設定していなくても起こります。
+- 対象は Anthropic API、Bedrock、Agent Platform、Foundry です。v2.1.354 からは、Claude Platform on AWS と Claude Models on Google Cloud (Anthropic managed) も対象です。
+- 切り替えずに失敗させるには、`CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK=1` を設定し、チェーンも外します。
+
 <div class="src">
-  出典: [model-config#fallback-model-chains](https://code.claude.com/docs/en/model-config#fallback-model-chains) · [settings-reference#fallbackmodel](https://code.claude.com/docs/en/settings-reference#fallbackmodel) · [cli-reference](https://code.claude.com/docs/en/cli-reference)
+  出典: [model-config#fallback-model-chains](https://code.claude.com/docs/en/model-config#fallback-model-chains) · [#when-a-model-is-not-available-to-your-account](https://code.claude.com/docs/en/model-config#when-a-model-is-not-available-to-your-account) · [settings-reference#fallbackmodel](https://code.claude.com/docs/en/settings-reference#fallbackmodel) · [cli-reference](https://code.claude.com/docs/en/cli-reference)
 </div>
 
 <span id="ch02-auto-fallback" />
 
 ## 安全分類器による自動フォールバック
 
-| フラグが立ったモデル     | サイバー          | バイオ          |
-| ------------------------ | ----------------- | --------------- |
-| Fable 各モデル, Opus 5.5 | Opus 4.8 で再実行 | Opus 5 で再実行 |
-| Sonnet 5.5               | Sonnet 5 で再実行 | 拒否で終了      |
-| Opus 5                   | Opus 4.8 で再実行 | 拒否で終了      |
+安全分類器がリクエストにフラグを立てると、Claude Code は別のモデルで再実行できます。次の表は Anthropic API での移り先です。
 
-- フォールバック後はセッションがそのモデルに留まります。戻すには `/model` を実行します。
+| 元のモデル      | サイバー | バイオ     | 暗号解読（`cryptanalysis`） | LLM 研究（`frontier_llm`） |
+| --------------- | -------- | ---------- | --------------------------- | -------------------------- |
+| Fable 5.2       | Opus 4.8 | Opus 5     | Fable 5.1                   | Opus 5                     |
+| Fable 5.1 / 5   | Opus 4.8 | Opus 5     | 対象外                      | Opus 5                     |
+| Opus 5.6        | Opus 4.8 | Opus 5     | Opus 5.5                    | Opus 5.5                   |
+| Opus 5.5        | Opus 4.8 | Opus 5     | Opus 5                      | Opus 5                     |
+| Opus 5          | Opus 4.8 | 拒否で終了 | 対象外                      | 拒否で終了                 |
+| Sonnet 5.6      | Sonnet 5 | Sonnet 5.5 | Sonnet 5.5                  | Sonnet 5                   |
+| Sonnet 5.5      | Sonnet 5 | 拒否で終了 | 対象外                      | Sonnet 5                   |
+
+- 暗号解読のフォールバックは v2.1.345 以降です。
+- フォールバック後はセッションがそのモデルに留まり、フッターにその旨の行が残ります（2.1.332）。戻すには `/model` を実行します。
 - effort はフラグが立ったリクエストのレベルを引き継ぎます。例: `medium` の Opus 5.5 から Opus 4.8 に移っても `medium` のままです。
 - CLAUDE.md や git status を含む最初のリクエストで発動することがあります。`claude --safe-mode` でカスタマイズが原因か切り分けます。
-- 移り先が `availableModels` で除外されていると、フォールバックせず拒否で終わります。
+- `availableModels` で制限している場合、移り先は許可されたモデルか Default のモデルだけです。
+- 移り先のモデルをアカウントで使えない場合は、別のモデルで再実行するか、拒否で終わります。
 
 * `/config` の **Switch models when a message is flagged** で **Switch automatically** か **Ask each time** を選びます。`"switchModelsOnFlag": false` は Ask each time と同じです。
-* Ask each time のとき、`-p` などダイアログを出せない環境では拒否で終わります。
+* 対話セッションで初めてフラグが立つと、以降も自動で切り替えるかを尋ねることがあります。答えは user 設定の `switchModelsOnFlag` に保存されます。
+* Ask each time のとき、`-p` などダイアログを出せない環境では拒否で終わります。移り先がない分類の場合も、確認せずに拒否で終わります。
 * Agent ツールで起動したサブエージェントは確認しません。Switch automatically なら移り先で再実行し、Ask each time なら `Agent terminated early due to an API error` で失敗します（v2.1.318 以降）。
 * `CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK=1` は自動の切り替えを止めます。
-* Bedrock・Agent Platform・Foundry では、元と移り先のモデルを識別できる場合だけ動きます。Opus の移り先（`ANTHROPIC_DEFAULT_OPUS_MODEL`、またはプロバイダのモデル一覧の Opus 4.8）が必須です。Fable は `ANTHROPIC_DEFAULT_FABLE_MODEL` で識別させ、Sonnet 5.5 には `ANTHROPIC_DEFAULT_SONNET_MODEL` か Sonnet 5 を用意します。
+
+### Bedrock・Agent Platform・Foundry での設定
+
+どのモデルのセッションでも、`ANTHROPIC_DEFAULT_OPUS_MODEL` に Opus のモデル ID を設定します。Opus へのフォールバックは、設定した版で再実行します。続けて、セッションのモデルに応じて設定します。
+
+- **Fable**: `ANTHROPIC_DEFAULT_FABLE_MODEL` に Fable のモデル ID を設定します。
+- **Opus 5 以降**: 完全なモデル ID でセッションを始め、`ANTHROPIC_DEFAULT_OPUS_MODEL` には別の Opus を設定します。
+- **Sonnet 5.5 以降**: 完全なモデル ID でセッションを始め、`ANTHROPIC_DEFAULT_SONNET_MODEL` に別の Sonnet を設定します。
+- **認識されないデプロイ名**: `modelOverrides` で、モデルの ID とデプロイ名を対応付けます。
+
+移り先には、セッションと同じかそれ以上のコンテキストが必要です。1M のセッションなら、Opus 4.8 や Sonnet 5 のように既定が 1M のモデルを使います。
 
 <div class="src">
-  出典: [model-config#automatic-model-fallback](https://code.claude.com/docs/en/model-config#automatic-model-fallback) · [#ask-before-switching](https://code.claude.com/docs/en/model-config#ask-before-switching) · [#subagents-switch-or-fail-without-asking](https://code.claude.com/docs/en/model-config#subagents-switch-or-fail-without-asking) · [#enable-fallback-on-bedrock-agent-platform-and-foundry](https://code.claude.com/docs/en/model-config#enable-fallback-on-bedrock-agent-platform-and-foundry) · [settings-reference#switchmodelsonflag](https://code.claude.com/docs/en/settings-reference#switchmodelsonflag) · [env-vars](https://code.claude.com/docs/en/env-vars)
+  出典: [model-config#automatic-model-fallback](https://code.claude.com/docs/en/model-config#automatic-model-fallback) · [#ask-before-switching](https://code.claude.com/docs/en/model-config#ask-before-switching) · [#subagents-switch-or-fail-without-asking](https://code.claude.com/docs/en/model-config#subagents-switch-or-fail-without-asking) · [#enable-fallback-on-bedrock-agent-platform-and-foundry](https://code.claude.com/docs/en/model-config#enable-fallback-on-bedrock-agent-platform-and-foundry) · [settings-reference#switchmodelsonflag](https://code.claude.com/docs/en/settings-reference#switchmodelsonflag) · [env-vars](https://code.claude.com/docs/en/env-vars) · changelog 2.1.332
 </div>
 
 <span id="ch02-fable" />
@@ -463,19 +590,21 @@ claude --fallback-model sonnet,haiku
 - Fable はどのプランでもアカウントの既定にならないため、明示的に選びます。Fable 5.2 は `/model fable` か `claude --model fable`、Claude apps gateway では `/model claude-fable-5-2` です。
 - Fable 5.1 と Fable 5 は ID で選びます（`/model claude-fable-5-1` など）。他のプロバイダではプロバイダの ID か `ANTHROPIC_DEFAULT_FABLE_MODEL` を使います。
 - Fable 5.2 を提供していないゲートウェイは、`claude-fable-5-2` のリクエストを拒否します。
-- Anthropic API では、`availableModels` や組織の制限で除外されない限りピッカーに出ます。zero data retention などで使えない組織では、理由付きのグレー表示になります。
-- 2.1.321 で、user 設定に保存された `claude-fable-5-1` は `fable` に移ります。Pro・Max は v2.1.321 の初回起動時で、起動時のモデル行に一度 `(auto-updated)` が出ることがあります。Team・Enterprise は組織設定しだいです。移行後は、保存したレベルがなければ Fable 5.2 の既定 effort で始まります。Console、サードパーティ、project・local・managed 設定は `claude-fable-5-1` のままです。
+- Anthropic API では、`availableModels` や組織の制限で除外されない限りピッカーに出ます。zero data retention（ZDR）などで使えない組織では、理由付きのグレー表示になります。
+- v2.1.321 以降、user 設定に保存された `claude-fable-5-1` は `fable` に移ります。Pro・Max・Ultra は v2.1.321 以降の初回起動時で、起動時のモデル行に一度 `(auto-updated)` が出ることがあります。Team・Enterprise は組織設定しだいです。移行後は、保存したレベルがなければ Fable 5.2 の既定 effort で始まります。Console、サードパーティ、project・local・managed 設定は `claude-fable-5-1` のままです。
 
 ### Fable と usage credits
 
 - プランと席種によっては、Fable の利用がプランの枠ではなく usage credits に課金されます。その場合、ピッカーの Fable 行に `Requires usage credits` と出ます。
-- 対話セッションでは同意プロンプトが出ます。Fable で続けると、以降は出ません。閉じた場合、`/model` での選択なら現在のモデルを維持し、セッション途中なら既定モデルでターンを続けます。
-- Remote Control 接続中、バックグラウンドセッション、チームメイトでは、途中の同意プロンプトを `dialogExpiry`（既定 5 分）まで待ち、応答がなければリクエストを送らずにターンを終えます。
+- 対話セッションでは、同意プロンプトが出ることがあります。`/login` でログインし、ターミナルか VS Code で Fable を続けると、選択は以降のセッションにも保存されます。
+- 閉じた場合、`/model` での選択なら現在のモデルを維持します。セッション途中なら、ターンを終えるか、既定モデルで続けます。
+- Remote Control 接続中、split-pane のチームメイト、バックグラウンドセッション、VS Code などの Agent SDK アプリでは、途中のプロンプトが `dialogExpiry`（既定 5 分）で閉じることがあります。応答がなければリクエストを送らずにターンを終え、次のメッセージで再び尋ねます。
+- Remote Control の接続先からも応答できます（v2.1.323 以降）。効くのは応答したセッションだけです。
 - `-p` と、プロンプトを出さない Agent SDK アプリでは同意を求めず、そのまま usage credits に課金します。
-- Fable はサイバー・バイオの分類器による自動フォールバックの対象です（前の節）。
+- Fable は安全分類器による自動フォールバックの対象です（前の節）。
 
 <div class="src">
-  出典: [model-config#work-with-fable](https://code.claude.com/docs/en/model-config#work-with-fable) · [#fable-and-usage-credits](https://code.claude.com/docs/en/model-config#fable-and-usage-credits) · changelog 2.1.321
+  出典: [model-config#work-with-fable](https://code.claude.com/docs/en/model-config#work-with-fable) · [#fable-and-usage-credits](https://code.claude.com/docs/en/model-config#fable-and-usage-credits) · [zero-data-retention#model-availability-under-zdr](https://code.claude.com/docs/en/zero-data-retention#model-availability-under-zdr)
 </div>
 
 <span id="ch02-1m" />
@@ -483,11 +612,11 @@ claude --fallback-model sonnet,haiku
 ## 1M コンテキスト
 
 - Fable、Sonnet 5 以降、Haiku 5.5、Opus 4.7 以降は、接尾辞なしで 1M で動きます。Bedrock・Agent Platform・Foundry・Claude apps gateway でも同じです。
-- Opus 4.6 と Sonnet 4.6 は `[1m]` 版だけが 1M です（`/model claude-opus-4-6[1m]`、`/model opus[1m]`）。利用可否はプランで変わります。
+- Opus 4.6 と Sonnet 4.6 は `[1m]` 版だけが 1M です（`/model claude-opus-4-6[1m]`、`claude --model 'claude-sonnet-4-6[1m]'`）。利用可否はプランで変わります。
 - プランの確認は Anthropic API に直接つないだときだけです。LLM ゲートウェイ経由ではゲートウェイが可否を決めます。
 - `CLAUDE_CODE_DISABLE_1M_CONTEXT=1` は `[1m]` 版をピッカーから消し、ネイティブ 1M のモデルも 200K として扱います。
-- 認識できないモデル ID は 200K と見なされ、起動時に警告が出ます。`modelOverrides`、`behavesAs`、`[1m]`、`CLAUDE_CODE_MAX_CONTEXT_TOKENS` で正しい値を与えます。
-- 警告の例: `⚠ Model "my-gateway-opus" isn't recognized · context assumed to be 200k tokens · ...`
+- 認識できないモデル ID は 1M と見なされ（v2.1.323 以降。以前は 200K）、起動時に警告が出ます。実際の値が違う場合は、`modelOverrides`、`behavesAs`、`CLAUDE_CODE_MAX_CONTEXT_TOKENS` で正します。
+- 警告の例: `⚠ Model "my-gateway-opus" isn't recognized · context assumed to be 1m tokens · ...`
 
 | プラン                       | Opus 4.6 の 1M           | Sonnet 4.6 の 1M     |
 | ---------------------------- | ------------------------ | -------------------- |
@@ -495,9 +624,10 @@ claude --fallback-model sonnet,haiku
 | Pro                          | usage credits が必要     | usage credits が必要 |
 | API・従量課金                | 利用可                   | 利用可               |
 
-- Haiku 5.5 は、Anthropic API ではすべてのプランで 1M です。
-- ネイティブ 1M のモデルは、既定で約 967K トークンで自動圧縮します。ゲートウェイが 200K で止まる場合は `CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000` を設定します。auto-compact window の設定経路と優先順位は [コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/) で扱います。
+- Haiku 5.5 は、Anthropic API ではすべてのプランで 1M です。プロンプトが 100K トークンを超えるリクエストは単価が上がります（価格表の節）。
+- ネイティブ 1M のモデルでも、既定の auto-compact window（`auto`）は 400K で、約 367K トークンで自動圧縮します。1M まで使うには `/autocompact 1m` を実行します。
+- LLM ゲートウェイが 200K で止まる場合は `CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000` を設定します。auto-compact window の設定経路と優先順位は [コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/) で扱います。
 
 <div class="src">
-  出典: [model-config#extended-context](https://code.claude.com/docs/en/model-config#extended-context) · [#turn-off-1m-context](https://code.claude.com/docs/en/model-config#turn-off-1m-context) · [#context-window-behind-an-llm-gateway](https://code.claude.com/docs/en/model-config#context-window-behind-an-llm-gateway) · [#correct-the-window-for-a-gateway-or-custom-model-id](https://code.claude.com/docs/en/model-config#correct-the-window-for-a-gateway-or-custom-model-id) · [#haiku-5-5-context-window-and-pricing](https://code.claude.com/docs/en/model-config#haiku-5-5-context-window-and-pricing)
+  出典: [model-config#extended-context](https://code.claude.com/docs/en/model-config#extended-context) · [#turn-off-1m-context](https://code.claude.com/docs/en/model-config#turn-off-1m-context) · [#context-window-behind-an-llm-gateway](https://code.claude.com/docs/en/model-config#context-window-behind-an-llm-gateway) · [#correct-the-window-for-a-gateway-or-custom-model-id](https://code.claude.com/docs/en/model-config#correct-the-window-for-a-gateway-or-custom-model-id) · [#compaction-near-400k-on-a-1m-model](https://code.claude.com/docs/en/model-config#compaction-near-400k-on-a-1m-model) · [#haiku-5-5-context-window-and-pricing](https://code.claude.com/docs/en/model-config#haiku-5-5-context-window-and-pricing)
 </div>

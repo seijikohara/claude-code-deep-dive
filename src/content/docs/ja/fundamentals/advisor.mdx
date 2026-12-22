@@ -1,20 +1,49 @@
 ---
 title: "Advisor"
-description: "作業中のメインモデルが、判断の要所だけ別のモデルに相談する仕組みです。この章では、有効化の経路、モデルの組み合わせ制約、セッション中の表示、コストとキャッシュ、他の手段との使い分けを扱います。"
+description: "作業中のメインモデルが、判断の要所だけ別のモデルに相談する仕組みです。非推奨で、2027 年 1 月から順に停止します。この章では、停止日と代替手段、有効化の経路、モデルの組み合わせ制約、セッション中の表示、コストとキャッシュ、他の手段との使い分けを扱います。"
 sidebar:
   order: 5
   badge:
-    text: "Experimental"
-    variant: caution
+    text: "Deprecated"
+    variant: danger
 ---
 
 import { Badge } from "@astrojs/starlight/components";
 
-作業中のメインモデルが、判断の要所だけ別のモデルに相談する仕組みです。この章では、有効化の経路、モデルの組み合わせ制約、セッション中の表示、コストとキャッシュ、他の手段との使い分けを扱います。
+作業中のメインモデルが、判断の要所だけ別のモデルに相談する仕組みです。非推奨で、2027 年 1 月から順に停止します。この章では、停止日と代替手段、有効化の経路、モデルの組み合わせ制約、セッション中の表示、コストとキャッシュ、他の手段との使い分けを扱います。
+
+<span id="ch05-shutdown" />
+
+## 停止日と代替手段 <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" />
+
+| 対象                                                                                   | 停止日（UTC）                                   |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Claude サブスクリプション、Anthropic Console                                           | 2027-01-05                                      |
+| AWS Marketplace で課金する Enterprise 組織                                             | 2027-01-20                                      |
+| Claude Platform on AWS、Claude Models on Google Cloud (Anthropic managed)              | 2027-01-20（v2.1.353 以降）                     |
+
+- **推奨される代替**: `/model` で強いモデルを 1 つ選びます。Claude Code は Advisor なしで動くよう最適化されている、とドキュメントは説明しています（[モデル選択](/claude-code-deep-dive/ja/fundamentals/models/)）。
+- **今すぐ止める**: `/advisor off` を実行します。Claude Platform on AWS と Claude Models on Google Cloud (Anthropic managed) で v2.1.353 より前を使っている場合、自動では止まらないため、自分で OFF にします。
+- **停止後も使う**: `CLAUDE_CODE_ENABLE_DEPRECATED_ADVISOR=1` を設定し、Claude Code を再起動します（v2.1.353 以降）。
+
+```text title="実測 2.1.354" frame="terminal"
+$ claude -p "/advisor"
+Advisor is deprecated and turns off on January 5. Claude
+Code has been optimized to run without Advisor, so we
+recommend choosing a single strong model instead.
+Advisor: off
+Usage: /advisor <fable|opus|sonnet|off>
+```
+
+1 つ目の文は stderr に出ました。`CLAUDE_CODE_ENABLE_DEPRECATED_ADVISOR=1` を設定すると、表示されませんでした。
+
+<div class="src">
+  出典: [advisor](https://code.claude.com/docs/en/advisor) · [#turn-the-advisor-off](https://code.claude.com/docs/en/advisor#turn-the-advisor-off) · [env-vars](https://code.claude.com/docs/en/env-vars) · 実機確認 2.1.354
+</div>
 
 <span id="ch05-overview" />
 
-## Advisor とは <Badge text="Experimental" variant="caution" size="small" class="badge experimental" />
+## Advisor とは <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" />
 
 - メインモデルが作業中に、別のモデル（advisor）へ相談するサーバー側ツールです。
 - advisor は、ツール呼び出しと結果を含む会話全体を受け取ります。
@@ -24,14 +53,14 @@ import { Badge } from "@astrojs/starlight/components";
 
 ### 要件（すべて必要）
 
-- **Anthropic API のみ**。Bedrock・Claude Platform on AWS・Agent Platform・Foundry では使えません。LLM ゲートウェイ経由の場合は、リクエストをそのまま Anthropic API へ転送するかどうかで決まります。
+- **プロバイダ**: Anthropic API、Claude Platform on AWS、Claude Models on Google Cloud (Anthropic managed)。後の 2 つは v2.1.300 以降です。Bedrock・Agent Platform・Foundry では使えません。LLM ゲートウェイ経由の場合は、リクエストをそのまま Anthropic API へ転送するかどうかで決まります。
 - **対応するメインモデル**: Fable、Opus 4.6 以降、Sonnet 4.6 以降、Haiku 4.5、Haiku 5.5
-- **feature flag の取得**。`DISABLE_TELEMETRY` など取得を止める変数があると、advisor は無効のままです。
+- **機能フラグの取得**（Anthropic API の場合）: `DISABLE_TELEMETRY` など取得を止める変数があると使えません。`CLAUDE_CODE_ENABLE_DEPRECATED_ADVISOR=1` を設定すると、フラグなしで使えます。
 
 ドキュメントは「挙動・価格・提供範囲は変わる可能性がある」と明記しています。
 
 <div class="src">
-  出典: [advisor](https://code.claude.com/docs/en/advisor)（When Claude consults the advisor / Requirements）
+  出典: [advisor#when-claude-consults-the-advisor](https://code.claude.com/docs/en/advisor#when-claude-consults-the-advisor) · [#requirements](https://code.claude.com/docs/en/advisor#requirements)
 </div>
 
 <span id="ch05-enable" />
@@ -40,16 +69,18 @@ import { Badge } from "@astrojs/starlight/components";
 
 | 経路     | 書き方                                                  | 効く範囲と保存先                                                                                             |
 | -------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| コマンド | `/advisor`（ピッカー）、`/advisor opus`、`/advisor off` | 実行中のセッションで切り替わり、既定値として `advisorModel` に保存される。ピッカーには **No advisor** も並ぶ |
+| コマンド | `/advisor`（ピッカー）、`/advisor opus`、`/advisor off` | 実行中のセッションで切り替わり、既定値として `advisorModel` に保存される（Remote Control とリモートワーカーからの選択は、そのセッションだけ）。ピッカーには **No advisor** も並ぶ |
 | 設定     | `"advisorModel": "opus"`                                | 永続的な既定値。値は `fable`、`opus`、`sonnet`、または `claude-opus-5-5` のような完全なモデル ID             |
 | フラグ   | `claude --advisor opus`                                 | そのセッションだけに効き、保存はしない。`claude --help` には載らない                                         |
 | 無効化   | `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1`                    | `/advisor` が使えなくなり、`advisorModel` は無視される。`--advisor` は受け付けるが効果はない                 |
 
 - 優先順位は、環境変数による無効化、`--advisor`、`advisorModel` の順です。
-- 有効になると、起動時に `Advisor Tool (experimental) is on and may use more tokens · /advisor` と通知されます。
+- `/advisor` は `-p`、Agent SDK、デスクトップアプリ、Remote Control でも使えます（v2.1.260 以降）。引数なしなら現在値を表示します。
+- メインモデルが対応しない advisor も保存されます。対応するモデルに `/model` で切り替えると有効になります。
+- `availableModels` で除外された advisor は、保存済みでも呼び出されません。
 
 <div class="src">
-  出典: [advisor#enable-the-advisor](https://code.claude.com/docs/en/advisor#enable-the-advisor) · [settings-reference#advisormodel](https://code.claude.com/docs/en/settings-reference#advisormodel)
+  出典: [advisor#enable-the-advisor](https://code.claude.com/docs/en/advisor#enable-the-advisor) · [#turn-the-advisor-off](https://code.claude.com/docs/en/advisor#turn-the-advisor-off) · [settings-reference#advisormodel](https://code.claude.com/docs/en/settings-reference#advisormodel) · [remote-control](https://code.claude.com/docs/en/remote-control)
 </div>
 
 <span id="ch05-enable-check" />
@@ -65,20 +96,16 @@ import { Badge } from "@astrojs/starlight/components";
 
 バックグラウンドセッションでは終了せず、advisor なしで起動します。指定したモデルがメインモデルより格下の場合は、エラーにならずに起動し、メインモデルは advisor なしで動きます。
 
-```text title="実測 2.1.321" frame="terminal"
-$ claude -p "/advisor"
-Advisor: off
-Usage: /advisor <fable|opus|sonnet|off>
-
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p --model sonnet --advisor opus "/advisor"
-Advisor: Opus 5.5
+Advisor: Opus 5.6
 Usage: /advisor <fable|opus|sonnet|off>
 ```
 
-user / local 設定を読ませない空のディレクトリで、`--setting-sources project` を付けて実行
+空の設定ディレクトリで、`--setting-sources project` を付けて実行。非推奨の通知は省略
 
 <div class="src">
-  出典: [advisor#use-the-advisor-flag](https://code.claude.com/docs/en/advisor#use-the-advisor-flag) · 実機確認 2.1.321
+  出典: [advisor#use-the-advisor-flag](https://code.claude.com/docs/en/advisor#use-the-advisor-flag) · 実機確認 2.1.354
 </div>
 
 <span id="ch05-pairing" />
@@ -91,9 +118,10 @@ user / local 設定を読ませない空のディレクトリで、`--setting-so
 | Sonnet 4.6           | Fable, Opus, Sonnet, Haiku 5.5                 |
 | Opus 4.6             | Fable, Opus, Sonnet 5 以降, Haiku 5.5          |
 | Sonnet 5 / Haiku 5.5 | Fable, Opus 4.7 以降, Sonnet 5 以降, Haiku 5.5 |
-| Opus 4.7 / Opus 4.8  | Fable, Opus 4.7 以降, Sonnet 5.5               |
-| Sonnet 5.5           | Fable, Opus 5 以降, Sonnet 5.5                 |
-| Opus 5 / Opus 5.5    | Fable, Opus 5 以降                             |
+| Opus 4.7 / Opus 4.8  | Fable, Opus 4.7 以降, Sonnet 5.5 以降          |
+| Sonnet 5.5           | Fable, Opus 5 以降, Sonnet 5.5 以降            |
+| Sonnet 5.6           | Fable, Opus 5 以降, Sonnet 5.6                 |
+| Opus 5 以降          | Fable, Opus 5 以降                             |
 | Fable 5              | Fable 5.2, Fable 5.1, Fable 5                  |
 | Fable 5.1            | Fable 5.2, Fable 5.1                           |
 | Fable 5.2            | Fable 5.2                                      |
@@ -101,12 +129,13 @@ user / local 設定を読ませない空のディレクトリで、`--setting-so
 - Haiku 4.5 は advisor を呼べますが、advisor にはなれません。
 - サブエージェントは advisor の設定を引き継ぎ、自分のモデルでもう一度組み合わせを検査します。
 - メインモデルより格下の advisor は、メインのリクエストには付けられません。ただし、条件を満たすサブエージェントは使えます。
+- Claude Code が認識できないモデルをメインか advisor に使うと、advisor は付きません。
 - API が組み合わせを拒否した場合、Claude Code はそのリクエストを advisor なしで再送します。エラーは表示されません。
 - その後に別の advisor を選び直しても、反映されるのは `/clear` か `/compact` の後、または新しいセッションからです。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p --model opus --advisor sonnet "/advisor"
-"sonnet" cannot advise "claude-opus-5-5" (the advisor must be
+"sonnet" cannot advise "claude-opus-5-6" (the advisor must be
 at least as capable as the main model). The advisor will not
 be used for the main model. …        → exit 0（起動は続く）
 
@@ -117,7 +146,7 @@ Error: The model "claude-haiku-4-5" cannot be used as an advisor.
 ```
 
 <div class="src">
-  出典: [advisor#choose-an-advisor-model](https://code.claude.com/docs/en/advisor#choose-an-advisor-model) · 実機確認 2.1.321
+  出典: [advisor#choose-an-advisor-model](https://code.claude.com/docs/en/advisor#choose-an-advisor-model) · 実機確認 2.1.354
 </div>
 
 <span id="ch05-session" />
@@ -146,7 +175,7 @@ Error: The model "claude-haiku-4-5" cannot be used as an advisor.
 
 - 同意するには `/model fable` を実行し、Fable で続けることを選びます。そのあとで advisor に Fable を選びます。
 
-- バージョン要件があります。Fable 5.2 は v2.1.321 以降、Fable 5.1 は v2.1.257 以降、Haiku 5.5 は v2.1.293 以降が必要です。
+- バージョン要件があります。Fable 5.2 は v2.1.321 以降、Fable 5.1 は v2.1.257 以降、Haiku 5.5 は v2.1.293 以降が必要です。Opus 4.7 / 4.8 の advisor に Sonnet 5.5 を使うには、v2.1.287 以降が必要です。
 
 <div class="src">
   出典: [advisor#what-you-see-during-a-session](https://code.claude.com/docs/en/advisor#what-you-see-during-a-session) · [advisor#fable-advisor-and-usage-credits](https://code.claude.com/docs/en/advisor#fable-advisor-and-usage-credits)
@@ -162,16 +191,9 @@ Error: The model "claude-haiku-4-5" cannot be used as an advisor.
   - サブスクリプション: プランの利用上限に計上される（Fable は前の節の usage credits）。
   - `/usage` のセッション合計に含まれる。
 
-- **キャッシュ**: `/advisor` の切り替えでは、メインモデルのキャッシュは壊れません（モデル切り替えとは違います）。
+- **キャッシュ**: `/advisor` の切り替えでは、メインモデルのキャッシュは壊れません（モデル切り替えとは違います）。返ってきた助言は、以降のターンでトランスクリプトの一部としてキャッシュされます。
 
 - advisor 自身の会話の読み込みはキャッシュされません。呼ぶたびに、トランスクリプト全体を読み直します。
-
-:::danger[食い違い]
-Claude Platform on AWS での提供可否が食い違っています。
-
-- **advisor ページ**: 「Claude Platform on AWS では使えない」
-- **changelog 2.1.300**: 「Added `/advisor` on Claude Platform on AWS」。`/advisor` などで選ぶまで動きません。助言が返るかは未検証です。
-  :::
 
 | 手段                               | 強いモデルが動く時点                                                         | 開始のきっかけ                          |
 | ---------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------- |
@@ -183,5 +205,5 @@ Claude Platform on AWS での提供可否が食い違っています。
 速いメインモデルと強い advisor を組み合わせると、強いモデルを常時使うより安くなりやすい、とドキュメントは説明しています。
 
 <div class="src">
-  出典: [advisor#cost](https://code.claude.com/docs/en/advisor#cost) · [#impact-on-prompt-caching](https://code.claude.com/docs/en/advisor#impact-on-prompt-caching) · [#compare-with-related-features](https://code.claude.com/docs/en/advisor#compare-with-related-features) · [changelog 2.1.300](https://code.claude.com/docs/en/changelog)
+  出典: [advisor#cost](https://code.claude.com/docs/en/advisor#cost) · [#impact-on-prompt-caching](https://code.claude.com/docs/en/advisor#impact-on-prompt-caching) · [#compare-with-related-features](https://code.claude.com/docs/en/advisor#compare-with-related-features)
 </div>

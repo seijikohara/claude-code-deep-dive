@@ -1,37 +1,39 @@
 ---
 title: "Effort と思考"
-description: "effort は、モデルが各ステップでどれだけ考えるかを決める設定です。この章では、モデル別のレベルと既定値、解決順序、/effort と --effort、設定キーと上限、effort が送られない条件、ultrathink・Ultracode、拡張思考の制御、サブエージェントと Skill の effort を扱います。"
+description: "effort は、モデルが各ステップでどれだけ考えるかを決める設定です。この章では、モデル別のレベルと既定値、解決順序、/effort と --effort、キーボードショートカット、設定キーと上限、effort が送られない条件、ultrathink・Ultracode、拡張思考の制御、サブエージェントと Skill の effort を扱います。"
 sidebar:
   order: 3
 ---
 
-effort は、モデルが各ステップでどれだけ考えるかを決める設定です。この章では、モデル別のレベルと既定値、解決順序、`/effort` と `--effort`、設定キーと上限、effort が送られない条件、`ultrathink`・Ultracode、拡張思考の制御、サブエージェントと Skill の effort を扱います。
+effort は、モデルが各ステップでどれだけ考えるかを決める設定です。この章では、モデル別のレベルと既定値、解決順序、`/effort` と `--effort`、キーボードショートカット、設定キーと上限、effort が送られない条件、`ultrathink`・Ultracode、拡張思考の制御、サブエージェントと Skill の effort を扱います。
 
 <span id="ch03-levels" />
 
 ## レベルとモデル別の既定値（実測）
 
-| モデル                                     | レベル                         | 既定     |
-| ------------------------------------------ | ------------------------------ | -------- |
-| Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5 | `low`〜`max`（5 段階）         | `medium` |
-| Opus 4.7                                   | `low`〜`max`（5 段階）         | `xhigh`  |
-| その他の Fable, Opus 5, Sonnet 5, Opus 4.8 | `low`〜`max`（5 段階）         | `high`   |
-| Opus 4.6, Sonnet 4.6                       | `low`, `medium`, `high`, `max` | `high`   |
-| 表にないモデル（例: Haiku 4.5）            | effort 非対応                  | —        |
+| モデル                                                 | レベル                         | 既定     |
+| ------------------------------------------------------ | ------------------------------ | -------- |
+| Fable 5.2, Opus 5.5 以降, Sonnet 5.5 以降, Haiku 5.5   | `low`〜`max`（5 段階）         | `medium` |
+| Opus 4.7                                               | `low`〜`max`（5 段階）         | `xhigh`  |
+| Fable 5.1, Fable 5, Opus 5, Sonnet 5, Opus 4.8         | `low`〜`max`（5 段階）         | `high`   |
+| Opus 4.6, Sonnet 4.6                                   | `low`, `medium`, `high`, `max` | `high`   |
+| 表にないモデル（例: Haiku 4.5）                        | effort 非対応                  | —        |
 
 - 5 段階は `low`, `medium`, `high`, `xhigh`, `max` です。
 - モデルが対応しないレベルを指定すると、それ以下で最も高いレベルで動きます。例: Opus 4.6 の `xhigh` は `high` で動きます。
 - スケールはモデルごとに調整されているため、同じレベル名でもモデル間で中身は一致しません。
 - 組織が組織既定モデルに既定の effort を設定している場合、そのモデルではその値が既定です。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p --model opus "/effort status"
 Effort level: auto (currently medium)
-  （sonnet・haiku・fable も同じ）
+  （sonnet・haiku・fable・claude-opus-5-5・
+    claude-sonnet-5-5 も同じ）
 
 $ claude -p --model claude-fable-5-1 "/effort status"
 Effort level: auto (currently high)
-  （claude-opus-5・claude-opus-4-8・claude-opus-4-6・
+  （claude-fable-5・claude-opus-5・claude-opus-4-8・
+    claude-opus-4-6・claude-sonnet-5・
     claude-sonnet-4-6 も同じ）
 
 $ claude -p --model claude-opus-4-7 "/effort status"
@@ -46,7 +48,7 @@ user / local 設定を読まず、到達しない `ANTHROPIC_BASE_URL` で実行
 `auto (currently <level>)` は、保存済みのレベルがなく、モデルの既定が送られる状態です。括弧のない `auto` は effort を送らない状態です。
 
 <div class="src">
-  出典: [model-config#adjust-effort-level](https://code.claude.com/docs/en/model-config#adjust-effort-level) · [#send-no-effort-level](https://code.claude.com/docs/en/model-config#send-no-effort-level) · 実機確認 2.1.321
+  出典: [model-config#adjust-effort-level](https://code.claude.com/docs/en/model-config#adjust-effort-level) · [#send-no-effort-level](https://code.claude.com/docs/en/model-config#send-no-effort-level) · 実機確認 2.1.354
 </div>
 
 <span id="ch03-choose" />
@@ -56,17 +58,17 @@ user / local 設定を読まず、到達しない `ANTHROPIC_BASE_URL` で実行
 | レベル      | 向いている作業（ドキュメントの説明）                                                                                                                              |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `low`       | 結果を毎回確認する短いやり取り。ブレインストーミング、最初のたたき台、リネームのような小さな変更                                                                  |
-| `medium`    | Fable 5.2・Opus 5.5・Sonnet 5.5・Haiku 5.5 の既定。範囲がはっきりした日常の開発（新機能の実装など）。既定が高いモデルでは、多少の知能と引き換えにトークンを減らす |
+| `medium`    | `medium` が既定の Opus・Sonnet では、範囲がはっきりした日常の開発（新機能の実装など）。既定が高いモデルでは、多少の知能と引き換えにコストを抑える作業 |
 | `high`      | 検証が重要な作業や、エッジケースが出やすい作業。既存コードのバグ修正など                                                                                          |
-| `xhigh`     | より深い推論。トークン消費は増える。Opus 4.7 の既定                                                                                                               |
+| `xhigh`     | より深い推論。トークン消費は増える                                                                                                               |
 | `max`       | 手を離して任せる難題（脆弱性の発見など）。効果が頭打ちになりやすく考えすぎる傾向があるため、広く使う前に試す                                                      |
 | `ultracode` | レベルではなく Claude Code の設定。どのレベルでも、実質的なタスクごとに dynamic workflow を計画する                                                               |
 
-- Anthropic の評価では、Opus 5.5 の `medium` は Opus 5 の `high` と同等以上です。Opus 5 から移行するときは、以前のレベルを持ち越さず `medium` から始めるよう推奨されています。
-- 同じレベルなら、Opus 5.5 は Opus 5 よりターンあたりの思考量が多い傾向があります。
+- Opus 5.6 と Sonnet 5.6 は `medium` から始めるよう推奨されています。同じレベルでも思考量の調整が 5.5 と異なるため、5.5 で使っていたレベルは試し直します。
+- Sonnet 5.6 で `medium` では足りない場合は、`max` の前に `high` と `xhigh` を試します。`max` はトークンが大きく増えても、結果が良くならないことがあります。
 
 <div class="src">
-  出典: [model-config#choose-an-effort-level](https://code.claude.com/docs/en/model-config#choose-an-effort-level)
+  出典: [model-config#choose-an-effort-level](https://code.claude.com/docs/en/model-config#choose-an-effort-level) · [Effort](https://platform.claude.com/docs/en/build-with-claude/effort#recommended-effort-levels)（Claude developer docs）
 </div>
 
 <span id="ch03-resolution" />
@@ -83,9 +85,10 @@ user / local 設定を読まず、到達しない `ANTHROPIC_BASE_URL` で実行
 
 - 上限（`maxEffortLevel` と組織の上限）は、この順序で決まったレベルに後からかかります。
 - managed 設定の `effortLevel` も手順 4 の扱いです。ユーザーは `/effort` や `--effort` で変えられるため、上限を強制するには `maxEffortLevel` を使います。
+- Owner が **Always start with the default model and effort level** を ON にすると、組織が設定した既定レベルは user・project・local のレベルより優先されます。効くのは組織既定モデルだけです。
 - `--effort` がメイン会話のモデルに対して設定を上書きするのは、そのセッションだけです。保存はされません。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ CLAUDE_CODE_EFFORT_LEVEL=low \
     claude -p --effort high "/effort status"
 Current effort level: low (Quick, straightforward
@@ -96,7 +99,7 @@ $ claude -p --effort xhigh \
 Current effort level: xhigh (…)
 
 $ claude -p --settings '{"effortLevel":"low",
-    "modelSettings":{"claude-opus-5-5":
+    "modelSettings":{"claude-opus-5-6":
       {"effortLevel":"high"}}}' "/effort status"
 Current effort level: high (…)
 
@@ -108,7 +111,7 @@ Effort level: auto (currently medium)
 環境変数がフラグに勝ち、フラグが設定に勝ち、同じファイル内ではモデル別の値が勝ちます。設定の `max` は受け付けられず、警告なしで無視されました。
 
 <div class="src">
-  出典: [model-config#adjust-effort-level](https://code.claude.com/docs/en/model-config#adjust-effort-level) · [#set-the-effort-level](https://code.claude.com/docs/en/model-config#set-the-effort-level) · [cli-reference](https://code.claude.com/docs/en/cli-reference) · 実機確認 2.1.321
+  出典: [model-config#adjust-effort-level](https://code.claude.com/docs/en/model-config#adjust-effort-level) · [#set-the-effort-level](https://code.claude.com/docs/en/model-config#set-the-effort-level) · [cli-reference](https://code.claude.com/docs/en/cli-reference) · 実機確認 2.1.354
 </div>
 
 <span id="ch03-command" />
@@ -127,7 +130,7 @@ Effort level: auto (currently medium)
 - `/model` ピッカーでも左右キーで変えられます。保存の扱いは同じです。
 - `-p`（v2.1.205 以降）、Agent SDK、リモートワーカー、Remote Control 端末からの変更は、そのセッションだけです。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p "/effort xhigh"
 Set effort level to xhigh (this session only): Deeper
 reasoning than high, just below maximum (on supported
@@ -145,7 +148,33 @@ Effort level: auto (currently medium)      → exit 0
 - 新しいレベルは確定後の次のメッセージから効きます。作業中なら `keep going` などをキューに入れます。
 
 <div class="src">
-  出典: [commands](https://code.claude.com/docs/en/commands) · [model-config#set-the-effort-level](https://code.claude.com/docs/en/model-config#set-the-effort-level) · [#when-a-new-effort-level-starts](https://code.claude.com/docs/en/model-config#when-a-new-effort-level-starts) · [cli-reference](https://code.claude.com/docs/en/cli-reference) · 実機確認 2.1.321
+  出典: [commands](https://code.claude.com/docs/en/commands) · [model-config#set-the-effort-level](https://code.claude.com/docs/en/model-config#set-the-effort-level) · [#when-a-new-effort-level-starts](https://code.claude.com/docs/en/model-config#when-a-new-effort-level-starts) · [cli-reference](https://code.claude.com/docs/en/cli-reference) · 実機確認 2.1.354
+</div>
+
+<span id="ch03-shortcuts" />
+
+## キーボードショートカット
+
+プロンプト入力中に、effort を 1 段ずつ変えられます。変更はそのセッションだけです。
+
+| 操作     | キー                                                                       | アクション名          |
+| -------- | -------------------------------------------------------------------------- | --------------------- |
+| 上げる   | <kbd>Shift</kbd>+<kbd>↑</kbd>、または <kbd>Ctrl</kbd>+<kbd>X</kbd> → <kbd>=</kbd> | `chat:increaseEffort` |
+| 下げる   | <kbd>Shift</kbd>+<kbd>↓</kbd>、または <kbd>Ctrl</kbd>+<kbd>X</kbd> → <kbd>-</kbd> | `chat:decreaseEffort` |
+
+- <kbd>Ctrl</kbd>+<kbd>X</kbd> の後は、<kbd>Ctrl</kbd> を離してから 2 つ目のキーを押します。
+- Apple Terminal、Git Bash、Konsole などは、<kbd>Shift</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd> を渡さないことがあります。その場合は <kbd>Ctrl</kbd>+<kbd>X</kbd> のキーを使います。
+- **Change effort level?** と確認が出た場合に続けると、プロンプトキャッシュが外れ、次の応答が遅く高くなることがあります。
+- 無効にするには、2 つのアクションに割り当てられたすべてのキーを `keybindings.json` で外します（[キーバインド](/claude-code-deep-dive/ja/operation/keybindings/)）。
+
+| 接続方法                                    | 条件                                                                                                                                                        |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| サブスクリプション、Anthropic API キー      | v2.1.311 以降（<kbd>Ctrl</kbd>+<kbd>X</kbd> は v2.1.323 以降）。機能フラグを取得するセッションだけ。`DISABLE_TELEMETRY` などを設定していると使えない        |
+| クラウドプロバイダ                          | v2.1.354 以降。Fable 5.1 以降と、Opus・Sonnet・Haiku の 5.5 以降だけ。`CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` を設定していると使えない                     |
+| Claude apps gateway                         | 使えない                                                                                                                                                    |
+
+<div class="src">
+  出典: [model-config#change-the-effort-level-with-keyboard-shortcuts](https://code.claude.com/docs/en/model-config#change-the-effort-level-with-keyboard-shortcuts) · [keybindings#chat-actions](https://code.claude.com/docs/en/keybindings#chat-actions) · [env-vars#features-that-need-feature-flag-fetching](https://code.claude.com/docs/en/env-vars#features-that-need-feature-flag-fetching)
 </div>
 
 <span id="ch03-settings" />
@@ -155,7 +184,7 @@ Effort level: auto (currently medium)      → exit 0
 ```json
 {
   "modelSettings": {
-    "claude-opus-5-5": {
+    "claude-opus-5-6": {
       "effortLevel": "high"
     }
   }
@@ -163,8 +192,9 @@ Effort level: auto (currently medium)      → exit 0
 ```
 
 - 対話セッションで `low`〜`xhigh` を既定として保存すると、user 設定の `modelSettings` にモデル別に書かれます（v2.1.251 以降。それ以前はトップレベルの `effortLevel`）。
-- キーは正規名（例: `claude-opus-5-5`）です。エイリアス、日付付き ID、`[1m]` 付き ID、認識できるプロバイダ ID も同じエントリに対応します。
+- キーは正規名（例: `claude-opus-5-6`）です。エイリアス、日付付き ID、`[1m]` 付き ID、認識できるプロバイダ ID も同じエントリに対応します。
 - エントリには `effortLevel`、`maxEffortLevel`、`autoCompactWindow`（[コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/)）を書けます。
+- レベルと auto-compact window は版ごとの保存です。Opus 5.5 / Sonnet 5.5 用に保存した値は、5.6 に引き継ぎません（2.1.354）。必要なら `/effort` と `/autocompact` で設定し直します。実機でも、`claude-opus-5-5` に `high` を設定した状態で、Opus 5.6 のセッションは `auto (currently medium)` でした。
 
 ### 優先順位
 
@@ -173,11 +203,11 @@ Effort level: auto (currently medium)      → exit 0
 - どちらのキーも値は `low`, `medium`, `high`, `xhigh` だけです。`max` は受け付けず、`ultracode` には専用の `ultracode` キーがあります。
 
 :::caution[注意]
-user 設定（`~/.claude/settings.json`）のトップレベル `effortLevel` は旧形式です。Opus 5、Fable 5.1 以前のモデルには効き続けますが、Opus 5.5 以降のモデルは無視し、自分の既定値で始まります。project・local・managed 設定と `--settings` では、すべてのモデルに効きます。
+user 設定（`~/.claude/settings.json`）のトップレベル `effortLevel` は旧形式です。Opus 5 や Fable 5.1 などには効き続けますが、Opus 5.5、Sonnet 5.5、Haiku 5.5、Fable 5.2 と、より新しいモデルでは無視されます。project・local・managed 設定と `--settings` では、すべてのモデルに効きます。
 :::
 
 <div class="src">
-  出典: [settings-reference#modelsettings](https://code.claude.com/docs/en/settings-reference#modelsettings) · [#effortlevel](https://code.claude.com/docs/en/settings-reference#effortlevel) · [model-config#adjust-effort-level](https://code.claude.com/docs/en/model-config#adjust-effort-level) · changelog 2.1.280
+  出典: [settings-reference#modelsettings](https://code.claude.com/docs/en/settings-reference#modelsettings) · [#effortlevel](https://code.claude.com/docs/en/settings-reference#effortlevel) · [model-config#adjust-effort-level](https://code.claude.com/docs/en/model-config#adjust-effort-level) · changelog 2.1.354 · 実機確認 2.1.354
 </div>
 
 <span id="ch03-caps" />
@@ -199,24 +229,27 @@ user 設定（`~/.claude/settings.json`）のトップレベル `effortLevel` �
 - どのファイルにも書けます（v2.1.267 以降）。複数のスコープが設定すると最も低い値が効くため、他のスコープからは引き上げられません。`"max"` は上限なしです。
 - `modelSettings` 内の値は、同じ設定ソースの中でだけトップレベルを置き換えます。上の例は Sonnet 4.6 以外を `medium` に抑えます。
 - クライアントが各リクエストの前にかけるため、Bedrock・Agent Platform・Foundry でも効きます。
+- 組織全体で effort を固定するには、managed 設定の `lockedEffortLevel` を使います（2.1.340）。実機では、`--settings` で渡すと、managed 専用である旨の警告が出て無視されました。
 
 ### 組織の上限（Enterprise、v2.1.195 以降）
 
 - 管理者がカスタムロールごと・モデルごとに上限を設定します。上限を超えるレベルは `/effort` に出ず、指定しても上限で動きます。
+- `Your organization limits effort for <model>` と出た場合は、管理者に上限の引き上げを依頼し、Claude Code を再起動します。
+- `API Error: 400 Invalid effort level` で失敗する場合は、v2.1.314 以降に更新します。
 - 複数のロールが同じモデルを許可する場合は、最も緩い上限が効きます。`maxEffortLevel` と両方ある場合は低い方です。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p --effort max \
     --settings '{"maxEffortLevel":"high"}' "/effort status"
-Effort 'max' exceeds the cap for claude-opus-5-5 set by
+Effort 'max' exceeds the cap for claude-opus-5-6 set by
 your settings or organization; using 'high'.
 Current effort level: max (…)
 ```
 
-警告は plain-text の `-p` では stderr に出て、`stream-json` では出ませんでした（docs は組織の上限について、その場合はデバッグログに書くと説明）。`/effort status` は上限前のレベルを表示します。
+警告は plain-text の `-p` では stderr に出て、`stream-json` では出ませんでした。docs は組織の上限について、対話セッション・`json`・`stream-json`・バックグラウンドではデバッグログに書くと説明しています。`/effort status` は上限前のレベルを表示します。
 
 <div class="src">
-  出典: [settings-reference#maxeffortlevel](https://code.claude.com/docs/en/settings-reference#maxeffortlevel) · [model-config#organization-effort-limits](https://code.claude.com/docs/en/model-config#organization-effort-limits) · 実機確認 2.1.321
+  出典: [settings-reference#maxeffortlevel](https://code.claude.com/docs/en/settings-reference#maxeffortlevel) · [model-config#organization-effort-limits](https://code.claude.com/docs/en/model-config#organization-effort-limits) · changelog 2.1.340（`lockedEffortLevel` はリファレンス未掲載）· 実機確認 2.1.354
 </div>
 
 <span id="ch03-applies" />
@@ -226,7 +259,7 @@ Current effort level: max (…)
 - effort が送られるのは、レベル表のモデルと、`effort` 能力を宣言したピン留めモデル（`ANTHROPIC_DEFAULT_*_MODEL_SUPPORTED_CAPABILITIES`、[モデル選択](/claude-code-deep-dive/ja/fundamentals/models/)）です。
 - `CLAUDE_CODE_ALWAYS_ENABLE_EFFORT=1` は、認識できないモデル ID にも effort を送ります（ゲートウェイ向け）。API が effort を拒否するモデル（Opus 4.1、Sonnet 4.5、Haiku 4.5 以前）は除外されます。
 - Anthropic API で思考を OFF にしている場合、その組み合わせを受け付けないモデル（Opus 5 など）には、高いレベルの代わりに `high` を送ります。
-- effort の変更は、多くのモデルでプロンプトキャッシュを無効にします。API キーかサブスクリプションでは、Fable 5.1 以降・Opus 5.5・Sonnet 5.5・Haiku 5.5 のキャッシュは残ります。ただし Bedrock・Agent Platform・Claude apps gateway・HIPAA 構成などでは無効になります（[コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/)）。
+- effort の変更は、多くのモデルでプロンプトキャッシュを無効にします。Fable 5.1 以降・Opus 5.5 以降・Sonnet 5.5 以降・Haiku 5.5 では、キャッシュが残ります。Bedrock・Agent Platform・Claude apps gateway では v2.1.347 以降が必要です。`CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` を設定した場合と、HIPAA 構成の組織では残りません（[コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/)）。
 - 安全分類器による自動フォールバックの後は、フラグが立ったリクエストのレベルを引き継ぎます（[モデル選択](/claude-code-deep-dive/ja/fundamentals/models/)）。
 
 ### effort を送らない
@@ -237,15 +270,15 @@ export CLAUDE_CODE_EFFORT_LEVEL=auto   # unset も同じ
 
 - effort を送らないと、Claude Code ではなく API の既定値が使われます。ヘッダーとフッターにレベルは出ません。
 - `/effort status` が `Effort level: auto` なら送っていません。`auto (currently <level>)` なら送っています。
-- 使用中のモデルに `max` 未満の `maxEffortLevel` がかかっていると、モデルの既定値を上限まで下げて送ります。送らないようにするには、設定を外すか `max` にします。
+- 使用中のモデルに `max` 未満の `maxEffortLevel` がかかっていると、モデルの既定値を上限まで下げて送ります。送らないようにするには、設定を外すか `max` にします。組織のロール別の上限は、管理者に `high` 以上へ引き上げてもらいます。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ CLAUDE_CODE_EFFORT_LEVEL=auto claude -p "/effort status"
 Effort level: auto
 ```
 
 <div class="src">
-  出典: [model-config#send-no-effort-level](https://code.claude.com/docs/en/model-config#send-no-effort-level) · [#extended-thinking](https://code.claude.com/docs/en/model-config#extended-thinking) · [prompt-caching#changing-effort-level](https://code.claude.com/docs/en/prompt-caching#changing-effort-level) · [env-vars](https://code.claude.com/docs/en/env-vars) · 実機確認 2.1.321
+  出典: [model-config#send-no-effort-level](https://code.claude.com/docs/en/model-config#send-no-effort-level) · [#extended-thinking](https://code.claude.com/docs/en/model-config#extended-thinking) · [prompt-caching#changing-effort-level](https://code.claude.com/docs/en/prompt-caching#changing-effort-level) · [#models-that-keep-cached-context-when-effort-changes](https://code.claude.com/docs/en/prompt-caching#models-that-keep-cached-context-when-effort-changes) · [env-vars](https://code.claude.com/docs/en/env-vars) · 実機確認 2.1.354
 </div>
 
 <span id="ch03-ultrathink" />
@@ -255,21 +288,24 @@ Effort level: auto
 - プロンプトのどこかに `ultrathink` を含めると、そのターンだけ深い推論を求めます。Claude Code はキーワードを認識し、コンテキスト内の指示を追加します。セッションの effort 設定は変わりません。
 - "think"、"think hard"、"think more" などはキーワードではなく、普通のプロンプト文として渡されます。
 - Skill の本文に `ultrathink` を書くと、その Skill の実行時に深い推論を求められます。
-- ターミナルのプロンプトに入力すると、そのターンを `xhigh` に引き上げることもあります（v2.1.311 以降）。引き上げられる場合、単語が虹色で表示されます。作業中に入力すると、そのターンの残りが引き上げられます。
-- VS Code でも 2.1.316 から同じく `xhigh` に引き上げ、虹色で表示します。
+- 次の場所に入力すると、そのターンを `xhigh` に引き上げます。ターミナルと VS Code では、引き上げられる場合に単語が虹色で表示されます。作業中に入力すると、そのターンの残りが引き上げられます。
+  - ターミナルのプロンプト（v2.1.311 以降）
+  - VS Code のチャット欄（v2.1.316 以降）
+  - デスクトップアプリの Code タブのローカルセッション（v2.1.316 以降）
 
 ### 虹色にならないとき
 
 - 引用符・括弧・パス・コマンドの中に書いた場合、または `/` で始まるプロンプトの場合。外に書き直します。
 - `CLAUDE_CODE_EFFORT_LEVEL` が `xhigh` 未満の場合、または `maxEffortLevel` や組織の上限が `xhigh` 未満の場合。
-- モデルが Opus 5.5、Sonnet 5.5、Haiku 5.5、Fable 5.2、Fable 5.1 以外の場合。Amazon Bedrock のように引き上げられない環境では、effort を直接設定します。
+- モデルが Opus 5.5 以降、Sonnet 5.5 以降、Haiku 5.5、Fable 5.1 以降のどれでもない場合。
+- Bedrock・Agent Platform・Claude apps gateway で v2.1.347 より前を使っている場合。`/effort xhigh` で直接設定します。
 
-`CLAUDE_CODE_DISABLE_ULTRATHINK` はキーワードを無効にします（2.1.316 で追加。環境変数リファレンスには未掲載）。
+`CLAUDE_CODE_DISABLE_ULTRATHINK=1` は、コンテキスト内の指示も含めてキーワードを無効にします（v2.1.316 以降）。
 
 フラグが立ったターンを `ultrathink` で引き上げていた場合、そのレベルはそのターンだけに効きます。以降のターンは、フォールバック先のモデルで通常の解決順序に従います。
 
 <div class="src">
-  出典: [model-config#use-ultrathink-for-one-off-deep-reasoning](https://code.claude.com/docs/en/model-config#use-ultrathink-for-one-off-deep-reasoning) · [#effort-level-after-a-fallback](https://code.claude.com/docs/en/model-config#effort-level-after-a-fallback) · [skills](https://code.claude.com/docs/en/skills) · changelog 2.1.311 · changelog 2.1.316（`CLAUDE_CODE_DISABLE_ULTRATHINK` はリファレンス未掲載）
+  出典: [model-config#use-ultrathink-for-one-off-deep-reasoning](https://code.claude.com/docs/en/model-config#use-ultrathink-for-one-off-deep-reasoning) · [#effort-level-after-a-fallback](https://code.claude.com/docs/en/model-config#effort-level-after-a-fallback) · [skills](https://code.claude.com/docs/en/skills) · [env-vars](https://code.claude.com/docs/en/env-vars) · changelog 2.1.311
 </div>
 
 <span id="ch03-ultracode" />
@@ -293,7 +329,7 @@ Ultracode は effort のレベルではなく、Claude Code の設定です。ON
 * `effortLevel` と `CLAUDE_CODE_EFFORT_LEVEL` は `ultracode` を受け付けません。環境変数や上限がレベルを決めている場合も、Ultracode はそのレベルで ON のままです。
 * `on`/`off` 引数、スライダーのトグル、`xhigh` 以外での維持は v2.1.284 以降です。`--effort ultracode` は v2.1.203 以降です（それ以前は `Unknown --effort value 'ultracode'`）。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p --effort ultracode "/effort status"
 Current effort level: xhigh (Deeper reasoning than
 high, just below maximum (on supported models)) ·
@@ -301,7 +337,7 @@ Ultracode on
 ```
 
 <div class="src">
-  出典: [model-config#adjust-effort-level](https://code.claude.com/docs/en/model-config#adjust-effort-level) · [settings-reference#ultracode](https://code.claude.com/docs/en/settings-reference#ultracode) · [cli-reference](https://code.claude.com/docs/en/cli-reference) · 実機確認 2.1.321
+  出典: [model-config#adjust-effort-level](https://code.claude.com/docs/en/model-config#adjust-effort-level) · [settings-reference#ultracode](https://code.claude.com/docs/en/settings-reference#ultracode) · [cli-reference](https://code.claude.com/docs/en/cli-reference) · 実機確認 2.1.354
 </div>
 
 <span id="ch03-thinking" />
@@ -311,7 +347,7 @@ Ultracode on
 - adaptive reasoning では、モデルがステップごとに考えるかどうかと量を決めます。Fable、Sonnet 5 以降、Haiku 5.5、Opus 4.7 以降は常に adaptive です。
 - Opus 4.6 と Sonnet 4.6 だけは、`CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING=1` で `MAX_THINKING_TOKENS` による固定予算に戻せます。
 - `MAX_THINKING_TOKENS` は、最大出力トークンより 1 少ない値が上限で、1,024 未満にはなりません。adaptive なモデルでは数値は無視されます。
-- Opus 5.5、Sonnet 5.5、Haiku 5.5、Fable は思考を OFF にできません。トグルと `/config` には `Thinking can't be turned off` と表示されます。
+- Opus 5.5 以降、Sonnet 5.5 以降、Haiku 5.5、Fable は思考を OFF にできません。トグルと `/config` には `Thinking can't be turned off` と表示されます。Anthropic API で OFF にするには、`claude-opus-5`、`claude-sonnet-5`、`claude-haiku-4-5` のようなモデルを ID で選びます。
 - 思考トークンは、折りたたみ表示や redacted でもすべて課金されます。
 - サブエージェントはメイン会話の思考の ON/OFF を引き継ぎます（v2.1.198 以降）。サブエージェント個別の設定はありません。
 
@@ -327,7 +363,7 @@ Ultracode on
 - Anthropic API の対話セッションは、既定で redacted な思考ブロックを受け取ります。
 
 <div class="src">
-  出典: [model-config#adaptive-reasoning-and-fixed-thinking-budgets](https://code.claude.com/docs/en/model-config#adaptive-reasoning-and-fixed-thinking-budgets) · [#extended-thinking](https://code.claude.com/docs/en/model-config#extended-thinking) · [settings-reference#alwaysthinkingenabled](https://code.claude.com/docs/en/settings-reference#alwaysthinkingenabled) · [env-vars](https://code.claude.com/docs/en/env-vars) · [sub-agents#choose-a-model](https://code.claude.com/docs/en/sub-agents#choose-a-model)
+  出典: [model-config#adaptive-reasoning-and-fixed-thinking-budgets](https://code.claude.com/docs/en/model-config#adaptive-reasoning-and-fixed-thinking-budgets) · [#extended-thinking](https://code.claude.com/docs/en/model-config#extended-thinking) · [#where-you-cant-turn-thinking-off](https://code.claude.com/docs/en/model-config#where-you-cant-turn-thinking-off) · [settings-reference#alwaysthinkingenabled](https://code.claude.com/docs/en/settings-reference#alwaysthinkingenabled) · [env-vars](https://code.claude.com/docs/en/env-vars) · [sub-agents#extended-thinking-in-subagents](https://code.claude.com/docs/en/sub-agents#extended-thinking-in-subagents)
 </div>
 
 <span id="ch03-subagents" />
@@ -339,9 +375,14 @@ Ultracode on
 - 定義の frontmatter に `effort`（`low`〜`max`）を書くと、そのサブエージェントの実行中はそのレベルで動きます。
 - フォーク以外のサブエージェントでは、Agent ツールの `effort` パラメータが frontmatter に勝ち、再開後も効きます（v2.1.292 以降）。
 - `CLAUDE_CODE_EFFORT_LEVEL` は両方に勝ちます。上限も効きます。
-- どちらもない場合、メイン会話と同じモデルなら、`/effort` や `--effort` で決めたセッションのレベルで動きます。別のモデルなら、そのモデルの保存済みレベルか既定値で動きます（2.1.317 で変更）。
-- `CLAUDE_CODE_SUBAGENT_EFFORT` は、何もレベルを決めていないサブエージェントのレベルを決めます（2.1.316 で追加。環境変数リファレンスには未掲載）。
 - `/tasks` は各サブエージェントのモデルと、設定されている effort を表示します（v2.1.242 以降）。
+
+フォーク、フォークした Skill、チームメイト以外のサブエージェントに `effort` の指定がない場合は、最初に当てはまったものを使います。
+
+1. `CLAUDE_CODE_EFFORT_LEVEL`
+2. 起動元のサブエージェントに設定された `effort`、または現在のターンだけのレベル（Skill の `effort` など）
+3. `CLAUDE_CODE_SUBAGENT_EFFORT`
+4. メイン会話と同じモデルなら、`/effort` や `--effort` で決めたセッションのレベル。別のモデルには、セッションのレベルは効かない
 
 ### Skill
 
@@ -356,5 +397,5 @@ Skill・サブエージェントの `effort` も、`maxEffortLevel` と組織の
 モデルの選び方は [モデル選択](/claude-code-deep-dive/ja/fundamentals/models/)、サブエージェントそのものは [サブエージェント](/claude-code-deep-dive/ja/parallel/subagents/) を参照してください。
 
 <div class="src">
-  出典: [sub-agents#choose-an-effort-level](https://code.claude.com/docs/en/sub-agents#choose-an-effort-level) · [model-config#effort-level-of-subagents-and-teammates](https://code.claude.com/docs/en/model-config#effort-level-of-subagents-and-teammates) · [skills#frontmatter-reference](https://code.claude.com/docs/en/skills#frontmatter-reference) · changelog 2.1.316（`CLAUDE_CODE_SUBAGENT_EFFORT` はリファレンス未掲載）· changelog 2.1.317
+  出典: [sub-agents#choose-an-effort-level](https://code.claude.com/docs/en/sub-agents#choose-an-effort-level) · [#when-a-subagent-has-no-effort-field-or-parameter](https://code.claude.com/docs/en/sub-agents#when-a-subagent-has-no-effort-field-or-parameter) · [model-config#effort-level-of-subagents-and-teammates](https://code.claude.com/docs/en/model-config#effort-level-of-subagents-and-teammates) · [skills#frontmatter-reference](https://code.claude.com/docs/en/skills#frontmatter-reference) · [env-vars](https://code.claude.com/docs/en/env-vars)
 </div>
