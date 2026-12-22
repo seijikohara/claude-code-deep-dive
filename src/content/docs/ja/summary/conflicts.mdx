@@ -1,83 +1,97 @@
 ---
 title: "ドキュメントと実機の食い違い"
-description: "ドキュメント、changelog、実機（--help・init イベント・実行結果）の記述が一致しなかった項目と、本資料での判定の一覧です。判定の基本は「新しく明示的な changelog が古いドキュメントより優先」「実機の観察が strings からの推測より優先」です。"
+description: "ドキュメント、changelog、2.1.354 の実機（--help・init イベント・実行結果）の記述が一致しなかった項目と、本資料での判定の一覧です。判定の基本は「新しく明示的な changelog が古いドキュメントより優先」「実機の観察が strings からの推測より優先」です。"
 sidebar:
   order: 67
 ---
 
 import { Badge } from "@astrojs/starlight/components";
 
-ドキュメント、changelog、実機（`--help`・init イベント・実行結果）の記述が一致しなかった項目と、本資料での判定の一覧です。判定の基本は「新しく明示的な changelog が古いドキュメントより優先」「実機の観察が strings からの推測より優先」です。
+ドキュメント、changelog、2.1.354 の実機（`--help`・init イベント・実行結果）の記述が一致しなかった項目と、本資料での判定の一覧です。判定の基本は「新しく明示的な changelog が古いドキュメントより優先」「実機の観察が strings からの推測より優先」です。
 
 <span id="ch67-models-permissions" />
 
-## モデル・権限モード・スケジュール
+## 動作の説明が異なる項目: 権限・セッション
 
-| 項目                                | ドキュメント                                                                    | changelog・実機                                                                                            | 判定（詳細の章）                                                                                            |
-| ----------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Claude Platform on AWS の Advisor   | 使えない（advisor、claude-platform-on-aws、feature-availability）               | 2.1.300 で `/advisor` を追加。実機の init にも `advisor`                                                   | コマンドは存在。助言が返るかは未検証（[Advisor](/claude-code-deep-dive/ja/fundamentals/advisor/)）              |
-| `best` エイリアス                   | 2.1.321 で `opus` と同じモデル（版履歴）                                        | changelog は Fable 時代の意味だけ。実機は `claude-opus-5-5`                                                | `best` → `claude-opus-5-5`（[モデル選択](/claude-code-deep-dive/ja/fundamentals/models/)）                         |
-| `fable[1m]`                         | エイリアス表に無い                                                              | 実機は受け付けて `claude-fable-5-2` に解決。2.1.311:「効果のない `[1m]` も受け付ける」                     | 受け付けるが効果なし（[モデル選択](/claude-code-deep-dive/ja/fundamentals/models/)）                               |
-| Sonnet 5.5 のキャッシュ読み取り単価 | 価格表なし                                                                      | 2.1.284 の告知は $0.20/Mtok。2.1.296 で $0.10 に訂正                                                       | $0.10/Mtok（[モデル選択](/claude-code-deep-dive/ja/fundamentals/models/)）                                         |
-| 対話セッションの auto 開始          | v2.1.283 以降すべてのプラン                                                     | 2.1.283 はサードパーティとテレメトリ無効だけ。全プランは 2.1.284                                           | 2.1.284 以降（[パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/)）                                |
-| `-p`・SDK の開始モード              | v2.1.302 以降は `default`。それより前は flag を取得しない環境で auto になりえた | 実機の init は `default`。2.1.285 でサードパーティ・テレメトリ無効時に auto、2.1.302 で `default` に戻した | 2.1.302 で解消。2.1.285〜2.1.301 が例外期間（[パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/)） |
-| サーバーが審査しない auto mode      | 組み込み classifier へフォールバック                                            | 2.1.319: テレメトリ・flag 無効やゲートウェイでは確認か拒否。フォールバックなし                             | 該当ケースは changelog（[Auto mode](/claude-code-deep-dive/ja/settings/auto-mode/)）                             |
-| self-paced `/loop` の終了           | 約 20 分後に予備の wakeup を 1 回                                               | 2.1.319: 再スケジュールしなければ終了。`CLAUDE_CODE_LOOP_KEEPALIVE=1` で旧動作                             | changelog（[スケジュール実行](/claude-code-deep-dive/ja/parallel/scheduling/)）                                         |
-| `--cloud <id>`                      | `-p` 付きで既存セッションにメッセージを送る。`-p` なしはエラー                  | `--help`:「既存セッションに attach」                                                                       | docs の動作。未検証（[クラウドセッション](/claude-code-deep-dive/ja/platforms/cloud/)）                                   |
+| 項目 | ドキュメント | changelog・実機 | 判定（詳細の章） |
+| --- | --- | --- | --- |
+| `acceptEdits` での `mv` | 自動承認するコマンドに含む | 2.1.340: すべての `mv` を確認する。実機の `-p` は `mv` を拒否し、`cp` を実行した | changelog。無人実行では `Bash(mv *)` を許可する（[パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/#ch23-acceptedits-plan)） |
+| 設定ファイルに書く MCP ツールのパラメータルール | 括弧つきの `mcp__` ルールは読み飛ばす | 2.1.352: deny と ask で 1 つのパラメータを指定できる。実機は deny を読み込み、同じ形の allow を読み飛ばした | changelog（[パーミッションルール](/claude-code-deep-dive/ja/settings/permission-rules/#ch22-syntax)） |
+| 対話セッションの auto 開始 | v2.1.283 以降、すべてのプランとプロバイダ | 2.1.283 はサードパーティプロバイダとテレメトリ無効のセッションだけ。すべてを対象にしたのは 2.1.284 | 2.1.284 以降（[パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/#ch23-starting-mode)） |
+| `/goal` の条件の長さ | 4,000 文字まで | 2.1.354: 8,000 文字まで。実機は 4,500 文字を受け付け、8,500 文字を拒否した | changelog（[セッション](/claude-code-deep-dive/ja/fundamentals/sessions/#ch07-goal)） |
+| `--cloud <id>` | `-p` 付きで既存セッションにメッセージを送る。`-p` なしはエラー | `--help`: 「attach to an existing one by session ID or claude.ai/code URL」 | docs の動作。`-p` なしは未検証（[クラウドセッション](/claude-code-deep-dive/ja/platforms/cloud/#ch50-followup)） |
+| `/remote-control <文字列>` | セッションの名前になる | 2.1.347: メッセージとして Claude に送る。名前は `/rename`、切断は `/remote-control off` | changelog（[Remote Control とモバイル](/claude-code-deep-dive/ja/platforms/remote-control/#ch49-modes)） |
+| Code Mode の移動と再開 | Remote Control とバックグラウンド化は使えない。Code Mode がオフだと再開を拒否する | 2.1.339: Remote Control・`/background`・`/fork` に対応。オフで再開すると、多くの場合は通常のツールに移る | changelog。未検証（[組み込みツール](/claude-code-deep-dive/ja/settings/tools/#ch21-code-mode)） |
+| 止めた workflow で実行中だったエージェント | 再開すると最初からやり直す | 2.1.352: 止まったところから続けられる | 両方を併記。未検証（[Dynamic workflows](/claude-code-deep-dive/ja/parallel/workflows/)） |
+| Claude Tag の effort | 設定できない。モデルの既定で動く | 2.1.352: `@Claude` に `!effort xhigh` のように書いて指定する | changelog。未検証（[Projects・Slack・Claude Tag](/claude-code-deep-dive/ja/platforms/projects-slack-tag/#ch55-tag)） |
+| `fable[1m]` などの `[1m]` | エイリアスの表は、一部のモデルにだけ `[1m]` を載せる | 実機は `fable[1m]`・`opus[1m]`・`sonnet[1m]` を受け付け、`[1m]` のないモデル ID に解決した | 受け付けるが効果なし（[モデル選択](/claude-code-deep-dive/ja/fundamentals/models/)） |
 
 <div class="src">
-  出典: [advisor](https://code.claude.com/docs/en/advisor) · [model-config](https://code.claude.com/docs/en/model-config) · [permission-modes](https://code.claude.com/docs/en/permission-modes) · [scheduled-tasks](https://code.claude.com/docs/en/scheduled-tasks) · [cli-reference](https://code.claude.com/docs/en/cli-reference) · [claude-code-on-the-web](https://code.claude.com/docs/en/claude-code-on-the-web) · changelog 2.1.283, 2.1.284, 2.1.285, 2.1.296, 2.1.300, 2.1.302, 2.1.311, 2.1.319 · 実機確認 2.1.321
+  出典: [permission-modes](https://code.claude.com/docs/en/permission-modes) · [permissions](https://code.claude.com/docs/en/permissions) · [goal](https://code.claude.com/docs/en/goal) · [claude-code-on-the-web](https://code.claude.com/docs/en/claude-code-on-the-web) · [remote-control](https://code.claude.com/docs/en/remote-control) · [code-mode](https://code.claude.com/docs/en/code-mode) · [workflows](https://code.claude.com/docs/en/workflows) · [claude-tag/users/models](https://claude.com/docs/claude-tag/users/models) · [model-config](https://code.claude.com/docs/en/model-config) · changelog 2.1.283, 2.1.284, 2.1.339, 2.1.340, 2.1.347, 2.1.352, 2.1.354 · 実機確認 2.1.354
 </div>
 
 <span id="ch67-cli-commands" />
 
-## CLI・コマンド・ツール
+## 動作の説明が異なる項目: CLI・コマンド・ツール
 
-| 項目                                                  | ドキュメント                                                                    | changelog・実機                                                                                                                            | 判定（詳細の章）                                                                                          |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| `/skill-doctor` の導入版                              | v2.1.252 以降                                                                   | 2.1.261 で追加                                                                                                                             | 未解決（[Skills](/claude-code-deep-dive/ja/extensions/skills/)）                                            |
-| スクリーンリーダーモード                              | v2.1.181 以降                                                                   | 2.1.208 で追加                                                                                                                             | 未解決（[表示とアクセシビリティ](/claude-code-deep-dive/ja/operation/display/)）                                            |
-| `--help` に無いフラグ                                 | `--advisor`、`--permission-prompt-tool`、`--exec`、`--teammate-mode` などを記載 | `--help` に行が無い                                                                                                                        | docs の記載が事実。`--help` 非表示（[CLI フラグとサブコマンド全件](/claude-code-deep-dive/ja/appendix/cli/)）                   |
-| <span class="undocumented">`--file <specs...>`</span> | 記載なし                                                                        | `--help` に記載あり                                                                                                                        | <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" />（[CLI フラグとサブコマンド全件](/claude-code-deep-dive/ja/appendix/cli/)） |
-| `--restricted` で外れるツール                         | 「コマンドやコードを実行する組み込みツールと WebFetch」                         | 実機: `Bash`、`Monitor`、`CronCreate`、`RemoteTrigger`、`Workflow` が消え、`Glob`、`Grep` が現れる                                         | 実機の観察を記載（[ヘッドレス実行](/claude-code-deep-dive/ja/automation/headless/)）                                |
-| 組み込みツールの数                                    | 表に 46 行（現行 45＋削除済み `TaskOutput`）                                    | `-p` の init は 24。<span class="undocumented">`DesignSync`</span> <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" /> は init にだけある | 不在の理由は docs にある分だけ記載（[組み込みツール](/claude-code-deep-dive/ja/settings/tools/)）                   |
-| バンドル Skill の数                                   | 21（Skill 20＋Workflow 1）                                                      | init の `skills` は 19。顔ぶれも違う                                                                                                       | docs の印で数える（[スラッシュコマンド完全ガイド](/claude-code-deep-dive/ja/operation/commands/)）                                |
-| `/teleport` の向き                                    | クラウドのセッションを取り込むだけ                                              | strings の説明文は「送る、または再開する」                                                                                                 | docs を採用。strings は参考（[クラウドセッション](/claude-code-deep-dive/ja/platforms/cloud/)）                         |
-| `claude remote-control --settings`                    | フラグ表に無い                                                                  | 2.1.321 で追加。実機の help にもある                                                                                                       | 事実。docs の表は未掲載（[Remote Control とモバイル](/claude-code-deep-dive/ja/platforms/remote-control/)）                    |
-| `-p` での `/btw`                                      | —                                                                               | 実機: `/btw isn't available in this environment.`。2.1.299 は非対話セッションの `/btw` に言及                                              | 実機の観察を記載。対象サーフェスは不明（[キーボードと入力](/claude-code-deep-dive/ja/operation/keyboard/)）           |
-| `/agents`                                             | リマインダーを表示するだけ                                                      | 2.1.198 でウィザード削除。init には `agents` が残る                                                                                        | 削除済み（[改名・廃止・削除](/claude-code-deep-dive/ja/summary/renames/)）                                            |
+| 項目 | ドキュメント | changelog・実機 | 判定（詳細の章） |
+| --- | --- | --- | --- |
+| `--help` に行がないフラグ | `--advisor`、`--permission-prompt-tool`、`--exec`、`--teammate-mode`、`--channels`、`--append-subagent-system-prompt` を記載 | `--help` に専用の行がない | docs の記載が事実（[CLI フラグとサブコマンド全件](/claude-code-deep-dive/ja/appendix/cli/)） |
+| <span class="undocumented">`--file <specs...>`</span> | 記載なし | `--help` に記載あり | <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" />（[CLI フラグとサブコマンド全件](/claude-code-deep-dive/ja/appendix/cli/)） |
+| 組み込みツールの数 | 表に 60 行（現行 58、削除済み 2） | `-p --safe-mode` の init は 26。うち 1 つは MCP ツール | 不在の理由は docs にある分だけ記載（[組み込みツール](/claude-code-deep-dive/ja/settings/tools/#ch21-init-diff)） |
+| 同梱の Skill の数 | 27（Skill 26、Workflow 1） | init の `skills` は 20 | docs の印で数える（[スラッシュコマンド完全ガイド](/claude-code-deep-dive/ja/operation/commands/)） |
+| `/mcp` の構文 | `/mcp [(reconnect\|enable\|disable) (<server>\|all)]`。サーバー名か `all` を必ず付ける | 実機の usage 行はサーバー名を省ける。2.1.335: 端末で名前を省いた `enable`・`disable` は MCP の画面を開く | スクリプトではサーバー名か `all` を書く（[スラッシュコマンド完全ガイド](/claude-code-deep-dive/ja/operation/commands/#ch12-sources)） |
+| `-p` での `/btw` | 記載なし | 実機: `/btw isn't available in this environment.`。2.1.299 は非対話セッションの `/btw` に触れる | 実機の観察を記載。2.1.299 の対象は不明（[キーボードと入力](/claude-code-deep-dive/ja/operation/keyboard/#ch13-btw)） |
+| `wheelScrollAccelerationEnabled` の既定 | `true` | 2.1.352: Terminal.app・Ghostty・Rex では既定で加速しない。`true` を設定すると加速する | changelog（[表示とアクセシビリティ](/claude-code-deep-dive/ja/operation/display/#ch17-fullscreen-use)） |
+| `system/init` より前に出るフックイベント | `SessionStart`・`Setup` だけ | 実機は `UserPromptSubmit`・`UserPromptExpansion`・`PreSkillShellCommand` も init より前に出した | 実機の観察を記載（[ヘッドレス実行](/claude-code-deep-dive/ja/automation/headless/#ch44-stream)） |
 
 <div class="src">
-  出典: [skills](https://code.claude.com/docs/en/skills) · [cli-reference](https://code.claude.com/docs/en/cli-reference) · [tools-reference](https://code.claude.com/docs/en/tools-reference) · [commands](https://code.claude.com/docs/en/commands) · [remote-control](https://code.claude.com/docs/en/remote-control) · [env-vars](https://code.claude.com/docs/en/env-vars) · changelog 2.1.198, 2.1.208, 2.1.261, 2.1.299, 2.1.321 · 実機確認 2.1.321（`--help`、init イベント）
+  出典: [cli-reference](https://code.claude.com/docs/en/cli-reference) · [tools-reference](https://code.claude.com/docs/en/tools-reference) · [commands](https://code.claude.com/docs/en/commands) · [settings-reference](https://code.claude.com/docs/en/settings-reference) · [headless](https://code.claude.com/docs/en/headless) · changelog 2.1.299, 2.1.335, 2.1.352 · 実機確認 2.1.354（`--help`、init イベント、`-p`）
 </div>
 
 <span id="ch67-extensions-admin" />
 
-## 拡張・管理・テレメトリ
+## 動作の説明が異なる項目: 拡張・管理
 
-| 項目                                   | ドキュメント                                                        | changelog・実機                                                                       | 判定（詳細の章）                                                             |
-| -------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Claude が書いた mod の有効化           | Claude Code が有効化を確認する                                      | 2.1.321: auto・bypass では確認なしで有効。`dontAsk` では読み込まない                  | changelog（[Mods](/claude-code-deep-dive/ja/extensions/mods/)）              |
-| `$.tool.call`・`$.mcp.call`            | セッションの権限ルールの下で動く                                    | 2.1.321: 権限プロンプトを出さない。deny ルールと組織ポリシーは有効                    | changelog（[Mods](/claude-code-deep-dive/ja/extensions/mods/)）              |
-| MCP tasks と flag 取得                 | flag 取得が必要な機能に含む                                         | 2.1.319: ターミナルでは flag 取得なしで動く。`CLAUDE_CODE_DISABLE_MCP_TASKS=1` で無効 | changelog（[MCP](/claude-code-deep-dive/ja/extensions/mcp/)）               |
-| フックの exit 1＋JSON                  | JSON が判定を決める                                                 | 実機: deny は効くが、stream は `outcome: "error"` と報告                              | どちらも事実（[Hooks](/claude-code-deep-dive/ja/extensions/hooks/)）          |
-| サブエージェントの `autoCompactWindow` | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` があると効かない                  | 2.1.312: その window を下げる。上げはしない                                           | 両方を併記。未検証（[コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/)） |
-| サブエージェントの `name`              | sub-agents: Agent Teams 有効時。agent-teams: 無効でも名前を付けうる | —                                                                                     | 未解決（[Agent Teams](/claude-code-deep-dive/ja/parallel/agent-teams/)）            |
+| 項目 | ドキュメント | changelog・実機 | 判定（詳細の章） |
+| --- | --- | --- | --- |
+| ユーザー設定の `disableAllHooks: true` | プロジェクトの `false` が上書きする | 2.1.353: プロジェクトの `.claude/settings.json` に勝ち、`settings.local.json` には負ける。実機も同じ | changelog（[Hooks](/claude-code-deep-dive/ja/extensions/hooks/#ch28-security)） |
+| `SubagentStop` の `last_assistant_message` | `SubagentHandback` で渡した報告は含まない | 2.1.353: 報告が入る。実機も同じ | changelog（[Hooks](/claude-code-deep-dive/ja/extensions/hooks/#ch28-stop)） |
+| フックの exit 1 と JSON | JSON が判定を決める | 実機: deny は効くが、stream は `outcome: "error"` と報告する | どちらも事実（[Hooks](/claude-code-deep-dive/ja/extensions/hooks/#ch28-lab)） |
+| `claude plugin list` の組み込みプラグイン | 表示しない | 実機: `Built-in plugins:` の見出しで表示する | 実機（[プラグイン](/claude-code-deep-dive/ja/extensions/plugins/#ch31-ids)） |
+| Artifact のサイズの上限 | 23 MiB | 2.1.352: 32 MiB に引き上げ | changelog。未検証（[Artifacts](/claude-code-deep-dive/ja/extensions/artifacts/#ch35-limits)） |
+| エラー報告を止める変数 | data-usage は `DISABLE_ERROR_REPORTING` と `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`。network-config は `DISABLE_ERROR_REPORTING` か `DISABLE_TELEMETRY` | 記載なし | `DISABLE_TELEMETRY` は未解決。両ページが挙げる `DISABLE_ERROR_REPORTING` を使う（[監視・コスト・分析](/claude-code-deep-dive/ja/enterprise/monitoring-costs/#ch61-anthropic-telemetry)） |
+| 認証の優先順位の 1 番目 | プロバイダの変数を 3 つだけ挙げる | 実機の `auth status` は、Mantle・Platform on AWS・Google Cloud（Anthropic managed）の変数でも `third_party` | 3 つの変数も同じ段に含める（[認証](/claude-code-deep-dive/ja/enterprise/auth/#ch57-precedence)） |
+| CLAUDE.md にアーキテクチャを書くか | memory ページは用途に挙げる。best-practices ページは、やめてよいことに挙げる | 記載なし | リポジトリを読んで分かる内容は書かない（[メモリ](/claude-code-deep-dive/ja/fundamentals/memory/#ch09-two-systems)、[やめてよい習慣](/claude-code-deep-dive/ja/guide/stop-doing/)） |
 
 <div class="src">
-  出典: [plugins/mods/create](https://code.claude.com/docs/en/plugins/mods/create) · [plugins/mods/admin](https://code.claude.com/docs/en/plugins/mods/admin) · [env-vars](https://code.claude.com/docs/en/env-vars) · [hooks](https://code.claude.com/docs/en/hooks) · [sub-agents](https://code.claude.com/docs/en/sub-agents) · [agent-teams](https://code.claude.com/docs/en/agent-teams) · changelog 2.1.312, 2.1.319, 2.1.321 · 実機確認 2.1.321
+  出典: [hooks](https://code.claude.com/docs/en/hooks) · [permissions](https://code.claude.com/docs/en/permissions) · [plugins/cli-reference](https://code.claude.com/docs/en/plugins/cli-reference) · [artifacts](https://code.claude.com/docs/en/artifacts) · [data-usage](https://code.claude.com/docs/en/data-usage) · [network-config](https://code.claude.com/docs/en/network-config) · [authentication](https://code.claude.com/docs/en/authentication) · [memory](https://code.claude.com/docs/en/memory) · [best-practices](https://code.claude.com/docs/en/best-practices) · changelog 2.1.352, 2.1.353 · 実機確認 2.1.354
 </div>
 
-<span id="ch67-extensions-admin-2" />
+<span id="ch67-versions" />
 
-| 項目                            | ドキュメント                                                                      | changelog・実機                                             | 判定（詳細の章）                                                                                             |
-| ------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| OTel `claude_code.safety_event` | イベントとして記載                                                                | 2.1.307 で追加、2.1.312 で送信停止。実機の deny でも出ない  | <Badge text="Removed" variant="danger" size="small" class="badge removed" />（[監視・コスト・分析](/claude-code-deep-dive/ja/enterprise/monitoring-costs/)） |
-| エラー報告の無効化              | data-usage: `DISABLE_ERROR_REPORTING`。network-config: それか `DISABLE_TELEMETRY` | —                                                           | `DISABLE_TELEMETRY` は未解決（[監視・コスト・分析](/claude-code-deep-dive/ja/enterprise/monitoring-costs/)）               |
-| サーバー管理設定の承認          | 承認ダイアログを表示                                                              | 2.1.316: Team・Enterprise は承認なしで適用                  | changelog。未検証（[管理設定](/claude-code-deep-dive/ja/enterprise/managed-settings/)）                          |
-| Foundry の既定モデル不在        | 起動時の確認がなく、リクエストが失敗                                              | 2.1.314: 同系統の旧モデルにフォールバック                   | changelog。未検証（[クラウドプロバイダ](/claude-code-deep-dive/ja/enterprise/providers/)）                                 |
-| 認証の優先順位                  | 表の 1 番目は Bedrock・Vertex・Foundry だけ                                       | Mantle と Platform on AWS も `auth status` で `third_party` | 「表には未記載」と注記（[認証](/claude-code-deep-dive/ja/enterprise/auth/)）                                 |
+## 使い始められる版が異なる項目
+
+ドキュメントの「Requires Claude Code v2.1.x or later」と、changelog で追加を告知した版が異なる項目です。すべて未解決です。2.1.354 では、どちらの版の条件も満たします。
+
+| 項目 | ドキュメント | changelog |
+| --- | --- | --- |
+| スクリーンリーダーモード | 2.1.181 | 2.1.208 |
+| 別セッションとのメッセージ（ネイティブ Windows） | 2.1.234 | 2.1.239 |
+| `/skill-doctor` | 2.1.252 | 2.1.261 |
+| claude.ai の Skill をターミナルに同期 | 2.1.273 | 2.1.275 |
+| MCP tasks | 2.1.304 | 2.1.319（ターミナル） |
+| Desktop の Code タブで、workflow が利用上限で一時停止 | 2.1.319 | 2.1.323 |
+| `CLAUDE_CODE_SHOW_HIDDEN_CHARACTERS` | 2.1.326 | 2.1.353 |
+| `claude mcp add --web` | 2.1.330（Pro・Max・Ultra）、2.1.332（Team・Enterprise） | 2.1.335 |
+| MCP サーバーの Skill | 2.1.331 | 2.1.332 |
+| MCP のファイル転送 | 2.1.333 | 2.1.354（コネクタが渡すファイルの保存） |
+| `/access` | 2.1.334 | 2.1.335 |
+| MCP events | 2.1.345 | 2.1.349 |
+| `/eval-builder` | 2.1.346 | 2.1.347 |
+| `CLAUDE_CODE_IMAGE_THUMBNAILS`・`CLAUDE_CODE_DIM_BEHIND_DIALOGS` | 2.1.346 | 2.1.353 |
+| `/code-review` が軽微な指摘を隠す既定（`-p`・VS Code） | 2.1.347（`-p`）、2.1.348（VS Code） | 2.1.352 |
 
 <div class="src">
-  出典: [monitoring-usage](https://code.claude.com/docs/en/monitoring-usage) · [data-usage](https://code.claude.com/docs/en/data-usage) · [network-config](https://code.claude.com/docs/en/network-config) · [server-managed-settings](https://code.claude.com/docs/en/server-managed-settings) · [microsoft-foundry](https://code.claude.com/docs/en/microsoft-foundry) · [authentication](https://code.claude.com/docs/en/authentication) · changelog 2.1.307, 2.1.312, 2.1.314, 2.1.316 · 実機確認 2.1.321
+  出典: [commands](https://code.claude.com/docs/en/commands) · [env-vars](https://code.claude.com/docs/en/env-vars) · [mcp](https://code.claude.com/docs/en/mcp) · [skills](https://code.claude.com/docs/en/skills) · [cross-session-messaging](https://code.claude.com/docs/en/cross-session-messaging) · [workflows](https://code.claude.com/docs/en/workflows) · [code-review-local](https://code.claude.com/docs/en/code-review-local) · [cli-reference](https://code.claude.com/docs/en/cli-reference) · changelog 2.1.208, 2.1.239, 2.1.261, 2.1.275, 2.1.319, 2.1.323, 2.1.332, 2.1.335, 2.1.347, 2.1.349, 2.1.352, 2.1.353, 2.1.354
 </div>
