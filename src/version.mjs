@@ -5,4 +5,4 @@
 // Only statements about the target release use it. Verification stamps ("実測 2.1.354",
 // "実機確認 2.1.354") and history ("2.1.354 で追加") record the release a fact was checked on or
 // changed in, so they stay as written when this value moves.
-export const version = "2.1.354";
+export const version = "2.1.356";

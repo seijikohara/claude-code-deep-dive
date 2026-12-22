@@ -190,11 +190,15 @@ fork の PR と、書き込み権限のない人の PR は対象外です。有�
 | ---------------------------------------------------------------- | ------------------------------------------------ |
 | `@claude steward`・`@claude watch`・`@claude babysit`            | 開始する                                         |
 | `@claude stop`（コメント全体をコマンドだけにする）               | 停止する                                         |
-| `@claude steward stop`・`@claude unwatch`、ラベルを外す          | 停止する                                         |
+| `@claude steward stop`・`@claude unwatch`、ラベル `claude-pr-steward-watching` を外す | 停止する                                         |
+| `@claude steward mute`（コメント全体をコマンドだけにする）、ラベル `claude-pr-steward-muted` を付ける | 進捗だけを伝えるコメントの大半を省く。作業は続ける |
+| `@claude steward unmute`、ラベル `claude-pr-steward-muted` を外す | コメントを元に戻す                               |
 | `@claude only fix the lint failures.` のような自分の PR への指示 | 作業の範囲を変える                               |
 | PR の説明に `<!-- claude-pr-steward-disable -->`                 | 最初から開始しない                               |
 
 claude.ai の **Settings > Code** では、自分が開く PR での動きを **Off**・**Only when tagged**・**Act on its own**・**Customize** から選べます。**Act on its own** を選んだ人の PR では、**Manual** のリポジトリでも自動で開始します。指示は 1,000 文字まで書けます。リポジトリの `.claude/skills/steward/SKILL.md` と個人の設定が食い違うと、リポジトリのファイルが優先します。
+
+`mute` のコメントには書き込み権限が必要です。ミュート中も、レビューのスレッドへの返信、質問への回答、対応が必要なときのコメントは続きます。自分が開くすべての PR をミュートするには、同じ画面の **Mute Steward's progress comments** をオンにします。**Off** を選んでいる間は、スイッチが表示されません。スイッチは、次に PR Steward が PR で始まるときから効き、`@claude steward unmute` を書いてもミュートのままです。
 
 ### bot の PR
 
@@ -216,6 +220,18 @@ steward:
 - `max_usd_per_pr` は 5〜50 で、既定は $10 です。
 - 自動マージが有効な PR では自動で開始しません。`allow_auto_merge: true` で開始しますが、修正が誰にも読まれずにマージされることがあります。
 
+### PR Steward の push で Code Review を省く
+
+既定では、PR Steward の push のたびに、課金される Code Review が始まることがあります。Code Review と PR Steward の両方が有効なときは、**Organization settings > Claude Ship** の **Skip reviews of Steward's own pushes** をオンにすると、PR Steward の push のレビューを省けます。組織全体（**Steward** スイッチの下）と、リポジトリごと（**Edit**）に設定でき、リポジトリの設定が優先します。
+
+- 省いた push の check run のタイトルは `Code review skipped: PR Steward's own push` です。省いたコミットをレビューするには、`@claude review` とコメントします。
+- オンでも、レビューの実行中か待機中に PR Steward が push したときと、ほかの人の未レビューのコミットの上に push したときは、レビューが始まることがあります。
+- Claude Approvals のポリシーが Code Review の結果を条件にしていると、以前の結果で check が通る、Approvals がレビューを始める（課金される）、check が失敗する、などの動作になることがあります。失敗した check に新しい結果を渡すには、`@claude review` とコメントします。
+
+:::caution[注意]
+レビューを省くと、必須の check「Claude Code Review」は通るため、PR Steward のコミットがレビューなしでマージされることがあります。docs は、オンにする前に、push のたびに承認を必須にするブランチルールを設定するよう求めています。Claude Approvals を使う場合は、人のレビューなしのマージをポリシーが許していないかも確認します。
+:::
+
 ### 権限の境界
 
 - セッションはクラウドの auto mode で動き、許可の要求はすべて拒否します。指示ファイルは既定ブランチから読みます。
@@ -228,7 +244,7 @@ PR Steward はマージや承認をしない設計です。マージを確実に
 :::
 
 <div class="src">
-  出典: [pr-steward](https://code.claude.com/docs/en/pr-steward) · [pr-steward-setup](https://code.claude.com/docs/en/pr-steward-setup)（例は転記） · [pr-steward-pull-requests](https://code.claude.com/docs/en/pr-steward-pull-requests) · [pr-steward-security](https://code.claude.com/docs/en/pr-steward-security)
+  出典: [pr-steward](https://code.claude.com/docs/en/pr-steward) · [pr-steward-setup](https://code.claude.com/docs/en/pr-steward-setup)（例は転記） · [#skip-code-review-on-pr-steward’s-pushes](https://code.claude.com/docs/en/pr-steward-setup#skip-code-review-on-pr-steward%E2%80%99s-pushes) · [pr-steward-pull-requests](https://code.claude.com/docs/en/pr-steward-pull-requests) · [#mute-pr-steward’s-comments](https://code.claude.com/docs/en/pr-steward-pull-requests#mute-pr-steward%E2%80%99s-comments) · [pr-steward-security](https://code.claude.com/docs/en/pr-steward-security)
 </div>
 
 <span id="ship-approvals" />

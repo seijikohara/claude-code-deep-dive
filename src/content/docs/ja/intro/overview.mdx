@@ -4,12 +4,13 @@ sidebar:
   order: 1
 ---
 
+import { Badge } from "@astrojs/starlight/components";
 
 <span id="ch00-year" />
 
-## 2.1.x の 1 年: 2.1.0 → 2.1.354、288 リリース
+## 2.1.x の 1 年: 2.1.0 → 2.1.356、290 リリース
 
-2.1.0（2026-01-07）から 2.1.354（2026-12-21）まで 288 リリースです。版番号は連番ではなく、欠番があります。各月の大きな追加だけを版付きで並べます。詳細は [タイムライン](/claude-code-deep-dive/ja/summary/timeline/) と [直近のリリース](/claude-code-deep-dive/ja/summary/recent/) にあります。
+2.1.0（2026-01-07）から 2.1.356（2026-12-22）まで 290 リリースです。版番号は連番ではなく、欠番があります。各月の大きな追加だけを版付きで並べます。詳細は [タイムライン](/claude-code-deep-dive/ja/summary/timeline/) と [直近のリリース](/claude-code-deep-dive/ja/summary/recent/) にあります。
 
 | 月    | 主な追加（版）                                                                                                                        |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -27,26 +28,26 @@ sidebar:
 | 12 月 | auto-compact の自動設定を約 40 万トークンに変更（2.1.334） · `Interrupt` フック（2.1.335） · `/eval-builder`（2.1.347） · MCP サーバーの Skill の GA（2.1.353） · Opus 5.6 と Sonnet 5.6（2.1.354） |
 
 <div class="src">
-  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.0〜2.1.354 · [What's New W13](https://code.claude.com/docs/en/whats-new/2026-w13)（auto mode）
+  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.0〜2.1.355、[GitHub の changelog](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md) 2.1.356 · [What's New W13](https://code.claude.com/docs/en/whats-new/2026-w13)（auto mode）
 </div>
 
 <span id="ch00-baseline" />
 
-## 実機で見る 2.1.354
+## 実機で見る 2.1.356
 
-| 項目                 | 2.1.354 の値 | 補足（詳細の章） |
+| 項目                 | 2.1.356 の値 | 補足（詳細の章） |
 | -------------------- | ------------ | ---------------- |
-| バージョン           | `2.1.354 (Claude Code)` | 2026-12-21 リリース |
+| バージョン           | `2.1.356 (Claude Code)` | 2026-12-22 リリース |
 | 既定モデル           | `claude-opus-5-6`（Anthropic API と、Enterprise 以外のサブスクリプションの場合） | Enterprise は組織が Opus 5.6 を許可するまで Opus 5.5。Foundry は Sonnet 5.6。組織の既定モデルがあればそちらが優先（[モデル選択](/claude-code-deep-dive/ja/fundamentals/models/)） |
 | 組み込みツール       | init 26（MCP ツール 1 つを含む） / docs 60（現行 58＋削除済み 2: `SendFeedback`、`TaskOutput`） | ツール名は `Agent`（旧名 `Task`。`-p` の init は `Task` と表示）（[組み込みツール](/claude-code-deep-dive/ja/settings/tools/)） |
-| スラッシュコマンド   | `-p` の init: 54（コマンド 34＋Skill 20） | 公式一覧の現行コマンド名は 125（組み込み 98＋バンドル Skill 26＋ワークフロー 1）。init はその `-p` セッションで実行できる正式名だけを列挙する（[スラッシュコマンド完全ガイド](/claude-code-deep-dive/ja/operation/commands/)） |
+| スラッシュコマンド   | `-p` の init: 55（コマンド 35＋Skill 20） | 段階的に提供中の `/big-bets` <Badge text="Beta" variant="note" size="small" class="badge beta" /> を含む。公式一覧の現行コマンド名は 125（組み込み 98＋バンドル Skill 26＋ワークフロー 1）。init はその `-p` セッションで実行できる正式名だけを列挙する（[スラッシュコマンド完全ガイド](/claude-code-deep-dive/ja/operation/commands/)） |
 | 組み込みエージェント | init 5: `claude`、`Explore`、`general-purpose`、`Plan`、`web-fetch` | docs は 7 種（`statusline-setup`、`claude-code-guide` を含む）（[サブエージェント](/claude-code-deep-dive/ja/parallel/subagents/)） |
 | 権限モード           | init: `default`（表示名は Manual） | `-p` と SDK は `default` で始まる。対話ターミナルと VS Code は 2.1.284 以降 auto で始まる（[パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/)） |
 
 init の値は、ユーザー設定を読まない `--safe-mode --setting-sources project` の `-p` 実行（stream-json の `system/init` イベント）から取りました。このときモデルは `--model haiku` で指定したため、既定モデルは docs と `--model default` の解決結果で確認しています。init の読み方は [ヘッドレス実行](/claude-code-deep-dive/ja/automation/headless/) にあります。
 
 <div class="src">
-  出典: [model-config](https://code.claude.com/docs/en/model-config) · [tools-reference](https://code.claude.com/docs/en/tools-reference) · [commands](https://code.claude.com/docs/en/commands) · [sub-agents](https://code.claude.com/docs/en/sub-agents) · [permission-modes](https://code.claude.com/docs/en/permission-modes) · changelog 2.1.284, 2.1.354 · 実機確認 2.1.354
+  出典: [model-config](https://code.claude.com/docs/en/model-config) · [tools-reference](https://code.claude.com/docs/en/tools-reference) · [commands](https://code.claude.com/docs/en/commands) · [sub-agents](https://code.claude.com/docs/en/sub-agents) · [permission-modes](https://code.claude.com/docs/en/permission-modes) · changelog 2.1.284, 2.1.354 · 実機確認 2.1.356
 </div>
 
 <span id="ch00-extend" />

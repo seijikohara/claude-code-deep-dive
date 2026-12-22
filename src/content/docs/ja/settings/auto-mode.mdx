@@ -76,6 +76,7 @@ claude --permission-mode auto --debug-file classifier-debug.log
 
 - フックの `"allow"` で分類器を省けるのは、設定ファイルとプラグインのフックだけです。Skill・コマンド・サブエージェントのフックの承認は無視します（v2.1.345 以降）。
 - `sandbox.autoAllowBashIfSandboxed` は auto mode のコマンドを承認しません（v2.1.345 以降）。
+- claude.ai の設定で **Needs approval** にしたコネクタのツールも、auto mode では確認なしで使うことがあります。自分が始めるクラウドセッションで確認させるには、コネクタの設定でツールを **Always ask** にします（選べる場合）。
 - MCP サーバーのブラウザ・シミュレータ操作は、審査で問題ありと判定されると、allow ルールがあっても止まります（v2.1.340 以降）。
 - 審査で問題ありと判定された再帰的な削除は、ask ルールに一致していても先にブロックします。再試行を許可すると、ask ルールの確認が開きます（v2.1.352 以降。ブロックしたコマンドを許可できる環境だけ）。
 - Code Mode <Badge text="Experimental" variant="caution" size="small" class="badge experimental" /> では、Claude が書いたコードを実行前に 1 回審査し、その中のツール呼び出しは個別に審査しません。
@@ -105,7 +106,7 @@ claude --permission-mode auto --debug-file classifier-debug.log
 - Claude は、自分が起動したプログラムだけを止めるよう指示されます。ほかのプログラムを止めるには、ユーザーの依頼が要ります（v2.1.341 以降）。
 
 <div class="src">
-  出典: [permission-modes#how-the-classifier-evaluates-actions](https://code.claude.com/docs/en/permission-modes#how-the-classifier-evaluates-actions) · [auto-mode-config#route-all-shell-commands-through-the-classifier](https://code.claude.com/docs/en/auto-mode-config#route-all-shell-commands-through-the-classifier) · [#claude-can-read-your-deny-rules](https://code.claude.com/docs/en/auto-mode-config#claude-can-read-your-deny-rules) · changelog 2.1.327, 2.1.340, 2.1.341, 2.1.345, 2.1.352, 2.1.353
+  出典: [permission-modes#how-the-classifier-evaluates-actions](https://code.claude.com/docs/en/permission-modes#how-the-classifier-evaluates-actions) · [#have-claude-ask-before-using-a-connector-tool](https://code.claude.com/docs/en/permission-modes#have-claude-ask-before-using-a-connector-tool) · [auto-mode-config#route-all-shell-commands-through-the-classifier](https://code.claude.com/docs/en/auto-mode-config#route-all-shell-commands-through-the-classifier) · [#claude-can-read-your-deny-rules](https://code.claude.com/docs/en/auto-mode-config#claude-can-read-your-deny-rules) · changelog 2.1.327, 2.1.340, 2.1.341, 2.1.345, 2.1.352, 2.1.353
 </div>
 
 <span id="ch24-defaults" />

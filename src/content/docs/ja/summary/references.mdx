@@ -21,18 +21,19 @@ import { Badge } from "@astrojs/starlight/components";
 
 情報源は、Anthropic の公式ドキュメント・サイト・ブログ・GitHub リポジトリと、インストールした Claude Code の出力に限っています。第三者の記事やミラーは使っていません。
 
-### 調査方法（2026-12-22、2.1.354）
+### 調査方法（2026-12-23、2.1.356）
 
-- **ドキュメントの取得**: 索引に載る英語版の全 238 ページを Markdown で取得し、すべての章の記述を照合しました。2.1.355 以降にだけ当てはまる記述は載せていません。
-- **changelog の照合**: 前回の対象だった 2.1.321 より後の 28 リリース（2.1.322〜2.1.354）を読み、主な変更を各章に反映しました。
+- **ドキュメントの取得**: 索引に載る英語版の全 238 ページを Markdown で取得し、すべての章の記述を照合しました。2026-12-23 に全ページを取り直し、前日から変わった 6 ページの内容を反映しました。2.1.357 以降を条件とする記述はありません。
+- **changelog の照合**: 前回の対象だった 2.1.321 より後の 30 リリース（2.1.322〜2.1.356）を読み、主な変更を各章に反映しました。
 - **`--help` の保存**: `claude --help` と各サブコマンドの help を 58 件保存しました。
-- **ヘッドレスの init イベント**: `--safe-mode --setting-sources project` と最小限の環境変数で `-p` を実行し、`system/init` を保存しました。ツール 26、コマンド 54 などの数は、API に接続できる状態で実行した値です。接続できない状態では `ultrareview` が消え、コマンドは 53 になります。
+- **ヘッドレスの init イベント**: `--safe-mode --setting-sources project` と最小限の環境変数で `-p` を実行し、`system/init` を保存しました。ツール 26、コマンド 55 などの数は、API に接続できる状態で実行した値です。コマンド 55 は、段階的に提供中の `/big-bets` <Badge text="Beta" variant="note" size="small" class="badge beta" /> を含みます。`/big-bets` が届く前の値は、接続できる状態で 54、接続できない状態では `ultrareview` が消えて 53 でした。
 - **実験**: 分野別の空ディレクトリで `--no-session-persistence --setting-sources project` を付け、主に `--model haiku` で実行しました。課金や設定変更を伴うコマンド（`ultrareview`、クラウドセッション、インストール・更新など）は help の確認だけです。
 - **バイナリの文字列**: バイナリに含まれる文字列は、候補の発見にだけ使いました。
 - **確認した版の印**: 「実機確認 2.1.354」「実測 2.1.354」は、2.1.354 で実行し直した事実に付けています。実行し直せなかった事実は、現行のドキュメントと食い違わないことを確かめたうえで、「2.1.321」の印のまま残しました。
+- **2.1.354 と 2.1.356 の比較**: 2.1.355 と 2.1.356 のリリースノートは「Bug fixes and reliability improvements」だけです。両版を同じ条件で実行して比べると、58 件の `--help` は一致し、init の違いは版番号だけでした。モデルを呼ばない 57 件の実行のうち 56 件は、コミットハッシュ、時刻、応答時間、セッションのデータを除いて一致しました。残る `/context` の 1 件は、自動圧縮ウィンドウの表示が 2.1.354 で 400k、2.1.356 で 1m でした。両版で 3 回ずつ実行し直すと、すべて 1m でした。バイナリに含まれる環境変数名とモデル ID も同じです。このため「2.1.354」の印は、最初に確かめた版として残しています。
 
 <div class="src">
-  出典: [Claude Code docs index](https://code.claude.com/docs/llms.txt) · [changelog](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354
+  出典: [Claude Code docs index](https://code.claude.com/docs/llms.txt) · [changelog](https://code.claude.com/docs/en/changelog) · [GitHub の changelog](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md) · 実機確認 2.1.354・2.1.356
 </div>
 
 <span id="ch69-guide-sources" />

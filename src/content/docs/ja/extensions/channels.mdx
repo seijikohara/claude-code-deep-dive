@@ -26,7 +26,7 @@ MCP サーバーから、実行中のローカルセッションへイベント�
 ### 要件と状態
 
 - research preview です。「`--channels` のフラグ構文とプロトコル契約は、フィードバックに応じて変わりうる」と明記されています。
-- `--channels` と `--dangerously-load-development-channels` は、プレビュー中は `claude --help` に載りません。2.1.354 の `--help` にも `channel` の文字列はありません。
+- `--channels` と `--dangerously-load-development-channels` は、プレビュー中は `claude --help` に載りません。2.1.356 の `--help` にも `channel` の文字列はありません。
 - 認証は claude.ai か Console の API キー（2.1.128 以降）です。Bedrock・Agent Platform・Foundry では使えません。
 - フィーチャーフラグの取得が必要です。`DISABLE_TELEMETRY` や `CLAUDE_CODE_DISABLE_FEATURE_FLAGS` などで取得を止めたセッションでは使えません。
 - claude.ai の Team・Enterprise では、管理者が有効にするまで使えません（[開発用フラグと管理者制御](/claude-code-deep-dive/ja/extensions/channels/#ch34-dev-admin)）。

@@ -5,6 +5,8 @@ sidebar:
   order: 44
 ---
 
+import { Badge } from "@astrojs/starlight/components";
+
 `claude -p` でスクリプトや CI から Claude Code を動かす方法です。この章では、print モードで使うフラグ、実測した終了コードと result JSON、`--bare` などの分離モード、stream-json のイベント、無人実行の権限、システムプロンプトとセッションの扱いを扱います。
 
 <span id="ch44-overview" />
@@ -167,7 +169,7 @@ docs は `--bare` を「フックが不要なスクリプトと SDK 呼び出し
 | その他                       | フックは動かない                                                                          | managed のフック・ステータスラインと、組織が強制的に有効にしたプラグインのフック（v2.1.326 以降）は動く。managed の skill・CLAUDE.md・MCP と、同じプラグインの skill・エージェント・コマンド・MCP は読まない   | ファイルツールを作業ディレクトリに限定。`bypassPermissions` とクラウドセッション作成を拒否。フラグで渡したフック・プラグイン・MCP はコマンドを実行できる |
 | 環境変数・版                 | `CLAUDE_CODE_SIMPLE`                                                                      | `CLAUDE_CODE_SAFE_MODE`                                                                            | v2.1.248 以降                                                                                |
 
-`--restricted` の docs は「コマンドやコードを実行する組み込みツールと WebFetch を外す」という一般的な表現だけです。外れるツール名は実測です。`--safe-mode`・`--restricted` と既定の `-p` の数は、ログイン済みで API に接続できる環境で測りました。API に接続できない環境では `ultrareview` が一覧から消えてコマンドは 53 になり、既定の init に `WebFetch` が加わります（`--restricted` では外れます）。コマンドの数は、ログインの状態とアカウントで変わります。`--tools` で個別に名前を挙げれば残せます（`default` プリセットでは戻りません）。詳細は [セキュリティ](/claude-code-deep-dive/ja/settings/security/) と [診断](/claude-code-deep-dive/ja/settings/diagnostics/) です。
+`--restricted` の docs は「コマンドやコードを実行する組み込みツールと WebFetch を外す」という一般的な表現だけです。外れるツール名は実測です。`--safe-mode`・`--restricted` と既定の `-p` の数は、ログイン済みで API に接続できる環境で測りました。API に接続できない環境では `ultrareview` が一覧から消えてコマンドは 53 になり、既定の init に `WebFetch` が加わります（`--restricted` では外れます）。コマンドの数は、ログインの状態とアカウントで変わります。段階的に提供中の `/big-bets` <Badge text="Beta" variant="note" size="small" class="badge beta" /> が届いているアカウントでは、既定の `-p` と `--safe-mode` のコマンドは 55 です（2.1.356 で確認）。`--tools` で個別に名前を挙げれば残せます（`default` プリセットでは戻りません）。詳細は [セキュリティ](/claude-code-deep-dive/ja/settings/security/) と [診断](/claude-code-deep-dive/ja/settings/diagnostics/) です。
 
 <div class="src">
   出典: [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags)（`--bare`・`--safe-mode`・`--restricted`） · [headless#start-faster-with-bare-mode](https://code.claude.com/docs/en/headless#start-faster-with-bare-mode) · [debug-your-config#test-against-a-clean-configuration](https://code.claude.com/docs/en/debug-your-config#test-against-a-clean-configuration) · 実機確認 2.1.354
