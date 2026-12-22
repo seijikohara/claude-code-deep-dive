@@ -16,45 +16,51 @@ Claude Code は同じエンジンを CLI・Desktop・IDE・Web・モバイルで
 
 ## 全体像: 6 つのサーフェス
 
-| サーフェス                                                                                 | 向いている用途                                         | 得られるもの                                                                                                                       |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| [CLI](/claude-code-deep-dive/ja/automation/headless/)                                      | ターミナル作業、スクリプト、リモートサーバー           | 全機能、Agent SDK、macOS での computer use <Badge text="Preview" variant="tip" size="small" class="badge preview" />（Pro・Max・Ultra）、サードパーティプロバイダ |
-| [Desktop](/claude-code-deep-dive/ja/platforms/desktop/)                                    | 視覚的なレビュー、並列セッション、管理された配布       | diff ビューア、アプリのプレビュー、computer use <Badge text="Preview" variant="tip" size="small" class="badge preview" /> と Dispatch（Pro・Max・Ultra）          |
-| [VS Code](/claude-code-deep-dive/ja/platforms/ide/)                                        | ターミナルに切り替えずに VS Code 内で作業              | インライン diff、統合ターミナル、ファイルのコンテキスト                                                                            |
-| [JetBrains](/claude-code-deep-dive/ja/platforms/ide/) <Badge text="Beta" variant="note" size="small" class="badge beta" /> | IntelliJ・PyCharm・WebStorm などで作業                 | diff ビューア、選択範囲の共有、ターミナルセッション                                                                                |
-| [Web](/claude-code-deep-dive/ja/platforms/cloud/)                                          | 手のかからない長時間タスク、オフライン中も続けたい作業 | クラウド実行（既定は Anthropic 管理）。切断後も続く                                                                                |
-| [モバイル](/claude-code-deep-dive/ja/platforms/remote-control/)                            | 外出先でのタスク開始と監視                             | iOS・Android の Claude アプリから、クラウドセッション、Remote Control、Desktop への Dispatch                                       |
+| サーフェス | 向いている用途 | 得られるもの |
+| ---------- | -------------- | ------------ |
+| [CLI](/claude-code-deep-dive/ja/automation/headless/) | ターミナル作業、スクリプト、リモートサーバー | 全機能、Agent SDK、macOS での computer use（対応プランのみ）、サードパーティプロバイダ |
+| [Desktop](/claude-code-deep-dive/ja/platforms/desktop/) | 視覚的なレビュー、並列セッション、管理された配布 | diff ビューア、アプリのプレビュー、computer use（対応プランのみ）、SSH・WSL のセッション |
+| [VS Code](/claude-code-deep-dive/ja/platforms/ide/) | ターミナルに切り替えずに VS Code 内で作業 | インライン diff、統合ターミナル、ファイルのコンテキスト |
+| [JetBrains](/claude-code-deep-dive/ja/platforms/ide/#ch53-jetbrains) <Badge text="Beta" variant="note" size="small" class="badge beta" /> | IntelliJ・PyCharm・WebStorm などで作業 | diff ビューア、選択範囲の共有、ターミナルセッション |
+| [Web](/claude-code-deep-dive/ja/platforms/cloud/) | 手のかからない長時間タスク、オフライン中も続けたい作業 | クラウド実行（既定は Anthropic 管理）。切断後も続く |
+| [モバイル](/claude-code-deep-dive/ja/platforms/remote-control/#ch49-mobile) | 外出先でのタスク開始と監視 | iOS・Android の Claude アプリから、クラウドセッションと、ローカルセッションの Remote Control |
 
 - スクリプト（`-p`）と Agent SDK は CLI 専用です。サードパーティプロバイダは VS Code と JetBrains（IDE のターミナルで CLI を動かす）でも使えます。
-- 同じプロジェクトでサーフェスを混在できます。設定・プロジェクトメモリ・MCP サーバーは、ローカルのサーフェス間で共有されます。
-- 外部連携は Chrome（[Chrome と Computer use](/claude-code-deep-dive/ja/platforms/chrome-computer-use/)）、GitHub Actions・GitLab CI/CD <Badge text="Beta" variant="note" size="small" class="badge beta" />（[CI/CD](/claude-code-deep-dive/ja/automation/cicd/)）、Code Review（[コードレビュー](/claude-code-deep-dive/ja/automation/code-review/)）、Slack <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" /> と Claude Tag <Badge text="Beta" variant="note" size="small" class="badge beta" />（[Projects・Slack・Claude Tag](/claude-code-deep-dive/ja/platforms/projects-slack-tag/)）が担います。
+- 同じプロジェクトでサーフェスを混在できます。CLI・Desktop・IDE のローカルセッションは、同じ設定・`CLAUDE.md`・`.mcp.json` を読みます。
+- 外部連携は次のとおりです。
+  - Chrome（[Chrome と Computer use](/claude-code-deep-dive/ja/platforms/chrome-computer-use/)）
+  - GitHub Actions と GitLab CI/CD <Badge text="Beta" variant="note" size="small" class="badge beta" />（[CI/CD](/claude-code-deep-dive/ja/automation/cicd/)）
+  - Code Review（[コードレビュー](/claude-code-deep-dive/ja/automation/code-review/)）
+  - Claude Tag（[Projects・Slack・Claude Tag](/claude-code-deep-dive/ja/platforms/projects-slack-tag/#ch55-tag)）
 
 <div class="src">
-  出典: [platforms#where-to-run-claude-code](https://code.claude.com/docs/en/platforms#where-to-run-claude-code) · [platforms#connect-your-tools](https://code.claude.com/docs/en/platforms#connect-your-tools)
+  出典: [platforms#where-to-run-claude-code](https://code.claude.com/docs/en/platforms#where-to-run-claude-code) · [#connect-your-tools](https://code.claude.com/docs/en/platforms#connect-your-tools)
 </div>
 
 <span id="ch48-matrix" />
 
 ## 機能マトリクス: CLI だけ・Desktop だけ・VS Code で欠けるもの
 
-| 機能                                                             | CLI                              | Desktop（Code タブ）                                                         | VS Code 拡張                                                |
-| ---------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| 権限モード                                                       | `dontAsk` を含む全モード         | Manual・Accept edits・Plan・Auto。Bypass は有効化後に表示                    | Manual・Edit automatically・Plan・Auto。Bypass は設定で追加 |
-| サードパーティプロバイダ                                         | Bedrock・Agent Platform・Foundry | 既定は Anthropic API。ゲートウェイ設定か Claude Desktop on 3P                | 使える                                                      |
-| `-p`・Agent SDK                                                  | 使える                           | 使えない                                                                     | 使えない（CLI 専用）                                        |
-| コマンドと Skill                                                 | すべて                           | 引数形式のない端末ダイアログ型は `isn't available in this environment`       | サブセット                                                  |
-| `!` Bash・Tab 補完                                               | 使える                           | 記載なし                                                                     | 使えない                                                    |
-| MCP・プラグイン                                                  | 設定ファイル、`/plugin`          | Connectors UI、プラグインマネージャ                                          | `/mcp` と `/plugins` のダイアログ                           |
-| 添付ファイル                                                     | 使えない                         | 画像・PDF                                                                    | 画像の貼り付け、<kbd>Shift</kbd>+ドラッグでファイル         |
-| Computer use <Badge text="Preview" variant="tip" size="small" class="badge preview" />          | macOS（`/mcp` で有効化）         | macOS・Windows（Linux 版は未対応）                                           | 記載なし                                                    |
-| Agent Teams <Badge text="Experimental" variant="caution" size="small" class="badge experimental" /> | 使える                           | 使えない（Workflows は使える）                                               | 記載なし                                                    |
-| Dispatch                                                         | 使えない                         | サイドバーに Dispatch セッション                                             | 記載なし                                                    |
-| 定期実行                                                         | cron、CI                         | スケジュールタスク（[スケジュール実行](/claude-code-deep-dive/ja/parallel/scheduling/)） | 記載なし                                                    |
+| 機能 | CLI | Desktop（Code タブ） | VS Code 拡張 |
+| ---- | --- | -------------------- | ------------ |
+| 権限モード | `dontAsk` を含む全モード | Manual・Accept edits・Plan・Auto。`dontAsk` は既定に設定した場合だけ。Bypass は設定か組織のポリシーで表示 | Manual・Accept edits・Plan・Auto。Bypass は設定で追加 |
+| サードパーティプロバイダ | Bedrock・Agent Platform・Foundry など | 既定は Anthropic API。ゲートウェイか Claude Desktop on 3P | 使える |
+| `-p`・Agent SDK | 使える | 使えない | 使えない（CLI 専用） |
+| コマンドと Skill | すべて | `/config` は設定画面を開く。`/ide` など一部は `isn't available in this environment` | サブセット |
+| `!` Bash | 使える | 記載なし | 使えない |
+| MCP・プラグイン | `claude mcp add`・`.mcp.json`、`/plugin` | Connectors UI、プラグインマネージャ | `/mcp` と `/plugins` のダイアログ |
+| 添付ファイル | 画像（貼り付け・ドラッグ） | 画像・PDF | 画像の貼り付け、**Attach file** |
+| Computer use | macOS（`/mcp` で有効化） | macOS・Windows（Linux 版は未対応） | 記載なし |
+| iOS シミュレータ | computer use で操作 | iOS Simulator ペイン <Badge text="Beta" variant="note" size="small" class="badge beta" /> | 記載なし |
+| Agent Teams <Badge text="Experimental" variant="caution" size="small" class="badge experimental" /> | 使える | 使えない（Workflows は使える） | 記載なし |
+| Code Mode <Badge text="Experimental" variant="caution" size="small" class="badge experimental" /> | 使える | 使えない（設定でオンにしても無効） | 記載なし |
+| セッションの隔離 | `--worktree` | セッションごとの worktree | 記載なし |
+| 定期実行 | cron、CI | スケジュールタスク（[スケジュール実行](/claude-code-deep-dive/ja/parallel/scheduling/)） | 記載なし |
 
-「記載なし」は docs に記述がないことを表し、使えないことを意味しません。
+「記載なし」は docs の比較に記述がないことを表し、使えないことを意味しません。
 
 <div class="src">
-  出典: [desktop#feature-comparison](https://code.claude.com/docs/en/desktop#feature-comparison) · [desktop#whats-not-available-in-desktop](https://code.claude.com/docs/en/desktop#whats-not-available-in-desktop) · [vs-code#vs-code-extension-vs-claude-code-cli](https://code.claude.com/docs/en/vs-code#vs-code-extension-vs-claude-code-cli) · [permission-modes#switch-permission-modes](https://code.claude.com/docs/en/permission-modes#switch-permission-modes)
+  出典: [desktop#feature-comparison](https://code.claude.com/docs/en/desktop#feature-comparison) · [#what’s-not-available-in-desktop](https://code.claude.com/docs/en/desktop#what’s-not-available-in-desktop) · [vs-code-settings#vs-code-extension-vs-claude-code-cli](https://code.claude.com/docs/en/vs-code-settings#vs-code-extension-vs-claude-code-cli) · [permission-modes#switch-permission-modes](https://code.claude.com/docs/en/permission-modes#switch-permission-modes)
 </div>
 
 <span id="ch48-providers" />
@@ -67,27 +73,34 @@ Console の API キーやサードパーティプロバイダからは使えま�
 
 - クラウドセッションとモバイル、Remote Control
 - Desktop（ゲートウェイ設定と Claude Desktop on 3P は例外）
-- クラウドのスケジュールタスク（`/schedule`） <Badge text="Preview" variant="tip" size="small" class="badge preview" />、Ultrareview <Badge text="Preview" variant="tip" size="small" class="badge preview" />、Code Review（Team・Enterprise）
-- Claude Code in Slack <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" />（Pro・Max・Ultra）、Chrome 拡張、Computer use <Badge text="Preview" variant="tip" size="small" class="badge preview" />（Pro・Max・Ultra）、Artifacts、音声入力
+- クラウドのスケジュールタスク（`/schedule`） <Badge text="Preview" variant="tip" size="small" class="badge preview" />、Ultrareview <Badge text="Preview" variant="tip" size="small" class="badge preview" />
+- Code Review、PR Steward <Badge text="Beta" variant="note" size="small" class="badge beta" />、Claude Approvals <Badge text="Beta" variant="note" size="small" class="badge beta" />（いずれも Team・Enterprise）
+- Chrome 拡張、Computer use、Artifacts、音声入力、MCP events
+- `/access`、`/eval-builder`
 
-`ANTHROPIC_BASE_URL` が `api.anthropic.com` 以外を指すと、ゲートウェイの転送先にかかわらず Remote Control と server-managed settings がオフになります。
+`ANTHROPIC_BASE_URL` が `api.anthropic.com` 以外を指すと、ゲートウェイの転送先にかかわらず、Remote Control などの機能がオフになります。server-managed settings の取得も省かれます。
 
-代替手段: スケジュールは `/schedule` の代わりに `/loop`、クラウドセッションの代わりに GitHub Actions か GitLab CI/CD を使います。
+代替手段: スケジュールは `/schedule` の代わりに `/loop` を使います。クラウドセッションの代わりには、GitHub Actions か GitLab CI/CD を使います。
 
-| CLI の機能                                                   | Sub | Console | Bedrock | AWS    | Agent P. | Foundry |
-| ------------------------------------------------------------ | --- | ------- | ------- | ------ | -------- | ------- |
-| Web search                                                   | ✓   | ✓       | ✗       | ✓      | 注 1     | ✓       |
-| Fast mode                                                    | ✓   | ✓       | ✗       | ✗      | ✗        | ✗       |
-| Auto mode                                                    | ✓   | ✓       | 注 2    | ✓      | 注 2     | 注 2    |
-| Advisor <Badge text="Experimental" variant="caution" size="small" class="badge experimental" /> | ✓   | ✓       | ✗       | ✗      | ✗        | ✗       |
-| セッション間メッセージ                                       | ✓   | 同一機  | 同一機  | 同一機 | 同一機   | 同一機  |
-| Channels <Badge text="Preview" variant="tip" size="small" class="badge preview" />          | ✓   | ✓       | ✗       | ✗      | ✗        | ✗       |
-| GitHub Actions                                               | ✓   | ✓       | ✓       | ✗      | ✓        | ✓       |
-| GitLab CI/CD <Badge text="Beta" variant="note" size="small" class="badge beta" />            | ✓   | ✓       | ✓       | ✓      | ✓        | ✗       |
+### プロバイダで差が出る CLI の機能
 
-- Sub = サブスクリプション、AWS = Claude Platform on AWS、Agent P. = Google Cloud の Agent Platform。
-- 注 1: Opus 4・Sonnet 4・Haiku 4.5 以降のモデル。注 2: Sonnet 5 以降・Opus 4.7 以降・Haiku 5.5・Fable のみ。
-- Advisor の AWS 列は changelog 2.1.300 と食い違います（[Advisor](/claude-code-deep-dive/ja/fundamentals/advisor/#ch05-cost)）。
+| CLI の機能 | Sub | Console | Bedrock | AWS | GC (A) | GC (G) | Foundry |
+| ---------- | --- | ------- | ------- | --- | ------ | ------ | ------- |
+| Web search | ✓ | ✓ | ✗ | ✓ | ✓ | 注 1 | ✓ |
+| Fast mode | ✓ 注 3 | ✓ 注 3 | ✗ | ✗ | 注 3 | 注 3 | ✗ |
+| Auto mode | ✓ | ✓ | 注 2 | ✓ | ✓ | 注 2 | 注 2 |
+| Advisor <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" /> | ✓ | ✓ | ✗ | ✓ 注 4 | ✓ 注 4 | ✗ | ✗ |
+| Code Mode <Badge text="Experimental" variant="caution" size="small" class="badge experimental" /> | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| セッション間メッセージ | ✓ | 同一機 | 同一機 | 同一機 | 同一機 | 同一機 | 同一機 |
+| Channels <Badge text="Preview" variant="tip" size="small" class="badge preview" /> | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| GitHub Actions | ✓ | ✓ | ✓ | ✗ | ✗ | ✓ | ✓ |
+| GitLab CI/CD <Badge text="Beta" variant="note" size="small" class="badge beta" /> | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+
+- Sub = サブスクリプション、AWS = Claude Platform on AWS、GC (A) = Google Cloud の Anthropic 管理版、GC (G) = Google Cloud の Google 管理版（Agent Platform）。
+- 注 1: Opus 4・Sonnet 4・Haiku 4.5 以降のモデル。
+- 注 2: 使えるが、Opus 4.6・Sonnet 4.6 は v2.1.328 以降、Haiku 5.5 は v2.1.293 以降が必要。
+- 注 3: Sub の Team・Enterprise は Owner が有効化。Console の Opus 5 は個別の割り当てが必要。GC (A) は Opus 5.5 以降と Fable 5.2。GC (G) は Opus 5.6 と Fable 5.2 で、global リージョンと US・EU のマルチリージョンだけ。
+- 注 4: v2.1.300 以降。Advisor は 2027 年 1 月から停止します（[Advisor](/claude-code-deep-dive/ja/fundamentals/advisor/)）。
 
 <div class="src">
   出典: [feature-availability#features-that-require-a-claude-subscription](https://code.claude.com/docs/en/feature-availability#features-that-require-a-claude-subscription) · [#cli-capabilities-that-vary-by-provider](https://code.claude.com/docs/en/feature-availability#cli-capabilities-that-vary-by-provider) · [#summary-by-provider](https://code.claude.com/docs/en/feature-availability#summary-by-provider)
@@ -97,61 +110,69 @@ Console の API キーやサードパーティプロバイダからは使えま�
 
 ## プラン別の可用性（claude.ai でサインインした場合）
 
-| 機能                                                                    | Pro | Max | Ultra | Team   | Ent.   |
-| ----------------------------------------------------------------------- | --- | --- | ----- | ------ | ------ |
-| クラウドセッション                                                      | ✓   | ✓   | ✓     | ✓      | ✓ 注   |
-| クラウドのスケジュールタスク <Badge text="Preview" variant="tip" size="small" class="badge preview" /> | ✓   | ✓   | ✓     | ✓      | ✓      |
-| Remote Control                                                          | ✓   | ✓   | ✓     | 管理者 | 管理者 |
-| Channels <Badge text="Preview" variant="tip" size="small" class="badge preview" />                     | ✓   | ✓   | ✓     | 管理者 | 管理者 |
-| Computer use <Badge text="Preview" variant="tip" size="small" class="badge preview" />                 | ✓   | ✓   | ✓     | ✗      | ✗      |
-| Dispatch（Desktop）                                                     | ✓   | ✓   | ✓     | ✗      | ✗      |
-| Code Review                                                             | ✗   | ✗   | ✗     | ✓      | ✓      |
-| Artifacts                                                               | ✓   | ✓   | ✓     | ✓      | ✓      |
+| 機能 | Pro | Max | Ultra | Team | Ent. |
+| ---- | --- | --- | ----- | ---- | ---- |
+| クラウドセッション | ✓ | ✓ | ✓ | ✓ | ✓ 注 1 |
+| クラウドのスケジュールタスク <Badge text="Preview" variant="tip" size="small" class="badge preview" /> | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `/big-bets` <Badge text="Beta" variant="note" size="small" class="badge beta" /> | ✗ | ✓ | ✓ | Premium シート | 管理者 注 1 |
+| Projects <Badge text="Beta" variant="note" size="small" class="badge beta" /> | ✓ 注 2 | ✓ 注 2 | ✓ 注 2 | 管理者 | 管理者 |
+| Remote Control | ✓ | ✓ | ✓ | 管理者 | 管理者 |
+| 音声通話 <Badge text="Beta" variant="note" size="small" class="badge beta" /> | ✓ | ✓ | ✓ | ✓ | ✗ |
+| Channels <Badge text="Preview" variant="tip" size="small" class="badge preview" /> | ✓ | ✓ | ✓ | 管理者 | 管理者 |
+| MCP サーバーの Skill | ✓ | ✓ | ✓ | 管理者 | 管理者 |
+| MCP events | ✓ | ✓ | ✓ | ✗ | ✗ |
+| Computer use（CLI） | ✓ | ✓ | ✓ | 管理者 <Badge text="Beta" variant="note" size="small" class="badge beta" /> | 管理者 <Badge text="Beta" variant="note" size="small" class="badge beta" /> |
+| Code Review | ✗ | ✗ | ✗ | ✓ | ✓ |
+| PR Steward・Claude Approvals <Badge text="Beta" variant="note" size="small" class="badge beta" /> | ✗ | ✗ | ✗ | ✓ | ✓ |
+| Claude Tag | ✗ | ✗ | ✗ | ✓ | ✓ |
+| セルフホスト環境 <Badge text="Beta" variant="note" size="small" class="badge beta" /> | ✗ | ✗ | ✗ | 管理者 | 管理者 |
+| Artifacts | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Server-managed settings | ✗ | ✗ | ✗ | ✓ | ✓ |
 
-- 「管理者」は、組織の管理者がオンにするまで使えないことを表します。
-- 注: Enterprise では premium シート、または Chat + Claude Code シートが必要です。
+- 「管理者」は、組織の Owner か管理者がオンにするまで使えないことを表します。
+- 注 1: Enterprise では、Claude Code を含むシートが必要です。
+- 注 2: 段階的に提供中です。
 - Ultra は旧 Max 20x、Max は旧 Max 5x の新しい名前です。Claude Code の機能は Max と Ultra で同じです。
-- HIPAA 構成を適用した Enterprise 組織では、この表の一部の機能がオフになります。
-- プラン限定の機能は他にもあります。Projects は Pro・Max・Ultra の public beta、Claude Tag は Team・Enterprise の public beta、セルフホスト環境は Team・Enterprise の public beta です（[Projects・Slack・Claude Tag](/claude-code-deep-dive/ja/platforms/projects-slack-tag/)、[セルフホスト環境](/claude-code-deep-dive/ja/platforms/self-hosted/)）。
+- HIPAA 構成を適用した Enterprise 組織では、一部の機能がオフになります。
 
 <div class="src">
-  出典: [feature-availability#availability-by-subscription-plan](https://code.claude.com/docs/en/feature-availability#availability-by-subscription-plan) · [#ultra-plan](https://code.claude.com/docs/en/feature-availability#ultra-plan) · [claude-projects](https://code.claude.com/docs/en/claude-projects) · [self-hosted-environments](https://code.claude.com/docs/en/self-hosted-environments#availability-and-limitations)
+  出典: [feature-availability#availability-by-subscription-plan](https://code.claude.com/docs/en/feature-availability#availability-by-subscription-plan) · [#ultra-plan](https://code.claude.com/docs/en/feature-availability#ultra-plan) · [computer-use](https://code.claude.com/docs/en/computer-use) · [claude-projects#prerequisites](https://code.claude.com/docs/en/claude-projects#prerequisites) · [self-hosted-environments#availability-and-limitations](https://code.claude.com/docs/en/self-hosted-environments#availability-and-limitations) · [claude-tag/overview](https://claude.com/docs/claude-tag/overview)
 </div>
 
 <span id="ch48-away" />
 
 ## 端末を離れて作業する手段の比較
 
-
 <Diagram caption="Claude が動く場所で分けた手段">
 <Groups>
 
 - **自分のマシン**
-  - **Dispatch**（Desktop）
   - **Remote Control**（CLI・Desktop・VS Code）
   - **Channels**（CLI） <Badge text="Preview" variant="tip" size="small" class="badge preview" />
   - **スケジュールタスク**（CLI・Desktop）
+- **SSH で入れるマシン**
+  - **SSH セッション**（Desktop）
 - **クラウド**
-  - **Slack**（Anthropic のクラウド） <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" />
-  - **スケジュールタスク**（クラウド）
+  - **クラウドセッション**
+  - **スケジュールタスク**（クラウド） <Badge text="Preview" variant="tip" size="small" class="badge preview" />
 - **自組織のインフラ**
   - **セルフホスト環境** <Badge text="Beta" variant="note" size="small" class="badge beta" />
 
 </Groups>
 </Diagram>
 
-| 手段                                                   | きっかけ                                             | Claude が動く場所                     | 準備                                                                                                   | 詳細                                                            |
-| ------------------------------------------------------ | ---------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| Dispatch                                               | モバイルアプリからタスクをメッセージ                 | 自分のマシン（Desktop）               | モバイルアプリと Desktop をペアリング。Pro・Max・Ultra                                                 | [Desktop](/claude-code-deep-dive/ja/platforms/desktop/)            |
-| Remote Control                                         | 動作中のセッションを claude.ai/code やアプリから操作 | 自分のマシン（CLI・Desktop・VS Code） | `claude remote-control` か `/remote-control`                                                           | [Remote Control とモバイル](/claude-code-deep-dive/ja/platforms/remote-control/)     |
-| Channels <Badge text="Preview" variant="tip" size="small" class="badge preview" />    | Telegram・Discord や自前サーバーからイベントを送る   | 自分のマシン（CLI）                   | チャネルプラグインを入れる                                                                             | [Channels](/claude-code-deep-dive/ja/extensions/channels/)          |
-| Slack <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" /> | チャンネルで `@Claude` にメンション                  | Anthropic のクラウド                  | Slack アプリを入れ、Web 版を有効化。Pro・Max・Ultra。Claude Tag 接続済みのワークスペースでは応答しない | [Projects・Slack・Claude Tag](/claude-code-deep-dive/ja/platforms/projects-slack-tag/) |
-| セルフホスト環境 <Badge text="Beta" variant="note" size="small" class="badge beta" />  | クラウドセッションで自組織の環境を選ぶ               | 自組織のインフラ                      | ランナーを配備。Team・Enterprise                                                                       | [セルフホスト環境](/claude-code-deep-dive/ja/platforms/self-hosted/)        |
-| スケジュールタスク                                     | スケジュールを設定                                   | CLI・Desktop・クラウド                | 頻度を選ぶ                                                                                             | [スケジュール実行](/claude-code-deep-dive/ja/parallel/scheduling/)          |
+| 手段 | きっかけ | Claude が動く場所 | 準備 | 詳細 |
+| ---- | -------- | ----------------- | ---- | ---- |
+| Remote Control | claude.ai/code やモバイルアプリからセッションを開始・操作 | 自分のマシン（CLI・Desktop・VS Code） | `claude remote-control` か `/remote-control` | [Remote Control とモバイル](/claude-code-deep-dive/ja/platforms/remote-control/) |
+| Channels <Badge text="Preview" variant="tip" size="small" class="badge preview" /> | Telegram・Discord や自前サーバーからイベントを送る | 自分のマシン（CLI） | チャネルプラグインを入れるか自作する | [Channels](/claude-code-deep-dive/ja/extensions/channels/) |
+| セルフホスト環境 <Badge text="Beta" variant="note" size="small" class="badge beta" /> | クラウドセッションで自組織の環境を選ぶ | 自組織のインフラ | ランナーを配備。Team・Enterprise | [セルフホスト環境](/claude-code-deep-dive/ja/platforms/self-hosted/) |
+| SSH セッション | Desktop の Code タブでリモートマシンを選ぶ | `ssh` で入れるマシン | SSH 接続を追加する | [Desktop](/claude-code-deep-dive/ja/platforms/desktop/#ch52-ssh) |
+| スケジュールタスク | スケジュールを設定 | CLI・Desktop・クラウド | 頻度を選ぶ | [スケジュール実行](/claude-code-deep-dive/ja/parallel/scheduling/) |
 
-- マシンの電源が切れる場合は、クラウドセッションか Projects を使います。Remote Control と Dispatch は自分のマシンを動かすため、マシンと Claude Code（または Desktop）が動き続けている必要があります。
+- マシンの電源が切れる場合は、クラウドセッションか Projects を使います。Remote Control は自分のマシンを動かすため、マシンと Claude Code（または Desktop）が動き続けている必要があります。
 - Remote Control 中にマシンがスリープしても、復帰すると Claude Code が再接続します。
+- モバイルアプリから Desktop に作業を送る Dispatch は、提供を終了しました。
 
 <div class="src">
-  出典: [platforms#work-when-you-are-away-from-your-terminal](https://code.claude.com/docs/en/platforms#work-when-you-are-away-from-your-terminal) · [mobile#work-from-your-phone](https://code.claude.com/docs/en/mobile#work-from-your-phone) · [slack](https://code.claude.com/docs/en/slack)
+  出典: [platforms#work-when-you-are-away-from-your-terminal](https://code.claude.com/docs/en/platforms#work-when-you-are-away-from-your-terminal) · [mobile#work-from-your-phone](https://code.claude.com/docs/en/mobile#work-from-your-phone) · [desktop#sessions-from-dispatch](https://code.claude.com/docs/en/desktop#sessions-from-dispatch)
 </div>

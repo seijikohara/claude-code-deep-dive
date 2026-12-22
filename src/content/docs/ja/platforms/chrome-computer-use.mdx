@@ -1,13 +1,13 @@
 ---
 title: "Chrome と Computer use"
-description: "Claude Code がブラウザとデスクトップを直接操作する 2 つの仕組みです。この章では、Claude in Chrome の有効化・権限・組織による制御と、CLI の Computer use（research preview）の有効化と安全策を扱います。"
+description: "Claude Code がブラウザとデスクトップを直接操作する 2 つの仕組みです。この章では、Claude in Chrome の有効化・権限・組織による制御と、CLI の Computer use の有効化と安全策を扱います。"
 sidebar:
   order: 54
 ---
 
 import { Badge } from "@astrojs/starlight/components";
 
-Claude Code がブラウザとデスクトップを直接操作する 2 つの仕組みです。この章では、Claude in Chrome の有効化・権限・組織による制御と、CLI の Computer use（research preview）の有効化と安全策を扱います。
+Claude Code がブラウザとデスクトップを直接操作する 2 つの仕組みです。この章では、Claude in Chrome の有効化・権限・組織による制御と、CLI の Computer use の有効化と安全策を扱います。
 
 <span id="ch54-chrome" />
 
@@ -18,40 +18,41 @@ Claude Code がブラウザとデスクトップを直接操作する 2 つの�
 
 ### 要件
 
-- Chrome か Edge。Brave・Arc・Vivaldi・Opera でも検出されます。WSL では使えません。
+- Chrome、Edge、または Brave・Arc・Vivaldi・Opera などの Chromium 系ブラウザ。WSL では使えません。
 - 拡張 1.0.36 以降と、Pro・Max・Ultra・Team・Enterprise の直接契約。`/login` でのサインインが必要で、API キーや `claude setup-token` のトークンでは `--chrome` を付けてもオフのままです。
-- Bedrock・Agent Platform・Foundry では使えません。HIPAA 構成の Enterprise では既定オフです（Owner が有効化）。
+- Bedrock・Agent Platform・Foundry では使えません。HIPAA を有効にした Enterprise では既定オフです（Owner が有効化）。ZDR の組織では使えず、`/chrome` に `Claude in Chrome is disabled by your organization's policy` と出ます。
 
 ```bash
 claude --chrome       # このセッションで有効
 claude --no-chrome    # このセッションで無効
 ```
 
-- `/chrome`: 状態（`Status: Enabled`、`Extension: Installed`）、権限の管理、**Reconnect extension**、**Select browser…**（複数接続時）、**Enabled by default**。
+- `/chrome`: 接続の状態、権限の管理、**Reconnect extension**、**Select browser…**（複数接続時）、**Enabled by default**。
 - **Enabled by default** は global config の `claudeInChromeDefaultEnabled` で、CLI と VS Code で共有します。VS Code では v2.1.287 以降、セッション開始時に接続します。
 - ブラウザツールと説明が常にロードされるため、既定でオンにするとコンテキストの消費が増えます。
 - 起動時の「Claude in Chrome extension detected」で **Yes, use my browser** を選ぶと既定オン、**No, keep browser tools off** で既定オフになります。
 - 拡張が見つからないと、インストール案内を 1 セッションに 1 回だけ出します（**Don't ask again** で以後出さない）。
 
 <div class="src">
-  出典: [chrome#prerequisites](https://code.claude.com/docs/en/chrome#prerequisites) · [#enable-chrome-by-default](https://code.claude.com/docs/en/chrome#enable-chrome-by-default) · [settings-reference#claudeinchromedefaultenabled](https://code.claude.com/docs/en/settings-reference#claudeinchromedefaultenabled) · 実機確認 2.1.321（`claude --help`）
+  出典: [chrome#prerequisites](https://code.claude.com/docs/en/chrome#prerequisites) · [#enable-chrome-by-default](https://code.claude.com/docs/en/chrome#enable-chrome-by-default) · [settings-reference#claudeinchromedefaultenabled](https://code.claude.com/docs/en/settings-reference#claudeinchromedefaultenabled) · 実機確認 2.1.354（`claude --help`）
 </div>
 
 <span id="ch54-chrome-control" />
 
 ## Claude in Chrome: 権限・組織の制御・トラブル対応
 
-- サイト単位の権限は拡張の設定から継承します。確認は `Claude in Chrome wants to` で始まり、そのサイトをセッション中すべて許可する選択肢があります。
+- サイトごとの許可は、Claude Code の確認に答えて与えます。確認は `Claude in Chrome wants to` で始まり、そのサイトをセッション中すべて許可する選択肢があります。
 - auto mode で分類器がブラウザ操作を承認した場合、拡張は自身のサイト確認を省きます。ただし権限ルールでいずれかのサイトを deny していれば省きません。
-- plan mode では、GIF 録画・新しいタブ・ショートカット実行（を含む `browser_batch`）の前に確認します。
+- plan mode では、GIF 録画・新しいタブ・`createIfEmpty` を付けた `tabs_context_mcp`・どれかを含む `browser_batch` の前に確認します。
+- VS Code の Manual・Accept edits では、許可していないサイトでの大半の操作の前に確認します。Auto・Bypass permissions では、大半の操作を確認なしで実行します。
 - プロジェクトの設定では有効にできません。`.claude/settings.json` の `env` にある `CLAUDE_CODE_ENABLE_CFC=1` は警告付きで無視されます。
 - アップロードは合計 10 MB までです。複数のハードリンクを持つファイルと、`.env`・`.pem`・`.key`・`.ssh` 配下（v2.1.293 以降）は拒否します。`Read` の deny も効きます。
-- `/clear` はタブグループを閉じます。`/resume` や終了では、空の新規タブだけのグループを閉じます。
+- `/clear` は、開いているページを含めてタブグループを閉じます。セッションのエージェントがまだ動いている場合は閉じません。`/resume` や終了では、空の新規タブだけのグループを閉じます。
 
 ### 組織の制御
 
 - `deniedMcpServers` で `claude-in-chrome` を拒否するか、`managed-mcp.json` を配布すると、インストール案内は出ません。
-- `managed-mcp.json` と併用するには `"allowClaudeInChromeWithManagedMcp": true` を設定します。
+- `managed-mcp.json` と併用するには `"allowClaudeInChromeWithManagedMcp": true` を、端末の MDM ポリシーか managed settings ファイルに設定します（v2.1.282 以降）。server-managed settings では効きません。
 - 2.1.321 から、Desktop の Code タブなどアプリが提供する Claude in Chrome のツールも、組織の Claude in Chrome ポリシーに従います。
 
 ### うまく動かないとき
@@ -66,28 +67,58 @@ claude --no-chrome    # このセッションで無効
 
 <span id="ch54-computer-use" />
 
-## CLI の Computer use <Badge text="Preview" variant="tip" size="small" class="badge preview" />
+## CLI の Computer use
 
-- macOS の research preview で、Pro・Max・Ultra のみです（Team・Enterprise 不可）。対話セッション専用で、`-p` では使えません。
-- 組み込みの MCP サーバー `computer-use` です。`/mcp` で選んで **Enable** にします。設定はプロジェクトごとに保存されます。
-- 初回にアクセシビリティと画面収録の許可を求めます。許可後に **Try again** を選びます（画面収録後は再起動が要ることがあります）。
-- アプリごとにセッション単位で **Allow for this session** か **Deny** を選びます。ターミナル・IDE には `Equivalent to shell access`、Finder には `Can read or write any file`、System Settings には `Can change system settings` の警告が付きます。
-- 操作の段階: ブラウザと取引プラットフォームは閲覧のみ、ターミナルと IDE はクリックのみ、その他は全操作です。
+Claude が macOS のアプリを開き、クリック・入力・スクリーンショットで操作します。組み込みの MCP サーバー `computer-use` で、既定はオフです。
+
+| プラン           | 状態と条件                                                                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Pro・Max・Ultra  | 使える                                                                                                                                     |
+| Team・Enterprise | public beta <Badge text="Beta" variant="note" size="small" class="badge beta" />。Claude Code v2.1.336 以降で、Owner がオンにする |
+
+- macOS 14 以降の対話セッション専用です。`-p` と、Bedrock・Agent Platform・Foundry では使えません。
 - Claude はまず MCP サーバー、Bash、Claude in Chrome を試し、どれも当てはまらないときに画面操作を使います。
 
-* マシン全体で 1 セッションだけが使えます。最初の操作でロックを取り、セッション終了時に解放します（タスク完了では解放しない）。他は `Computer use is in use by another Claude session` で失敗します。
-* 操作中は他のアプリを隠し、ターン終了時に戻します。自分のターミナルは表示されたまま、スクリーンショットから除外されます。
-* スクリーンショットは自動で縮小されます（例: 3456×2234 から約 1372×887）。設定はありません。
-* <kbd>Esc</kbd> でどこからでも中止できます。キー入力は消費されるため、プロンプトインジェクションに使われません。<kbd>Ctrl</kbd>+<kbd>C</kbd> でも止まります。
+### 有効化
 
-|                    | Desktop                    | CLI                      |
-| ------------------ | -------------------------- | ------------------------ |
-| OS                 | macOS・Windows             | macOS のみ               |
-| 有効化             | 設定のトグル               | `/mcp` で `computer-use` |
-| 拒否アプリの一覧   | 設定できる                 | 未提供                   |
-| アプリの自動再表示 | 選べる                     | 常にオン                 |
-| Dispatch           | 起動したセッションで使える | 該当なし                 |
+1. `/mcp` で `computer-use` を選び、**Enable** にします。作業中に **Turn on computer use?** と聞かれた場合は、**Turn on** を選びます。**Turn on** は、`/mcp` で無効にしたプロジェクトを除く全プロジェクトで有効にします。
+2. 初回の操作で、アクセシビリティと画面収録の許可を求められます。許可した後に **Try again** を選びます。画面収録の後は、Claude Code の再起動が要ることがあります。
+
+アクセシビリティの設定場所は macOS の版で異なります。27.0〜27.2 では **Device Control and Data Access**、27.3 以降では **System & App Protection Override** です。
+
+### アプリごとの承認
+
+セッションで初めて使うアプリごとに、**Allow for this session** か **Deny** を選びます。影響の大きいアプリには警告が付きます。
+
+| 警告                                                             | 対象             |
+| ---------------------------------------------------------------- | ---------------- |
+| `Can run commands on your computer`                              | ターミナル・IDE  |
+| `Can open, change, or delete any file, and run apps and scripts` | Finder           |
+| `Can change system settings`                                     | System Settings  |
+
+- 承認は、2 時間使わないと切れます。クリップボードとシステムショートカットは 30 分です。どちらも承認から 24 時間で必ず切れます（changelog 2.1.335）。
+- 新しいプロンプトを送ると、直近 24 時間に許可したアプリを再び使えます（changelog 2.1.345）。
+- 操作の段階: ブラウザと取引プラットフォームは閲覧のみ、ターミナルと IDE はクリックのみ、その他の大半は全操作です。
+
+### 動作中の画面と停止
+
+- macOS 15 以降と Claude Code v2.1.340 以降では、Claude がバックグラウンドで操作し、Mac を使い続けられます。それ以外では、Claude が画面全体を操作します。
+- 画面全体の操作が必要になると確認します。確認なしにするには、`/config` の **How Claude uses the apps you allow** を **Full control** にします。
+- 画面全体を操作する間は他のアプリを隠し、ターンの終了時に戻します。自分のターミナルは表示されたまま、スクリーンショットから除外されます。
+- マシン全体で 1 セッションだけが使えます。最初の操作でロックを取り、セッションの終了時に解放します（タスクの完了では解放しない）。他のセッションは `Computer use is in use by another Claude session` で失敗します。
+- ターミナルで <kbd>Esc</kbd> を押すと止まります。画面全体の操作中は、承認したアプリでも <kbd>Esc</kbd> が効きます。止まらない場合は <kbd>Ctrl</kbd>+<kbd>C</kbd> を押します。
+
+### Desktop との違い
+
+|                    | Desktop                         | CLI                                             |
+| ------------------ | ------------------------------- | ----------------------------------------------- |
+| OS                 | macOS・Windows                  | macOS のみ                                      |
+| 有効化             | 設定のトグル                    | `/mcp` で `computer-use`                        |
+| 拒否アプリの一覧   | 設定の **Denied apps**          | Desktop の一覧を使う（v2.1.339 以降）           |
+| アプリの自動再表示 | 選べる                          | 常にオン                                        |
+
+Desktop の設定は [Desktop](/claude-code-deep-dive/ja/platforms/desktop/#ch52-computer-use) で扱います。
 
 <div class="src">
-  出典: [computer-use](https://code.claude.com/docs/en/computer-use)（Enable computer use / Approve apps per session / How Claude works on your screen / Differences from the Desktop app） · [desktop#let-claude-use-your-computer](https://code.claude.com/docs/en/desktop#let-claude-use-your-computer)
+  出典: [computer-use#enable-computer-use](https://code.claude.com/docs/en/computer-use#enable-computer-use) · [#approve-apps-per-session](https://code.claude.com/docs/en/computer-use#approve-apps-per-session) · [#how-claude-works-on-your-screen](https://code.claude.com/docs/en/computer-use#how-claude-works-on-your-screen) · [#differences-from-the-desktop-app](https://code.claude.com/docs/en/computer-use#differences-from-the-desktop-app) · [feature-availability#availability-by-subscription-plan](https://code.claude.com/docs/en/feature-availability#availability-by-subscription-plan) · changelog 2.1.335 / 2.1.345
 </div>

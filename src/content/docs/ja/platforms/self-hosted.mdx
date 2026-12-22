@@ -1,6 +1,6 @@
 ---
 title: "セルフホスト環境"
-description: "クラウドセッションを、Anthropic のインフラではなく自組織のネットワーク内で実行する仕組みです。この章では、環境・ランナー・セッションの関係、提供条件、ランナーの起動と主要フラグを扱います。"
+description: "クラウドセッションを、Anthropic のインフラではなく自組織のネットワーク内で実行する仕組みです。この章では、環境・ランナー・セッションの関係、提供条件、ランナーの起動と主要フラグ、セルフホストの Agent Proxy、セッションの身元の検証を扱います。"
 sidebar:
   order: 51
   badge:
@@ -10,15 +10,16 @@ sidebar:
 
 import { Badge } from "@astrojs/starlight/components";
 
-クラウドセッションを、Anthropic のインフラではなく自組織のネットワーク内で実行する仕組みです。この章では、環境・ランナー・セッションの関係、提供条件、ランナーの起動と主要フラグを扱います。
+クラウドセッションを、Anthropic のインフラではなく自組織のネットワーク内で実行する仕組みです。この章では、環境・ランナー・セッションの関係、提供条件、ランナーの起動と主要フラグ、セルフホストの Agent Proxy、セッションの身元の検証を扱います。
 
 <span id="ch51-overview" />
 
 ## 仕組みと提供条件 <Badge text="Beta" variant="note" size="small" class="badge beta" />
 
 - **環境**: claude.ai の管理画面 **Cloud environments** で作るランナーのグループです。API・メトリクス上の名前は `pool`、ID は `ccpool_...` です。
-- **ランナー**: 自組織のホストで動く常駐プロセスです。`claude` 本体に `claude self-hosted-runner` として含まれます（`--help` 非表示）。
+- **ランナー**: 自組織のホストで動く常駐プロセスです。`claude` 本体に `claude self-hosted-runner` として含まれます（`claude --help` には表示されません）。
 - **セッション**: ランナーが子プロセスとして起動する Claude Code です。
+- **セルフホストの Agent Proxy**: セッションの通信に、保存済みの認証情報を付けるプロキシです。docs は、制限に当たらない限り使うことを勧めています（[Agent Proxy の節](#self-hosted-agent-proxy)）。
 - セッションは環境のキューに入り、空きのあるランナーが取得してリポジトリを clone します。ランナーのポーリングがハートビートを兼ね、止まるとリースは約 60 秒で切れます。
 - 接続はすべて外向き HTTPS です。Anthropic から内側へは接続しません。
 - ランナーは最初のセッションの所有者（ユーザー、または Claude Tag エージェント）に固定されます。最小台数は、同時に動く所有者の数です。
@@ -26,14 +27,22 @@ import { Badge } from "@astrojs/starlight/components";
 ### 提供条件と制限
 
 - Team・Enterprise の public beta で、既定はオフです。Owner が **Allow self-hosted environments** をオンにします（クラウドセッションの有効化が前提）。
-- ZDR（Zero Data Retention）・HIPAA 構成の組織では使えません。
+- ZDR（Zero Data Retention）の組織と、HIPAA 構成を適用した組織では使えません。
 - 推論は既定で Anthropic API です。Bedrock・Agent Platform に送る構成では、server-managed settings と claude.ai の組織ポリシーがセッションに届きません。
 - 会話（プロンプト・応答・ツール結果）は常に `api.anthropic.com` へ送られます。checkout・ビルド成果物・シークレットは自組織に残ります。
-- 起動元は claude.ai/code、モバイル・デスクトップアプリ、クラウドのスケジュールタスク、`claude --cloud`、`--environment` です。Claude Security と Code Review のセッションはまだ回せません。
+- 起動元は claude.ai/code、モバイル・デスクトップアプリ、クラウドのスケジュールタスク、`claude --cloud`、`--environment` です。Claude Tag のセッションも動きますが、Claude Tag のバンドルを使うには Agent Proxy が要ります。Claude Security と Code Review のセッションはまだ回せません。
+- **Allow self-hosted environments** がオンの間、Claude Code は Ultrareview の開始を拒否します。
 - リポジトリは GitHub と GitHub Enterprise Server です。他の git ホストは `--environment` で起動した場合のみ使えます。
 
+### セッションが読み込む設定
+
+- ランナーは起動時にホストの `~/.claude/` のスナップショットを取り、各セッションの設定ディレクトリに複製します。変更を反映するにはランナーを再起動します。
+- ランナーのイメージにある `managed-settings.json` も適用します。
+- リポジトリの `.claude/settings.json` は、最大 1 つのリポジトリの分だけが有効です。`--capacity` が 2 以上の場合と `checkout` フックを使う場合は、どのリポジトリの分も有効になりません。
+- Claude Tag のセッションを除き、auto memory は既定でオフです。
+
 <div class="src">
-  出典: [self-hosted-environments](https://code.claude.com/docs/en/self-hosted-environments#how-self-hosted-environments-work)（How it works / Availability and limitations / Key concepts / Session lifecycle / What stays on your infrastructure） · [cli-reference](https://code.claude.com/docs/en/cli-reference)
+  出典: [self-hosted-environments#how-self-hosted-environments-work](https://code.claude.com/docs/en/self-hosted-environments#how-self-hosted-environments-work) · [#availability-and-limitations](https://code.claude.com/docs/en/self-hosted-environments#availability-and-limitations) · [#session-lifecycle](https://code.claude.com/docs/en/self-hosted-environments#session-lifecycle) · [#what-stays-on-your-infrastructure](https://code.claude.com/docs/en/self-hosted-environments#what-stays-on-your-infrastructure) · [self-hosted-environments-configuration#repository-settings-in-sessions-with-several-repositories](https://code.claude.com/docs/en/self-hosted-environments-configuration#repository-settings-in-sessions-with-several-repositories) · 実機確認 2.1.354（`claude --help`）
 </div>
 
 <span id="ch51-runner" />
@@ -52,8 +61,12 @@ claude self-hosted-runner \
 
 # 診断セッション
 claude self-hosted-runner doctor
-# オンデマンドでランナーを起動
-claude self-hosted-runner orchestrator ...
+
+# セッションごとにランナーを起動する
+# オーケストレーター
+claude self-hosted-runner orchestrator \
+  --environment-secret-file /etc/claude/environment-secret \
+  --hooks-dir /etc/claude/hooks
 
 # CI から起動（返信を待たずに終了）
 claude -p "Fix the login bug" \
@@ -62,37 +75,150 @@ claude -p "Fix the login bug" \
 
 - ホストは Linux か macOS です。Windows はランナーホストにできないため、Linux コンテナで動かします。
 - Claude Code v2.1.224 以降と Git 2.24 以降が必要です。Claude Tag のセッションを扱うランナーは v2.1.229 以降と `python3` が要ります。
-- 環境シークレットは作成時に一度だけ表示され、365 日で失効します。
-- `--environment` は `remote.defaultEnvironmentId` より優先されます。`--output-format json` では、成功時に `{"ok":true,"session_id":...,"pool_id":...}` を 1 行出力します。
+- 環境シークレットは作成時に一度だけ表示され、365 日で失効します。失効の 30 日前から、ランナーが毎日ログに警告を出します（v2.1.346 以降）。
+- `--base-dir` にはランナー専用のディレクトリを指定します。ランナーは、中にある clone をリセットし、ファイルを上書き・削除する場合があります。
+- `--environment` は `remote.defaultEnvironmentId` より優先されます。`--output-format json` では、成功時に `{"ok":true,"session_id":...,"pool_id":...}` を含む 1 行を出力します。
 - `--drain-grace-sec 0`（既定）のランナーは、セッションが終わるとすぐ終了します。オーケストレーター（Kubernetes など）が新しいディスクで再起動する前提です。
 - シグナルなしでホストが消える基盤では、`--retire-at` にその数分前の時刻を渡します。ランナーは新規受付を止め、セッションを手放して exit 0 します。手放したセッションは、次のメッセージで別のランナーに移ります。
 
+### オンデマンドのランナー
+
+- `orchestrator` は、空きランナーがないセッションごとに `spawn-runner` フックを 1 回実行します。フックは Kubernetes Job などを起動し、`--hook-timeout`（既定 60 秒）以内に戻ります。
+- 起動したランナーには、1 台だけを登録できる使い切りの認証情報が渡ります。オーケストレーターと別のホストで動かせば、環境シークレットはセッションの動くホストに残りません。
+
+:::caution[注意]
+ランナーは、環境にセッションを送れる全員のために、モデルが決めたコードを実行します。docs は、`--capacity 1` と使い捨てのコンテナ、外向き通信の既定拒否、最小権限のホスト ID、クラウドのメタデータエンドポイントの遮断を挙げています。環境ごとのアクセス制御はなく、組織のどのメンバーも環境へセッションを送れます。
+:::
+
 <div class="src">
-  出典: [self-hosted-environments-quickstart](https://code.claude.com/docs/en/self-hosted-environments-quickstart) · [self-hosted-environments#runner-lifecycle](https://code.claude.com/docs/en/self-hosted-environments#runner-lifecycle) · [self-hosted-environments-testing](https://code.claude.com/docs/en/self-hosted-environments-testing#environment-dispatch-behavior) · [self-hosted-environments-deploy#troubleshooting](https://code.claude.com/docs/en/self-hosted-environments-deploy#troubleshooting)
+  出典: [self-hosted-environments-quickstart](https://code.claude.com/docs/en/self-hosted-environments-quickstart) · [self-hosted-environments#runner-lifecycle](https://code.claude.com/docs/en/self-hosted-environments#runner-lifecycle) · [self-hosted-environments-configuration#on-demand-runners](https://code.claude.com/docs/en/self-hosted-environments-configuration#on-demand-runners) · [self-hosted-environments-testing#environment-dispatch-behavior](https://code.claude.com/docs/en/self-hosted-environments-testing#environment-dispatch-behavior) · [self-hosted-environments-deploy#harden-your-deployment](https://code.claude.com/docs/en/self-hosted-environments-deploy#harden-your-deployment) · changelog 2.1.346
 </div>
 
 <span id="ch51-flags" />
 
 ## ランナーの主要フラグ <Badge text="Beta" variant="note" size="small" class="badge beta" />
 
-| フラグ                        | 既定         | 用途                                                                                 |
-| ----------------------------- | ------------ | ------------------------------------------------------------------------------------ |
-| `--capacity`                  | `1`          | 同時セッション数。すべて同じ所有者のセッション。環境内のランナーで同じ値にそろえる   |
-| `--base-dir`                  | `/workspace` | checkout とセッションごとの作業ディレクトリの置き場                                  |
-| `--drain-grace-sec`           | `0`          | セッション終了後、同じ所有者のキューを待つ秒数                                       |
-| `--retire-at <epoch-seconds>` | なし         | 指定時刻で退役する                                                                   |
-| `--release-idle-session-min`  | `0`          | アイドルになったセッション枠を解放するまでの分数                                     |
-| `--kill-session-after-min`    | `0`          | セッションの実時間の上限（固まったセッション対策）                                   |
-| `--lock-to-account`           | なし         | 起動時に所有者を固定する。メールアドレスまたは `user_...`                            |
-| `--exec-path` / `--hooks-dir` | 自身 / なし  | セッションごとのラッパースクリプト / ライフサイクルフック                            |
-| `--use-anthropic-git-proxy`   | オフ         | github.com のリポジトリを Anthropic の git プロキシ経由で clone する                 |
-| `--trust-workspace`           | オン         | リポジトリにコミットされた `permissions.allow`・`additionalDirectories` を有効にする |
-| `--confine-repo-settings`     | `warn`       | ワークスペース外への読み書きを許すリポジトリ設定を検出する                           |
-| `--health-port`               | `8080`       | `/healthz` と `/metrics`（Prometheus）。`0` で無効                                   |
+| フラグ                        | 既定                       | 用途                                                                                                                |
+| ----------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `--capacity`                  | `1`                        | 同時セッション数。すべて同じ所有者のセッション。環境内のランナーで同じ値にそろえる                                  |
+| `--base-dir`                  | `/workspace`               | checkout とセッションごとの作業ディレクトリの置き場                                                                 |
+| `--agent-proxy-url <url>`     | なし                       | セルフホストの Agent Proxy の `https://` URL                                                                        |
+| `--drain-grace-sec`           | `0`                        | セッション終了後、同じ所有者のキューを待つ秒数                                                                      |
+| `--drain-wait-sec`            | `0`                        | 停止時に、実行中のターンとバックグラウンドタスクを待つ秒数                                                          |
+| `--defer-shutdown-max-min`    | `0`                        | 最初の `SIGTERM` の後も、接続中のセッションを続ける分数（v2.1.238 以降）                                            |
+| `--retire-at <epoch-seconds>` | なし                       | 指定時刻で退役する                                                                                                  |
+| `--release-idle-session-min`  | `0`                        | アイドルになったセッション枠を解放するまでの分数                                                                    |
+| `--kill-session-after-min`    | `0`                        | セッションの実時間の上限。v2.1.260 以降は、上限でセッションを手放し、残っている場合だけ終了させる                   |
+| `--startup-timeout-min`       | `15`                       | 初期化しないセッションの枠を解放するまでの分数                                                                      |
+| `--lock-to-account`           | なし                       | 起動時に所有者を固定する。メールアドレスまたは `user_...`                                                           |
+| `--exec-path` / `--hooks-dir` | 自身 / なし                | セッションごとのラッパースクリプト / ライフサイクルフック                                                           |
+| `--use-anthropic-git-proxy`   | オフ                       | github.com のリポジトリを Anthropic の git プロキシ経由で clone する。`--capacity 1` と git 2.32 以降が必要         |
+| `--push-outcome-on-release`   | オフ                       | ランナー側の都合で終えるとき、新しいコミットのあるセッションのブランチを push する                                  |
+| `--trust-workspace`           | オン                       | リポジトリの `permissions.allow`・`additionalDirectories` を有効にする。`false` ではフック・`model`・権限を広げる `sandbox.*` も無視する |
+| `--confine-repo-settings`     | `warn`                     | ワークスペース外への読み書きを許すリポジトリ設定を検出する。`enforce` はセッションを拒否する                        |
+| `--nested-model-access`       | オフ                       | セッション内のコマンドに `claude -p` とモデルの呼び出しを許す（v2.1.327 以降）。`--nested-model-allow` が必須       |
+| `--health-port`               | `8080`                     | `/healthz` と `/metrics`（Prometheus）。`0` で無効                                                                  |
+| `--health-host 127.0.0.1`     | 全ネットワークインターフェース | `/healthz` と `/metrics` をループバックだけで公開する（v2.1.341 以降）                                              |
 
 - フラグは環境変数より優先されます。時間を表す環境変数は、フラグの単位にかかわらずミリ秒です（`_MS` で終わる名前）。
-- 2.1.321 の `--help` には docs の表にないフラグもあります。`--checkout-hook-timeout-min`（既定 30 分。changelog 2.1.307）と、<span class="undocumented">`--agent-proxy-url`・`--diff-finds-nested-repository`</span> <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" /> です。
+- `--trust-workspace false` がフックを無視するのは v2.1.319 以降、`model` と `sandbox.*` を無視するのは v2.1.339 以降です。
+
+docs の表にないフラグは次のとおりです。
+
+| フラグ                                                                                                                                                                                   | 内容                                                                       | 根拠               |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------ |
+| `--hide-token-from-sandbox`                                                                                                                                                              | Bash サンドボックス内のコマンドに、セッショントークンの代替値を渡す        | changelog 2.1.353  |
+| `--start-dir <owner>/<repo>=<folder>`                                                                                                                                                    | リポジトリのフォルダで作業を始める。設定とフックの読み込み元は変わらない   | changelog 2.1.330  |
+| `--use-anthropic-gh` | `gh` のないセッションに、Anthropic 経由の組み込み `gh api` を渡すかを決める。既定で渡し、設定が GitHub ツールを名前で制限している場合は渡さない | changelog 2.1.326 / 2.1.328 |
+| `--checkout-hook-timeout-min`                                                                                                                                                            | `checkout` フックの時間の上限（分）。既定 30、`0` で無効                    | changelog 2.1.307  |
+| <span class="undocumented">`--diff-finds-nested-repository`・`--log-file-no-follow`</span> <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" /> | サブフォルダに clone したリポジトリの差分表示 / リンク先へのログ出力の抑止 | `--help` のみに掲載 |
 
 <div class="src">
-  出典: [self-hosted-environments-reference#runner-cli-flags](https://code.claude.com/docs/en/self-hosted-environments-reference#runner-cli-flags) · changelog 2.1.307 · 実機確認 2.1.321（`claude self-hosted-runner --help`）
+  出典: [self-hosted-environments-reference#runner-cli-flags](https://code.claude.com/docs/en/self-hosted-environments-reference#runner-cli-flags) · changelog 2.1.307 / 2.1.326 / 2.1.328 / 2.1.330 / 2.1.353 · 実機確認 2.1.354（`claude self-hosted-runner --help`）
+</div>
+
+<span id="self-hosted-agent-proxy" />
+
+## セルフホストの Agent Proxy <Badge text="Beta" variant="note" size="small" class="badge beta" />
+
+セルフホストの Agent Proxy は、セッションとサービスの間に置くプロキシです。自組織のネットワークで動かし、許可された通信に認証情報を付けます。セッションは、サービスの認証情報を持たずに社内 API やツールを使えます。
+
+- 認証情報は Claude Tag の**バンドル**（コネクタ・許可ドメインなどをまとめた単位）で定義します。Claude Tag のセットアップが前提です。
+- Anthropic がホスト環境向けに動かす Agent Proxy とは別のものです。
+- `claude self-hosted-agent-proxy` として `claude` に含まれ、Linux でだけ動きます。プロキシのマシンとランナーには v2.1.352 以降が必要です。
+
+### 通信の流れ
+
+1. セッションの通信はプロキシに届き、プロキシは専用の CA で復号します。
+2. 任意の**リクエストフック**が、通信を遮断するか、代わりに応答します。
+3. プロキシは通信の概要を Anthropic に送り、許可するかを照会します。
+4. 許可されると、プロキシが宛先の認証情報を付けて転送します。バンドルが許可していないホストへの通信は拒否します。
+
+### 認証情報の置き場
+
+| 置き場                       | 仕組み                                                                                                        |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| プロキシのシークレットファイル | プロキシのマシンに置く YAML。claude.ai には参照 `secret:<id>` だけを保存する                                  |
+| プロキシのクラウド ID        | AWS・Google Cloud で、プロキシが動くマシンや Pod の ID で署名・トークン取得をする                             |
+| 組織の設定                   | **Organization settings > Claude Tag** のバンドルに保存する。Anthropic が値を保管する                         |
+
+バンドルの **Where it applies** で適用先を選びます。**Everywhere** をオンにすると、Claude Tag 以外のクラウドセッションにも届きます。適用先を 1 つのセルフホスト環境だけに絞ることはできません。
+
+### セットアップの順序
+
+1. 環境の全ランナーを v2.1.352 以降に更新します。Agent Proxy キーを発行した後は、古いランナーの新しいセッションが `Required update to continue` で失敗する場合があります。
+2. ランナーと別の Linux VM（または Pod）に、root 以外の専用アカウントとプロキシを用意します。
+3. **Organization settings > Cloud environments** の環境の **Configuration** タブで、Agent Proxy キーを発行します。キーは一度だけ表示されます。
+4. `download`・`run`・`doctor` で取得、起動、確認をします。
+5. ランナーにプロキシの CA を信頼させ、`--agent-proxy-url` で URL を渡します。
+6. ランナーの外向き通信を、プロキシのアドレスだけに絞ります。
+
+```bash
+# プロキシのマシン
+claude self-hosted-agent-proxy download \
+  --key-file /etc/agent-proxy/agent-proxy-key
+claude self-hosted-agent-proxy run
+claude self-hosted-agent-proxy doctor
+
+# ランナー
+claude self-hosted-runner \
+  --environment-secret-file /etc/claude/environment-secret \
+  --base-dir /srv/claude-workspace \
+  --agent-proxy-url https://agent-proxy.internal:8443
+```
+
+:::caution[注意]
+Anthropic API への直接の通信など、セッションがプロキシを通らない経路を閉じるのは、ランナーの外向き通信の規則だけです。照会には、既定でクエリ文字列とヘッダーの値（Cookie、`Authorization` 以外のヘッダーにある API キー）が含まれ、Anthropic に届きます。値を伏せるには `SELF_HOSTED_AGENT_PROXY_REDACT_HEADERS`・`SELF_HOSTED_AGENT_PROXY_REDACT_QUERY_KEYS` を使います。
+:::
+
+### 制限
+
+- HIPAA・CMEK（顧客管理の暗号鍵）・FERPA の設定がある組織では使えません。
+- SSH の git、GitHub の GraphQL API（`gh pr` など）、gRPC、Anthropic API 以外への WebSocket は通りません。
+- プロキシが停止している間、経由するランナーのセッションは始まりません。
+- セッションの通信の転送は `HTTPS_PROXY` を無視します。プロキシのマシンから宛先への直接の経路が必要です。
+- Claude Tag のフェデレーション接続と、Body parameter 型の認証情報は使えません。
+
+<div class="src">
+  出典: [self-hosted-agent-proxy](https://code.claude.com/docs/en/self-hosted-agent-proxy) · [#limits-of-the-self-hosted-agent-proxy](https://code.claude.com/docs/en/self-hosted-agent-proxy#limits-of-the-self-hosted-agent-proxy) · [self-hosted-agent-proxy-setup](https://code.claude.com/docs/en/self-hosted-agent-proxy-setup) · [self-hosted-agent-proxy-credentials#secret-references](https://code.claude.com/docs/en/self-hosted-agent-proxy-credentials#secret-references) · [self-hosted-agent-proxy-data](https://code.claude.com/docs/en/self-hosted-agent-proxy-data) · [self-hosted-agent-proxy-deploy#git-and-github-limits-behind-a-self-hosted-agent-proxy](https://code.claude.com/docs/en/self-hosted-agent-proxy-deploy#git-and-github-limits-behind-a-self-hosted-agent-proxy) · changelog 2.1.353 · 実機確認 2.1.354（`claude self-hosted-agent-proxy --help`）
+</div>
+
+<span id="ch51-identity" />
+
+## セッションの身元を社内サービスで検証する <Badge text="Beta" variant="note" size="small" class="badge beta" />
+
+各セッションは、署名付きの JWT を環境変数 `CLAUDE_CODE_SESSION_ACCESS_TOKEN` で受け取ります。社内サービスは、JWT を検証して、通信元が自組織の環境のセッションであることと、作成者を確認できます。
+
+1. 値が `sk-ant-cc-` で始まることを確かめ、接頭辞を外します。
+2. `https://api.anthropic.com/v1/code/.well-known/jwks.json` の公開鍵で、`ES256` の署名を検証します。
+3. `iss` が `ccr`、`aud` に自分の環境 ID（`ccpool_...`）が含まれること、`ccr:role` が `session_worker` であることを確かめます。
+4. `exp` を確かめます。有効期間は既定で 4 時間、最長 8 時間です。
+5. `act.sub` で作成者を識別します。ユーザーは `user:<id>`、組織のサービス ID（Claude Tag のチャンネルなど）は `agent:<id>` です。
+
+- ラッパースクリプトの中では `claude self-hosted-runner decode-token` を使えます。署名と期限だけを検証し、`iss`・`aud`・`ccr:role` は検証しません。
+- トークンはセッション内のどのコードからも読めます。社内の認証情報に交換する場合は、1 つのコーディングセッションに必要な範囲と期間に絞ります。
+- Agent Proxy の背後では、既定のトークンがプロキシ経由でしか使えず、社内サービスで検証できません。検証する場合は、ランナーを `--no-agent-proxy-session-tokens` で直接登録します。
+
+<div class="src">
+  出典: [self-hosted-environments-identity](https://code.claude.com/docs/en/self-hosted-environments-identity) · [#verify-the-token](https://code.claude.com/docs/en/self-hosted-environments-identity#verify-the-token) · [#scope-derived-credentials](https://code.claude.com/docs/en/self-hosted-environments-identity#scope-derived-credentials) · [self-hosted-agent-proxy-deploy#register-a-runner-directly-with-anthropic](https://code.claude.com/docs/en/self-hosted-agent-proxy-deploy#register-a-runner-directly-with-anthropic)
 </div>
