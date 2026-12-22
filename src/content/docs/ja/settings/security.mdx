@@ -19,7 +19,7 @@ Claude Code が組み込みで持つ保護とプロンプトインジェクシ�
 - **Web ページ要約**: WebFetch は多くの場合、別のモデル呼び出しの回答を Claude に渡し、生のページは渡しません。
 - **信頼確認**: 対話セッションは信頼ダイアログと `.mcp.json` 承認を出します。`-p` はどちらも出しません。ホームディレクトリでの信頼は、そのセッション限りです。
 - **インジェクション検出・フェイルクローズ**: Manual mode では解析しきれないコマンドと、どのルールにも一致しないコマンドを確認します。`Bash(git *)` のような部分一致の allow では省略されません。サンドボックスの auto-allow では、確認なしで動くことがあります。
-- **認証情報**: macOS は Keychain、Linux はモード `0600` のファイル、Windows はユーザープロファイルのアクセス制御を継ぐファイルに保管します。
+- **認証情報**: macOS は Keychain（書き込めないときのログインは Linux と同じ形式のファイル）、Linux はモード `0600` のファイル、Windows はユーザープロファイルのアクセス制御を継ぐファイルに保管します。
 
 ### auto mode 側の対策（[Auto mode](/claude-code-deep-dive/ja/settings/auto-mode/#ch24-decision-order)）
 
@@ -45,12 +45,12 @@ self-hosted environment のセッションでは、隔離・通信・git の資�
 保護の多くは「Manual mode では」と条件付きです。開始モードの決まり方は [パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/#ch23-starting-mode) にあります。
 
 <div class="src">
-  出典: [security#built-in-protections](https://code.claude.com/docs/en/security#built-in-protections) · [#protect-against-prompt-injection](https://code.claude.com/docs/en/security#protect-against-prompt-injection) · [#mcp-security](https://code.claude.com/docs/en/security#mcp-security) · [#cloud-execution-security](https://code.claude.com/docs/en/security#cloud-execution-security) · [permission-modes#how-the-classifier-evaluates-actions](https://code.claude.com/docs/en/permission-modes#how-the-classifier-evaluates-actions)
+  出典: [security#built-in-protections](https://code.claude.com/docs/en/security#built-in-protections) · [#protect-against-prompt-injection](https://code.claude.com/docs/en/security#protect-against-prompt-injection) · [#mcp-security](https://code.claude.com/docs/en/security#mcp-security) · [#cloud-execution-security](https://code.claude.com/docs/en/security#cloud-execution-security) · [authentication#credential-management](https://code.claude.com/docs/en/authentication#credential-management) · [permission-modes#how-the-classifier-evaluates-actions](https://code.claude.com/docs/en/permission-modes#how-the-classifier-evaluates-actions)
 </div>
 
 <span id="ch26-restricted" />
 
-## `--restricted`: 共有マシンで評価ハーネスを動かすとき
+## `--restricted`: 評価ハーネスを動かすとき
 
 | 対象                                      | restricted mode での扱い                                                             |
 | ----------------------------------------- | ------------------------------------------------------------------------------------ |
@@ -176,6 +176,8 @@ CLAUDE_CODE_RESTRICTED=1 claude -p "query"
 ### HIPAA
 
 - HIPAA 構成を適用した Claude Enterprise の組織は、ZDR なしで、CLI と Desktop の Code タブのローカルセッションを BAA（事業提携者契約）の対象にできます。
+- 構成が効くのは、Claude Enterprise アカウントでサインインし、Claude API に直結するセッションだけです。
+- ZDR の組織に統合版の構成を適用すると、Claude Code の ZDR は終わります。元に戻せません。
 - 統合版の構成では、Owner が有効にした後のクラウドセッション・クラウドの定期タスク・Remote Control も対象です。以前のローカル専用の構成では使えません。
 - VS Code と JetBrains の拡張は動きますが、BAA の対象外です。
 - 適用後は、30 日（設定した期間があればその日数）使っていないローカルの作業が消えることがあります。docs は適用前のバックアップを勧めています。

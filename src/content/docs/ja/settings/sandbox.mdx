@@ -203,7 +203,7 @@ touch: .mcp.json: Operation not permitted
 | キー                         | 許すもの                                                        |
 | ---------------------------- | --------------------------------------------------------------- |
 | `network.allowLocalPorts`    | localhost の指定したポートへの接続（changelog 2.1.352）         |
-| `network.allowLocalBinding`  | localhost の全ポート                                            |
+| `network.allowLocalBinding`  | localhost の全ポートへの接続と、ポートの待ち受け。ループバック以外で待ち受けると他のマシンからもつながる |
 | `network.allowUnixSockets`   | 挙げた Unix ソケット                                            |
 
 Linux・WSL2 では、コマンドごとに localhost が分かれます。自機のサーバーにつなぐコマンドは `excludedCommands` に入れます。
@@ -257,7 +257,7 @@ auto mode で `http://example.com` につないだ 1 回目は `403` でした�
 
 - 一致する allow ルールは再試行も承認します。ask ルール `Bash(dangerouslyDisableSandbox:true)` は auto・bypass でも Bash の再試行を確認させます。
 - **strict モード**（`allowUnsandboxedCommands: false`、`/sandbox` の **Overrides** タブ）はこのパラメータを無視します。user・`--settings`・managed の `false` は project の `true` に勝ちます（user は v2.1.285 以降）。
-- `!` で打ったコマンドは、strict でも大半のセッションでサンドボックス外です。
+- `excludedCommands` に一致したコマンドは strict でもサンドボックス外で動きます。`!` で打ったコマンドも、大半のセッションで同じです。
 
 <div class="src">
   出典: [sandbox-setup#run-a-program-outside-the-sandbox](https://code.claude.com/docs/en/sandbox-setup#run-a-program-outside-the-sandbox) · [#turn-off-unsandboxed-retries](https://code.claude.com/docs/en/sandbox-setup#turn-off-unsandboxed-retries) · [settings-reference#sandbox-excludedcommands](https://code.claude.com/docs/en/settings-reference#sandbox-excludedcommands) · [#sandbox-allowunsandboxedcommands](https://code.claude.com/docs/en/settings-reference#sandbox-allowunsandboxedcommands) · changelog 2.1.345
@@ -280,9 +280,10 @@ macOS・Linux・WSL2 のサンドボックスは、次の場所をコマンド�
 | Claude Code  | サインインのトークンのファイル                                                    |
 
 - 1 か所だけ読ませるには、その正確なパスを user 設定の `filesystem.allowRead` に足します。全部を読ませるには `sandbox.credentials.preset` を `"none"` にします（既定は `"standard"`。user か managed）。
-- npm・GitHub CLI・Docker・Kubernetes の認証情報、HTTPS の git、環境変数、macOS の Keychain は隠れません。
+- npm・GitHub CLI・Docker・Kubernetes の認証情報、HTTPS の git、環境変数、macOS の Keychain、`~/.claude.json` に保存した API キーは隠れません。
+- 隠れる場所でも、その中で Claude Code を起動するか、`allowWrite` や `--add-dir` で書き込みを許すと読めるようになります。
 - Read ツールやサンドボックス外の再試行は読めます。Read ツールも止めるには `Read(~/.aws/**)` のような deny ルールを足します。
-- `filesystem.disabled` と、Linux・WSL2 の `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` では一覧が効きません。Desktop の一部のセッションも隠しません。確実に隠す場所は `credentials.files` に書きます。
+- `filesystem.disabled` と、Linux・WSL2 の `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` では一覧が効きません。Desktop の一部のセッションも隠しません。Desktop でも隠す場所は `credentials.files` に `deny` で書きます。`filesystem.disabled` では、`credentials.files` の `deny` も効きません。
 
 ### 自分で足す
 
@@ -310,6 +311,7 @@ managed settings で必須にする最小の例:
 ```
 
 - `enabled` と `failIfUnavailable` が `true` だと、`bubblewrap`・`socat` のない Linux・WSL2 と、Windows ネイティブでは起動時に終了します。Windows は WSL2 へ移すか、macOS・Linux だけに配ります。WSL2 に Windows の方針を読ませるには `wslInheritsWindowsSettings` を `true` にします。
+- Anthropic ホストのクラウドセッションは、`failIfUnavailable` が `true` でも起動し、`sandbox` の規則を適用しないことがあります。
 - managed の `sandbox` に不正な値があると、無視されずにコマンドを制限したり起動を止めたりします（changelog 2.1.345）。`claude doctor` で確認します。
 
 | 開発者が緩められる設定                                                                                                                                             | managed での固定                                            |
@@ -326,7 +328,7 @@ managed settings で必須にする最小の例:
 - ファイルツールは権限ルール、フックは `allowManagedHooksOnly`、MCP は managed MCP で別に制御します。配布方法は [管理設定](/claude-code-deep-dive/ja/enterprise/managed-settings/) が扱います。
 
 <div class="src">
-  出典: [sandbox-reference#credentials-hidden-by-default](https://code.claude.com/docs/en/sandbox-reference#credentials-hidden-by-default) · [#hidden-credentials-in-claude-desktop](https://code.claude.com/docs/en/sandbox-reference#hidden-credentials-in-claude-desktop) · [sandbox-setup#deny-access-to-your-credentials](https://code.claude.com/docs/en/sandbox-setup#deny-access-to-your-credentials) · [settings-reference#sandbox-credentials-preset](https://code.claude.com/docs/en/settings-reference#sandbox-credentials-preset) · [#sandbox-credentials-files](https://code.claude.com/docs/en/settings-reference#sandbox-credentials-files) · [sandbox-admin-config#deploy-a-bash-sandboxing-policy](https://code.claude.com/docs/en/sandbox-admin-config#deploy-a-bash-sandboxing-policy) · [#limit-which-sandbox-settings-developers-can-change](https://code.claude.com/docs/en/sandbox-admin-config#limit-which-sandbox-settings-developers-can-change) · [#limit-how-a-repository-can-loosen-bash-sandboxing](https://code.claude.com/docs/en/sandbox-admin-config#limit-how-a-repository-can-loosen-bash-sandboxing) · [#choose-a-rollout-option-for-windows-computers](https://code.claude.com/docs/en/sandbox-admin-config#choose-a-rollout-option-for-windows-computers) · [settings-reference#sandbox-bwrappath](https://code.claude.com/docs/en/settings-reference#sandbox-bwrappath) · changelog 2.1.341, 2.1.345, 2.1.346
+  出典: [sandbox-reference#credentials-hidden-by-default](https://code.claude.com/docs/en/sandbox-reference#credentials-hidden-by-default) · [#hidden-credentials-in-claude-desktop](https://code.claude.com/docs/en/sandbox-reference#hidden-credentials-in-claude-desktop) · [sandbox-setup#deny-access-to-your-credentials](https://code.claude.com/docs/en/sandbox-setup#deny-access-to-your-credentials) · [settings-reference#sandbox-credentials-preset](https://code.claude.com/docs/en/settings-reference#sandbox-credentials-preset) · [#sandbox-credentials-files](https://code.claude.com/docs/en/settings-reference#sandbox-credentials-files) · [sandbox-admin-config#deploy-a-bash-sandboxing-policy](https://code.claude.com/docs/en/sandbox-admin-config#deploy-a-bash-sandboxing-policy) · [#limit-which-sandbox-settings-developers-can-change](https://code.claude.com/docs/en/sandbox-admin-config#limit-which-sandbox-settings-developers-can-change) · [#limit-how-a-repository-can-loosen-bash-sandboxing](https://code.claude.com/docs/en/sandbox-admin-config#limit-how-a-repository-can-loosen-bash-sandboxing) · [#choose-a-rollout-option-for-windows-computers](https://code.claude.com/docs/en/sandbox-admin-config#choose-a-rollout-option-for-windows-computers) · [#plan-for-tools-and-commands-that-run-unsandboxed](https://code.claude.com/docs/en/sandbox-admin-config#plan-for-tools-and-commands-that-run-unsandboxed) · [settings-reference#sandbox-bwrappath](https://code.claude.com/docs/en/settings-reference#sandbox-bwrappath) · changelog 2.1.341, 2.1.345, 2.1.346
 </div>
 
 <span id="ch25-troubleshoot" />
@@ -336,12 +338,12 @@ managed settings で必須にする最小の例:
 | 表示・症状                                                                     | 直し方                                                                                               |
 | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
 | `CONNECT tunnel failed, response 403`、`Connection blocked by network allowlist` | ホストを `network.allowedDomains` に足す                                                             |
-| git の SSH が失敗、`Permission denied (publickey)`                             | ホストをポートなしで許可し、鍵ファイルを `allowRead` に足す。HTTPS のリモートでもよい                |
+| git の SSH が失敗、`Permission denied (publickey)`                             | ホストをポートなしで許可し、鍵ファイルを user 設定の `allowRead` に足す。HTTPS のリモートでもよい                |
 | `ssh`・`dig`・DB クライアントの `Could not resolve host`                       | `excludedCommands` に足す（プロキシを使わないため）                                                  |
 | macOS の `gh`・`gcloud`・`terraform` の TLS 検証エラー                         | `gh *` などを `excludedCommands` に足す                                                              |
 | `aws`・`vault` の認証情報がない                                                | 場所を user 設定の `allowRead` に足す。`gcloud`・`az` は `excludedCommands`                          |
 | `gpg: signing failed: No secret key`                                           | サンドボックスの外でコミットする                                                                     |
-| `Read-only file system`、`Operation not permitted`                             | 必要なフォルダを `allowWrite` に足す。保護パスは Claude Code の外で編集する                          |
+| `Read-only file system`、`Operation not permitted`                             | 必要なフォルダを `allowWrite` に足す。保護パスと、既定で隠れる認証情報のフォルダは、Claude Code の外で操作する                          |
 | `Unable to create '…/index.lock'`                                              | リポジトリか worktree のルートで起動し直す                                                           |
 | `jest` が止まる                                                                | `jest --no-watchman` を使う                                                                          |
 | Chromium の `No usable sandbox!`                                               | `--no-sandbox` を渡す（Chromium のサンドボックスは切れる）                                           |
@@ -364,7 +366,7 @@ managed settings で必須にする最小の例:
 - `allowUnixSockets` で `/var/run/docker.sock` を開けるとホストへの実質的なアクセスになります。
 - `$PATH` 上のディレクトリやシェル設定への書き込みを許すと、書かれたプログラムが後でサンドボックスの外で動くことがあります。
 - コマンドは `.git` の一部に書けます。仕込まれたファイルが、次に git を実行したときに外でプログラムを動かすことがあります。docs の対策は、auto mode と regular permissions の組み合わせか、`.git` への `denyWrite` です。
-- `enableWeakerNestedSandbox`・`allowAppleEvents`・`allowNestedUserNamespaces`・`allowNewRepositories` は制限を弱めます。
+- `enableWeakerNestedSandbox`・`enableWeakerNetworkIsolation`・`allowAppleEvents`・`allowNestedUserNamespaces`・`allowNewRepositories` は制限を弱めます。
 
 | 方式                        | 隔離するもの                                            | Docker |
 | --------------------------- | ------------------------------------------------------- | ------ |
