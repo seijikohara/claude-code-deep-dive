@@ -24,18 +24,18 @@ import { Badge } from "@astrojs/starlight/components";
 
 - **推奨される代替**: `/model` で強いモデルを 1 つ選びます。Claude Code は Advisor なしで動くよう最適化されている、とドキュメントは説明しています（[モデル選択](/claude-code-deep-dive/ja/fundamentals/models/)）。
 - **今すぐ止める**: `/advisor off` を実行します。Claude Platform on AWS と Claude Models on Google Cloud (Anthropic managed) で v2.1.353 より前を使っている場合、自動では止まらないため、自分で OFF にします。
-- **停止後も使う**: `CLAUDE_CODE_ENABLE_DEPRECATED_ADVISOR=1` を設定し、Claude Code を再起動します（v2.1.353 以降）。
+- **停止後も使う**: `CLAUDE_CODE_ENABLE_DEPRECATED_ADVISOR=1` をシェル、user 設定、managed 設定のいずれかで設定し、Claude Code を再起動します（v2.1.353 以降）。project 設定と local 設定に書いた値は無視されます。
 
 ```text title="実測 2.1.354" frame="terminal"
 $ claude -p "/advisor"
+Advisor: off
+Usage: /advisor <fable|opus|sonnet|off>
 Advisor is deprecated and turns off on January 5. Claude
 Code has been optimized to run without Advisor, so we
 recommend choosing a single strong model instead.
-Advisor: off
-Usage: /advisor <fable|opus|sonnet|off>
 ```
 
-1 つ目の文は stderr に出ました。`CLAUDE_CODE_ENABLE_DEPRECATED_ADVISOR=1` を設定すると、表示されませんでした。
+`CLAUDE_CODE_ENABLE_DEPRECATED_ADVISOR=1` を設定すると、非推奨の通知は表示されませんでした。
 
 <div class="src">
   出典: [advisor](https://code.claude.com/docs/en/advisor) · [#turn-the-advisor-off](https://code.claude.com/docs/en/advisor#turn-the-advisor-off) · [env-vars](https://code.claude.com/docs/en/env-vars) · 実機確認 2.1.354

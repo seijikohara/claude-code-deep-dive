@@ -117,7 +117,7 @@ stream-json の init 行から抜粋。空の設定ディレクトリ、到達�
 | Opus 4.8 へ（Anthropic API）     | ON のまま。API がリクエストを拒否する。標準速度で使うには `/fast off`  |
 | Fable 5.2 へ                     | Fable 5.2 の上で ON にしていない限り OFF                               |
 
-切り替えで状態が変わると、`/model`・`/config model=<model>`・Remote Control のどれでも `Fast mode ON` / `Fast mode OFF` が表示されます。`/fast` で OFF にしてもモデルは変わりません。
+`/config model=<model>` や Remote Control でモデルを切り替えて状態が変わったときも、通知が表示されます（2.1.218）。`/fast` で OFF にしてもモデルは変わりません。
 
 ### セッションごとに opt-in させる
 
@@ -142,7 +142,7 @@ Fast mode unavailable: Fast mode is not available in the Agent SDK
 ```
 
 <div class="src">
-  出典: [fast-mode#toggle-fast-mode](https://code.claude.com/docs/en/fast-mode#toggle-fast-mode) · [#switch-models-while-fast-mode-is-on](https://code.claude.com/docs/en/fast-mode#switch-models-while-fast-mode-is-on) · [#require-per-session-opt-in](https://code.claude.com/docs/en/fast-mode#require-per-session-opt-in) · [settings-reference#fastmode](https://code.claude.com/docs/en/settings-reference#fastmode) · [#fastmodepersessionoptin](https://code.claude.com/docs/en/settings-reference#fastmodepersessionoptin) · 実機確認 2.1.354
+  出典: [fast-mode#toggle-fast-mode](https://code.claude.com/docs/en/fast-mode#toggle-fast-mode) · [#switch-models-while-fast-mode-is-on](https://code.claude.com/docs/en/fast-mode#switch-models-while-fast-mode-is-on) · [#require-per-session-opt-in](https://code.claude.com/docs/en/fast-mode#require-per-session-opt-in) · [settings-reference#fastmode](https://code.claude.com/docs/en/settings-reference#fastmode) · [#fastmodepersessionoptin](https://code.claude.com/docs/en/settings-reference#fastmodepersessionoptin) · changelog 2.1.218 · 実機確認 2.1.354
 </div>
 
 <span id="ch04-google-cloud" />

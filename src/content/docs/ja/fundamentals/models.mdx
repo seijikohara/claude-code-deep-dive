@@ -170,7 +170,7 @@ Opus 5.6（`claude-opus-5-6`）と Sonnet 5.6（`claude-sonnet-5-6`）は v2.1.3
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Bedrock（Invoke API） | EU とアジア太平洋のプレフィックスでは、アカウントのリージョン用プロファイルに 5.6 が載るまで Opus 5.5 と Sonnet 4.5 が既定。`ANTHROPIC_BEDROCK_REGION_PREFIX=global` で全モデルを global プロファイルへ移す |
 | Bedrock（Mantle）   | Opus 5.6 / Sonnet 5.6 は未提供                                                                                                                                                                             |
-| Agent Platform      | 5.5 用に設定したリージョンを使う。`VERTEX_REGION_CLAUDE_5_6_OPUS` / `VERTEX_REGION_CLAUDE_5_6_SONNET` で変更できる                                         |
+| Agent Platform      | 5.5 用に設定したリージョンを使う（値が `global` で `CLOUD_ML_REGION` も設定している場合を除く）。`VERTEX_REGION_CLAUDE_5_6_OPUS` / `VERTEX_REGION_CLAUDE_5_6_SONNET` で変更できる                                         |
 | Microsoft Foundry   | 既定は Sonnet 5.6。`claude-sonnet-5-6` をデプロイするか、`ANTHROPIC_DEFAULT_SONNET_MODEL` にデプロイ済みのモデルを設定する                                                                                 |
 | Claude apps gateway | `auto_include_builtin_models` には 5.6 が含まれない。管理者が `models` に載せるまで拒否される                                                                                                              |
 
@@ -209,12 +209,12 @@ Bedrock で `claude-opus-5-6` のような完全な ID を指定すると、リ�
 
 - 5.x 系モデルの日付付き ID はドキュメントにありません。
 - 古いバージョンで新しいモデルを要求すると、`Claude Code <version> does not support this model; version <version> or newer is required` で失敗することがあります。`claude update` で更新します。
-- Sonnet 4.5 は、Agent Platform、Foundry、Claude Platform on AWS、Claude Models on Google Cloud (Anthropic managed) で引退済みです。設定に残っている場合、リクエストは失敗します。
+- Sonnet 4.5 は、Amazon Bedrock（`bedrock-runtime`）を除いて引退済みです。Agent Platform、Foundry、Claude Platform on AWS、Claude Models on Google Cloud (Anthropic managed) では、設定に残っているとリクエストが失敗します。
 - Anthropic API では、Opus 4 / 4.1 の ID で始めたセッションは、既定で `opus` の解決先で動きます。
 - 実機: Haiku 5.5 の `modelUsage` は `contextWindow` 1000000、`maxOutputTokens` 128000 でした。
 
 <div class="src">
-  出典: [model-config#model-aliases](https://code.claude.com/docs/en/model-config#model-aliases) · [#work-with-fable](https://code.claude.com/docs/en/model-config#work-with-fable) · [#extended-context](https://code.claude.com/docs/en/model-config#extended-context) · [#restrict-model-selection](https://code.claude.com/docs/en/model-config#restrict-model-selection) · [#pin-models-for-third-party-deployments](https://code.claude.com/docs/en/model-config#pin-models-for-third-party-deployments) · [errors#claude-code-does-not-support-this-model](https://code.claude.com/docs/en/errors#claude-code-does-not-support-this-model) · [#thinking-type-enabled-is-not-supported-for-this-model](https://code.claude.com/docs/en/errors#thinking-type-enabled-is-not-supported-for-this-model) · 実機確認 2.1.354
+  出典: [model-config#model-aliases](https://code.claude.com/docs/en/model-config#model-aliases) · [#work-with-fable](https://code.claude.com/docs/en/model-config#work-with-fable) · [#extended-context](https://code.claude.com/docs/en/model-config#extended-context) · [#restrict-model-selection](https://code.claude.com/docs/en/model-config#restrict-model-selection) · [#pin-models-for-third-party-deployments](https://code.claude.com/docs/en/model-config#pin-models-for-third-party-deployments) · [errors#claude-code-does-not-support-this-model](https://code.claude.com/docs/en/errors#claude-code-does-not-support-this-model) · [#thinking-type-enabled-is-not-supported-for-this-model](https://code.claude.com/docs/en/errors#thinking-type-enabled-is-not-supported-for-this-model) · [Pricing](https://platform.claude.com/docs/en/about-claude/pricing#model-pricing)（Claude developer docs）· 実機確認 2.1.354
 </div>
 
 <span id="ch02-pricing" />
@@ -457,7 +457,7 @@ $ claude -p --model opus --settings \
 - plan mode の切り替えはモデルの切り替えなので、そのたびにプロンプトキャッシュが新しくなります（[コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/)）。
 
 * Anthropic API と Platform on AWS で、`availableModels` が計画に使う Opus を除外している場合（例: `["sonnet", "claude-opus-4-6"]`）、計画には許可された最新の Opus を使います。一覧が既定の Sonnet も許可していることが条件です。該当する版がなければ、plan mode も Sonnet です。
-* `haiku` のセッションは plan mode で Sonnet を使います。除外されている場合は、許可された最新の Sonnet、それもなければ Haiku です。
+* `haiku` のセッションは plan mode で Sonnet を使います。Anthropic API と Platform on AWS で除外されている場合は、`haiku` 自体が許可されていれば許可された最新の Sonnet、該当する版がなければ Haiku です。
 * Bedrock・Agent Platform・Foundry・Mantle では、除外された版をピン留めしていると、plan mode でもセッションのモデルのままです。
 * Enterprise で `/model` の選択をアカウントに記録している場合、`opusplan` を選んでも記録は変わりません。
 

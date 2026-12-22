@@ -228,7 +228,7 @@ user 設定（`~/.claude/settings.json`）のトップレベル `effortLevel` �
 - 上限より高いレベルは、どこから来ても上限で動きます。対象は `/effort`、`/model` ピッカー、`--effort`、`CLAUDE_CODE_EFFORT_LEVEL`、Skill・サブエージェントの `effort`、モデルの既定値です。
 - どのファイルにも書けます（v2.1.267 以降）。複数のスコープが設定すると最も低い値が効くため、他のスコープからは引き上げられません。`"max"` は上限なしです。
 - `modelSettings` 内の値は、同じ設定ソースの中でだけトップレベルを置き換えます。上の例は Sonnet 4.6 以外を `medium` に抑えます。
-- クライアントが各リクエストの前にかけるため、Bedrock・Agent Platform・Foundry でも効きます。
+- クライアント側でかけるため、Bedrock・Agent Platform・Foundry でも効きます。一方で、上限を超えて動くリクエストもあります。
 - 組織全体で effort を固定するには、managed 設定の `lockedEffortLevel` を使います（2.1.340）。実機では、`--settings` で渡すと、managed 専用である旨の警告が出て無視されました。
 
 ### 組織の上限（Enterprise、v2.1.195 以降）
@@ -270,7 +270,7 @@ export CLAUDE_CODE_EFFORT_LEVEL=auto   # unset も同じ
 
 - effort を送らないと、Claude Code ではなく API の既定値が使われます。ヘッダーとフッターにレベルは出ません。
 - `/effort status` が `Effort level: auto` なら送っていません。`auto (currently <level>)` なら送っています。
-- 使用中のモデルに `max` 未満の `maxEffortLevel` がかかっていると、モデルの既定値を上限まで下げて送ります。送らないようにするには、設定を外すか `max` にします。組織のロール別の上限は、管理者に `high` 以上へ引き上げてもらいます。
+- 使用中のモデルに `max` 未満の `maxEffortLevel` がかかっていると、レベルが送られます。送らないようにするには、設定を外すか `max` にします。組織のロール別の上限は、管理者に `high` 以上へ引き上げてもらいます。
 
 ```text title="実測 2.1.354" frame="terminal"
 $ CLAUDE_CODE_EFFORT_LEVEL=auto claude -p "/effort status"
