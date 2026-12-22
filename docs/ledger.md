@@ -216,7 +216,7 @@ These entries supersede the rulings above. Entries of the 2.1.321 edition are in
 - **`mv` in `acceptEdits`**: asks every time (CL v2.1.340, reproduced in `-p`). docs/permission-modes and docs/permissions still list it as auto-approved.
 - **MCP parameter rules in settings files**: deny and ask rules work (CL v2.1.352; the deny rule loaded in a run). docs/permissions still says that settings files skip them.
 - **Built-in plugins**: `claude plugin list` shows them under `Built-in plugins:` on 2.1.354. docs/plugins__cli-reference says that they do not appear.
-- **Slash commands in the init**: 54 in the online capture, 53 in the offline runs of the automation chapter. State the condition next to either number.
+- **Slash commands in the init**: 54 when the API is reachable (default, `--safe-mode`, and `--restricted` runs), 53 when it is not: `ultrareview` is missing then. State the condition next to either number.
 - **R22, hidden recognized names**: in `-p`, `/loops`, `/ultraplan`, and `/changelog` go to the model, and `/release-notes` answers "isn't available in this environment".
 - **`verbose: true` in the user configuration**: turns `--output-format json` into an array of events. No docs page says so.
 - **Labels**: the plugin `agent` setting has been Deprecated since 2.1.323. The `claude-community` and `claude-code-plugins` marketplaces are Deprecated. Skills from MCP servers are GA since 2.1.353. Claude Tag is GA since 2.1.345. The Claude Security plugin has no label; the Claude Security product on claude.ai is Beta. Dispatch is retired (docs/desktop).
