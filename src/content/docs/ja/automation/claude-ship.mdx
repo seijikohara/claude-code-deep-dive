@@ -56,9 +56,9 @@ Claude Ship は、GitHub の PR で働くエージェントの集まりです。
 | git            | 2.38 以降。Windows の監視には Git for Windows と v2.1.339 以降                                                                    |
 | サインイン     | GitHub は `gh` 2.63 以降で `gh auth login`。他のホストは git の credential helper に保存したトークン（GitLab は `api` スコープ） |
 | 権限モード     | 無人で動かすなら auto mode。plan・`bypassPermissions`・バックグラウンドセッションでは監視を始めない                               |
-| feature flag   | 取得できるセッション                                                                                                              |
+| feature flag   | 取得できるセッション。サードパーティのプロバイダと Claude apps gateway では v2.1.331 以降で不要                                   |
 
-セルフホストの GitLab と Bitbucket Data Center には、`/ship https://git.example.com/team/app` のようにリポジトリの URL を渡して接続します。GitHub 以外のホストでは、API キー・クラウドプロバイダ・Claude apps gateway・HIPAA 構成のセッションは push と返信を行わず、限定した監視だけを行います。
+セルフホストの GitLab と Bitbucket Data Center には、`/ship https://git.example.com/team/app` のようにリポジトリの URL を渡して接続します。GitHub 以外のホストでは、API キー・クラウドプロバイダ・Claude apps gateway・HIPAA 構成のセッションで、`/ship` はコミットと push をしません。自分で PR を作ると、レビューと限定した監視を行います。限定した監視は、コンフリクトの解消と修正の push を行い、返信・スレッドの解決・check の再実行は行いません。
 
 ### 引数
 
@@ -76,13 +76,13 @@ Claude Ship は、GitHub の PR で働くエージェントの集まりです。
 
 ### コミットしない場合
 
-- 公開リポジトリでは、変更をコミットしません。既定ブランチ以外にあるコミットの push と PR の作成は行います。
+- 公開リポジトリでは、変更をコミットしません。既定ブランチ以外にあるコミットの push と PR の作成は、端末のセッションだけで行います。
 - `.env` のように秘密情報を示すファイル名があると、コミットも push もしません。ファイルの中身は検査しません。
 - 他人の PR が開いているブランチには、コミットも push もしません。
-- VS Code と Desktop では、**Allow**・**Deny** のカードで確認します。**Allow, and don't ask again** はリポジトリ用の `Ship` 許可ルールを保存します（v2.1.347 以降）。
+- VS Code と Desktop では、**Allow**・**Deny** のカードで確認します。VS Code に出ることがある **Allow, and don't ask again** は、リポジトリ用の `Ship` 許可ルールをユーザー設定に保存します（v2.1.347 以降）。
 
 <div class="src">
-  出典: [ship-command](https://code.claude.com/docs/en/ship-command) · [#arguments-for-%2Fship-and-%2Fsteward](https://code.claude.com/docs/en/ship-command#arguments-for-%2Fship-and-%2Fsteward) · [#what-%2Fship-commits-and-pushes](https://code.claude.com/docs/en/ship-command#what-%2Fship-commits-and-pushes) · [ship-command-troubleshooting](https://code.claude.com/docs/en/ship-command-troubleshooting) · changelog 2.1.333・2.1.347・2.1.348
+  出典: [ship-command](https://code.claude.com/docs/en/ship-command) · [#arguments-for-%2Fship-and-%2Fsteward](https://code.claude.com/docs/en/ship-command#arguments-for-%2Fship-and-%2Fsteward) · [#what-%2Fship-commits-and-pushes](https://code.claude.com/docs/en/ship-command#what-%2Fship-commits-and-pushes) · [ship-command-troubleshooting](https://code.claude.com/docs/en/ship-command-troubleshooting)
 </div>
 
 <span id="ship-watch" />
@@ -194,7 +194,7 @@ fork の PR と、書き込み権限のない人の PR は対象外です。有�
 | `@claude only fix the lint failures.` のような自分の PR への指示 | 作業の範囲を変える                               |
 | PR の説明に `<!-- claude-pr-steward-disable -->`                 | 最初から開始しない                               |
 
-claude.ai の **Settings > Code** では、自分が開く PR での動きを **Off**・**Only when tagged**・**Act on its own**・**Customize** から選べます。指示は 1,000 文字まで書けます。リポジトリの `.claude/skills/steward/SKILL.md` と個人の設定が食い違うと、リポジトリのファイルが優先します。
+claude.ai の **Settings > Code** では、自分が開く PR での動きを **Off**・**Only when tagged**・**Act on its own**・**Customize** から選べます。**Act on its own** を選んだ人の PR では、**Manual** のリポジトリでも自動で開始します。指示は 1,000 文字まで書けます。リポジトリの `.claude/skills/steward/SKILL.md` と個人の設定が食い違うと、リポジトリのファイルが優先します。
 
 ### bot の PR
 
@@ -221,7 +221,7 @@ steward:
 - セッションはクラウドの auto mode で動き、許可の要求はすべて拒否します。指示ファイルは既定ブランチから読みます。
 - Anthropic のサービスは、PR の承認、ブランチ保護・ruleset・status・check run の変更、ブランチの削除、タグの push を拒否します。
 - マージ、自動マージの有効化、force push、他のブランチへの push、レビューの却下は、GitHub のブランチルールで制限します。
-- セルフホスト環境でも動かせます（[pr-steward-setup](https://code.claude.com/docs/en/pr-steward-setup#run-pr-steward-in-a-self-hosted-environment)）。
+- セルフホスト環境でも動かせますが、上の Anthropic のサービスによる拒否は Anthropic の環境での説明です。セッションが読める GitHub の認証情報で行った承認は、Anthropic のサービスでは拒否できません（[pr-steward-setup](https://code.claude.com/docs/en/pr-steward-setup#run-pr-steward-in-a-self-hosted-environment)）。
 
 :::caution[注意]
 PR Steward はマージや承認をしない設計です。マージを確実に止めるのは、GitHub のブランチルールです。
@@ -235,7 +235,7 @@ PR Steward はマージや承認をしない設計です。マージを確実に
 
 ## Claude Approvals: 承認のポリシー <Badge text="Beta" variant="note" size="small" class="badge beta" />
 
-Claude Approvals は、ポリシーファイルに従って PR に必要な承認を判定し、結果を check「Claude Approvals」で示します。github.com（GitHub Enterprise Cloud を含む）で動き、GitHub Enterprise Server では動きません。CI の結果は読まないため、CI は別の必須 check にします。
+Claude Approvals は、ポリシーファイルに従って PR に必要な承認を判定し、結果を check「Claude Approvals」で示します。github.com（GitHub Enterprise Cloud を含む）で動き、GitHub Enterprise Server では動きません。CI の結果は読まないため、CI は別の必須 check にします。ポリシーファイルを置くと、対象のルールが `claude/code_review` を参照しない限り、Code Review の自動レビューは通常止まります（`observe` でも同じ）。
 
 ポリシーは、既定ブランチの `.claude/approvals.yml` に書きます。次は docs の最初のポリシーです。
 
@@ -457,7 +457,7 @@ Claude Ship は Team・Enterprise のプランで使えます。ZDR・HIPAA 構�
 | Code Review       | usage credits（トークン量）                                             | **Usage** の **Claude Code Review** の行。リポジトリごとの上限（changelog 2.1.354） |
 | PR Steward        | usage credits（トークン量）                                             | **Usage** の **PR Steward** の行、リポジトリの **Steward spend cap**           |
 | Claude Approvals  | usage credits（ポリシーが起動したレビューと classifier。`observe` も対象） | **Usage** の Approvals の行、classifier の `budget`                            |
-| `/ship`・`/steward`・`/eval-builder` | 自分のプランの利用量か API の課金                     | なし                                                                           |
+| `/ship`・`/steward`・`/eval-builder` | 自分のプランの利用量か API の課金                     | —                                                                              |
 
 :::caution[注意]
 usage credits を無効にしても、有効なエージェントは動き続け、課金も続きます。課金を止めるには、エージェントを無効にします。
@@ -480,7 +480,7 @@ usage credits を無効にしても、有効なエージェントは動き続け
 
 </Steps>
 
-Claude Approvals を先に止めるのは、ポリシーが、無効にした Code Review のレビューも起動するためです。GitHub App の削除は、すべてを無効にした後に行います。
+Claude Approvals を先に止めるのは、ポリシーが、無効にした Code Review のレビューも起動するためです。GitHub App の停止と削除も、Claude Approvals を無効にした後に行います。
 
 <div class="src">
   出典: [claude-ship#plans-and-billing](https://code.claude.com/docs/en/claude-ship#plans-and-billing) · [#delegate-claude-ship-administration](https://code.claude.com/docs/en/claude-ship#delegate-claude-ship-administration) · [#turn-off-claude-ship](https://code.claude.com/docs/en/claude-ship#turn-off-claude-ship) · [approvals-setup#turn-off-approvals](https://code.claude.com/docs/en/approvals-setup#turn-off-approvals) · [code-review-costs](https://code.claude.com/docs/en/code-review-costs) · [feature-availability](https://code.claude.com/docs/en/feature-availability) · changelog 2.1.354

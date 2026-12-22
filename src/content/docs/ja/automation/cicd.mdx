@@ -68,7 +68,7 @@ GitHub Actions（`anthropics/claude-code-action@v1`）と GitLab CI/CD から Cl
 docs の表は「よく使う入力」だけです。全入力はアクションのリポジトリの `docs/usage.md` にあります。
 
 - **対話モード**（`prompt` なし）: issue・PR のコメント、PR レビュー、新しい issue の本文・タイトルのトリガー語に反応し、経過をコメントで返します。
-- **自動化モード**（`prompt` あり）: 任意のイベントで動き、結果は既定でワークフローのログに出ます。
+- **自動化モード**（`prompt` あり）: メンションを待たずに動きます。issue や PR に投稿するのは、`prompt` で指示し、投稿できるツールがある場合です。
 - 起動者の検査: issue・PR では書き込み権限が要ります。例外は `allowed_non_write_users` で、`github_token` も渡した場合だけ効きます。bot は `allowed_bots` になければ拒否します。cron の実行は書き込み権限の検査を省き、bot の検査は受けます。
 - `claude_args` は任意の CLI 引数を受けます。例: `claude_args: "--max-turns 5 --model claude-sonnet-5 --mcp-config /path/to/config.json"`。`--model` がなければ、Action が入れる Claude Code の版の既定モデルです。
 - 読み取り専用の Bash コマンドでも、`$` や括弧などのシェル構文を含むと許可が必要です（v2.1.347 以降）。`--allowedTools` に `Bash` のルールを足します。
@@ -164,7 +164,7 @@ jobs:
             --allowedTools "mcp__github__list_commits,mcp__github__list_issues"
 ```
 
-- 許可したツールだけを使います。GitHub は既定ブランチのスケジュールだけを実行し、公開リポジトリでは 60 日間活動がないと止めます。
+- `--allowedTools` は、挙げたツールを事前に許可します。GitHub は既定ブランチのスケジュールだけを実行し、公開リポジトリでは 60 日間活動がないと止めます。
 
 <div class="src">
   出典: [github-actions#run-a-skill](https://code.claude.com/docs/en/github-actions#run-a-skill) · [#run-on-a-schedule](https://code.claude.com/docs/en/github-actions#run-on-a-schedule)（YAML は転記）
