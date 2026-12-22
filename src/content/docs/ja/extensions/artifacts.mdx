@@ -1,42 +1,50 @@
 ---
 title: "Artifacts"
-description: "セッションの出力を claude.ai 上のライブな Web ページとして公開する機能です。この章では、作成と公開前の確認、更新・共有・コメント、ライブデータとテンプレート、ページの制約・提供範囲・無効化を扱います。"
+description: "セッションの出力を claude.ai 上のライブな Web ページとして公開する機能です。この章では、作成と公開前の確認、更新・共有・閲覧、コメント、ライブデータ、テンプレート、デザインシステムの同期、ページの制約・提供範囲・無効化・組織での管理を扱います。"
 sidebar:
   order: 35
 ---
 
 import { Badge } from "@astrojs/starlight/components";
 
-セッションの出力を claude.ai 上のライブな Web ページとして公開する機能です。この章では、作成と公開前の確認、更新・共有・コメント、ライブデータとテンプレート、ページの制約・提供範囲・無効化を扱います。
+セッションの出力を claude.ai 上のライブな Web ページとして公開する機能です。この章では、作成と公開前の確認、更新・共有・閲覧、コメント、ライブデータ、テンプレート、デザインシステムの同期、ページの制約・提供範囲・無効化・組織での管理を扱います。
 
 <span id="ch35-overview" />
 
 ## Artifacts とは: 作成の流れと公開前の確認
 
 - Claude Code がセッションから claude.ai の非公開 URL へ公開する、操作できる Web ページです。公開は `Artifact` ツールが行います。
-- バックエンドのない自己完結の 1 ページです。複数のルートやサーバー処理が要るツールには使えません。
+- 端末のテキストより目で見る方が分かりやすい出力に向きます。注釈付きの差分、グラフ、案の比較などです。
 - ページ向きの出力なら Claude が自分から公開することもあります。頼むときは平易な言葉で足ります。
-- 置き場所を指定しない限り、Claude はプロジェクト外の一時ディレクトリに HTML か Markdown を書いてから公開します。
 - 初回の公開で URL を表示し、ブラウザを開きます。`CLAUDE_CODE_ARTIFACT_AUTO_OPEN=0` で自動オープンを止めます。
-- <kbd>Ctrl</kbd>+<kbd>]</kbd> は、このセッションの最新の artifact を開き直します。プロンプト下の `⧉` ピルは名前か件数を示します（2.1.281 で 1 つのピルに統合）。
+- [Remote Control](/claude-code-deep-dive/ja/platforms/remote-control/) から送ったプロンプトでは、セッションを動かすマシンのブラウザは開きません。
+- <kbd>Ctrl</kbd>+<kbd>]</kbd> は、このセッションの最新の artifact を開き直します。プロンプト下の `⧉` ピルは名前か件数を示します。
+- 題名とタブのアイコンは Claude が決めます。指定したいときは頼みます。
 
 頼み方の例: `Make an artifact that walks through this PR with the diff annotated inline.`
 
 ### 公開前に確認が入る場合
 
-入力したプロンプトに応じた新規公開は、確認も classifier の審査もなく通ります。次の場合だけ確認します（auto mode では classifier が審査します）。
+入力したプロンプトに応じた新規公開は、権限モードによっては確認なしで通ります。`bypassPermissions` 以外では、次のような場合に確認します（auto mode では classifier が審査します）。
 
-| 条件                                                                     | 確認のタイミング                                       |
-| ------------------------------------------------------------------------ | ------------------------------------------------------ |
-| plan mode                                                                | 各 artifact の初回公開の前                             |
-| ランタイム機能（コネクタ呼び出し、ファイルのダウンロード）を宣言する公開 | その公開の前                                           |
-| 公開リンクで共有済み                                                     | 会話ごとに 1 回、変更の前                              |
-| session-scoped scheduled task が始めたターン                             | 各 artifact の初回公開の前                             |
-| Claude が承認なしでは読めないファイル                                    | 公開の前。`Artifact` の allow ルールでも省略されない   |
-| Manual・`acceptEdits` で、承認の要るファイル変更を伴う公開               | 公開の前。`Artifact` の allow ルールがあっても確認する |
+| 条件                                                                               | 動作                                                                                |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| plan mode                                                                          | 各 artifact の初回公開の前に確認する                                                |
+| ランタイム機能（コネクタ呼び出し、ファイルのダウンロード）を宣言する公開           | その公開の前に確認する                                                              |
+| 公開リンクで共有済み                                                               | 会話ごとに少なくとも 1 回、変更の前に確認する。コメントへの返信も毎回確認する       |
+| session-scoped scheduled task が始めたターン                                       | 各 artifact の初回公開の前に確認する                                                |
+| Claude が承認なしでは読めないファイルからの公開                                    | 公開の前に確認するか、拒否する。`Artifact` の allow ルールは承認にならない          |
+| Manual・`acceptEdits` で、承認の要る artifact のファイルに小さな変更を加えて公開   | 公開の前に確認する。`Artifact` の allow ルールがあっても確認する                    |
+
+changelog 2.1.323 では、組織外の人が見られる artifact と、閲覧者を確かめられない artifact の更新は、allow ルールがあっても先に確認します。
+
+### 1 回の操作でのファイル変更と公開
+
+- 確認文に `Also makes 1 edit to that file on disk.` のような文があれば、ファイルの変更と公開を 1 回で行います。承認すると、公開してからファイルに書き込みます。
+- 止めるには `CLAUDE_CODE_ARTIFACT_PUBLISH_EDITS=0` を設定して再起動します（v2.1.300 以降）。
 
 <div class="src">
-  出典: [artifacts#create-an-artifact](https://code.claude.com/docs/en/artifacts#create-an-artifact) · [#when-claude-code-asks-before-publishing](https://code.claude.com/docs/en/artifacts#when-claude-code-asks-before-publishing) · [changelog 2.1.281](https://code.claude.com/docs/en/changelog)
+  出典: [artifacts#create-an-artifact](https://code.claude.com/docs/en/artifacts#create-an-artifact) · [#when-claude-code-asks-before-publishing](https://code.claude.com/docs/en/artifacts#when-claude-code-asks-before-publishing) · [#turn-off-one-step-artifact-updates](https://code.claude.com/docs/en/artifacts#turn-off-one-step-artifact-updates) · [env-vars](https://code.claude.com/docs/en/env-vars) · [changelog 2.1.323（リファレンス未掲載）](https://code.claude.com/docs/en/changelog)
 </div>
 
 <span id="ch35-share" />
@@ -45,9 +53,9 @@ import { Badge } from "@astrojs/starlight/components";
 
 ### 更新と `/artifacts`
 
-- 修正を頼むと、Claude は元ファイルを編集して同じ URL へ再公開します。開いている人の画面もその場で変わります。
-- 公開のたびに版が残ります。ページヘッダーの **Share** で、閲覧者に見せる版を選べます。
-- 別のセッションから更新するには、URL を渡すか `/artifacts` で attach します。どちらもしないと新しい artifact になります。
+- 修正を頼むと、Claude は同じ URL へ再公開します。開いている人の画面もその場で変わります。
+- 別のセッションから更新するには、URL を渡すか `/artifacts` で attach します。
+- `/artifacts` は、自分の artifact と共有された artifact を並べます。現在のセッションの分は **This session** として先頭に出ます。
 
 | キー                        | `/artifacts` での動作                                                                          |
 | --------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -55,79 +63,189 @@ import { Badge } from "@astrojs/starlight/components";
 | <kbd>o</kbd> / <kbd>c</kbd> | ブラウザで開く / リンクをコピーする                                                            |
 | <kbd>d</kbd>                | 自分の artifact を確認後に完全削除。リンクは全員に対して無効になる。クラウドセッションでは不可 |
 
-一覧は claude.ai アカウントから読むので、新しいセッションや `/clear` の後でも使えます。2.1.305 以降、削除の確認は <kbd>1</kbd> か <kbd>Enter</kbd> で残す、<kbd>2</kbd> で削除、<kbd>Esc</kbd> で取り消しです。
+一覧は claude.ai アカウントから読むので、新しいセッションや `/clear` の後でも使えます。2.1.305 以降、削除の確認は <kbd>1</kbd> か <kbd>Enter</kbd> で残す、<kbd>2</kbd> で削除、<kbd>Esc</kbd> で取り消しです。ブラウザの一覧は `claude.ai/code/artifacts` にあります。
 
-### 共有と編集者
+### 共有
 
-- 新しい artifact は本人だけが見られます。共有はページヘッダーの **Share** で行います。一覧は `claude.ai/code/artifacts` にあります。
-- 組織内（Team・Enterprise）: 特定の人か組織全員に共有します。
-- 公開リンク: サインインなしで誰でも開けます。Team・Enterprise では、Owner が **External sharing** を有効にするまで使えません。
-- 編集者（Team・Enterprise）: 共有ダイアログで **viewer** を **editor** に切り替えます。古いコピーからの公開は拒否され、Claude は新しい版に変更を重ねて再公開します。
+新しい artifact は本人だけが見られます。共有はページヘッダーの **Share** で行います。
+
+| 共有先               | 使えるプランと条件                                                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 組織内の人・組織全員 | Team・Enterprise。閲覧者は claude.ai にサインインする                                                                                 |
+| 共有フォルダの利用者 | Team・Enterprise。自分が所有者か編集者のフォルダへ移す。フォルダを開ける人が見られ、フォルダの所有者と編集者は artifact も変更できる |
+| 公開リンク           | 誰でもサインインなしで開ける。Team・Enterprise では Owner が **External sharing** を有効にするまで使えない                            |
+
+- 役割は **Viewer**・**Commenter**・**Editor** です。**Editor**（Team・Enterprise）は、URL を渡すか attach して、同じ artifact に新しい版を公開できます。
+- Claude が古いコピーを持つ間に編集者が公開すると、古いコピーからの公開は拒否されます。Claude は新しい版に変更を重ねて再公開します。
+- 組織内の閲覧者には公開者の名前が見えます。公開リンクの他の閲覧者には、Claude profile に加えた artifact ならユーザー名、それ以外なら `Content is user-generated and unverified.` と出ます。
+- タブや節へ直接リンクするには、Claude にリンクを頼みます。`#overview` のようなアンカーが付きます。
 
 ### 他人の artifact を読む
 
-- URL を渡すと、Claude は WebFetch と同じく要約を受け取ります。ページ内の指示は中継せず、指示があったことを報告します。全ソースはローカルファイルに保存されます。
-- 他組織の公開 artifact は、auto mode でも確認します。確認できない `bypassPermissions` では読めません。
+URL を渡すか `/artifacts` で attach すると、Claude が読めます。全ソースをローカルファイルに保存することもあります。`Artifact` ツールは、次の場合に確認を求めることがあります。
+
+| 場合                                         | 動作                                                                                                                 |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 別の組織の公開 artifact                      | auto mode でも確認する。`bypassPermissions` など確認できない場所では、その会話で承認していないものは読めない          |
+| ネットワークが **None** のクラウドセッション | 確認する。auto mode では classifier が代わりに承認できる                                                             |
+| 所有者かネットワーク設定を確かめられない     | 確認する。承認はその 1 回だけ有効                                                                                    |
+| plan mode                                    | 組織内の他の人の artifact を読む前に確認する                                                                         |
 
 <div class="src">
-  出典: [artifacts#update-an-artifact](https://code.claude.com/docs/en/artifacts#update-an-artifact) · [#find-an-artifact-again](https://code.claude.com/docs/en/artifacts#find-an-artifact-again) · [#share-an-artifact](https://code.claude.com/docs/en/artifacts#share-an-artifact) · [#let-someone-edit-with-you](https://code.claude.com/docs/en/artifacts#let-someone-edit-with-you) · [#read-an-artifact-shared-with-you](https://code.claude.com/docs/en/artifacts#read-an-artifact-shared-with-you) · [changelog 2.1.305（リファレンス未掲載）](https://code.claude.com/docs/en/changelog)
+  出典: [artifacts#update-an-artifact](https://code.claude.com/docs/en/artifacts#update-an-artifact) · [#find-an-artifact-again](https://code.claude.com/docs/en/artifacts#find-an-artifact-again) · [#share-an-artifact](https://code.claude.com/docs/en/artifacts#share-an-artifact) · [#link-to-a-specific-view](https://code.claude.com/docs/en/artifacts#link-to-a-specific-view) · [#let-someone-edit-with-you](https://code.claude.com/docs/en/artifacts#let-someone-edit-with-you) · [#read-an-artifact-shared-with-you](https://code.claude.com/docs/en/artifacts#read-an-artifact-shared-with-you) · [changelog 2.1.305（リファレンス未掲載）](https://code.claude.com/docs/en/changelog)
+</div>
+
+<span id="ch35-comments" />
+
+## コメントと Claude の返信
+
+- 共有ダイアログで **Commenter** の役割を渡すと、組織内の人がコメントを付けられます（v2.1.221 以降）。公開リンクだけの閲覧者には、コメントは見えず、付けられません。
+- URL を渡してコメントを読むよう頼むか、編集できる人が **Send to Claude** か `@claude` でスレッドを有効化します。
+- Claude が返信・解決できるのは、自分が有効化したスレッドだけです。返信には `Claude · via <自分の名前>` と出ます。
+
+### 自動の返信（v2.1.228 以降）
+
+- 公開したセッションは、その artifact のコメントを監視します。Claude にコメントを送ると、頼まなくてもスレッドを読んで返信します。
+- 承認が要る権限モードと plan mode では、`Comments are waiting on Artifact: <name>` と出して待ちます。
+- 他の編集者からのコメントか有効化が 1 時間に 60 件に達すると、その artifact の新しいコメントを飛ばします。
+- `/tasks` の **System tasks** の行で、監視中の artifact を確認できます。
+
+| 止め方                                                                   | 範囲                                                     |
+| ------------------------------------------------------------------------ | -------------------------------------------------------- |
+| 空のプロンプトで <kbd>Ctrl</kbd>+<kbd>C</kbd> を 1 回                    | 全 artifact。次のメッセージを送ると再開する              |
+| `/tasks` でタスクを止める                                                | その artifact。再公開やセッションの再開でも戻らない      |
+| <kbd>Ctrl</kbd>+<kbd>X</kbd> <kbd>Ctrl</kbd>+<kbd>K</kbd> を 3 秒以内に 2 回 | セッションの残りの間、全 artifact                        |
+| `CLAUDE_CODE_ARTIFACT_COMMENTS_AUTOREACT=0`                              | 自動の返信だけを止める                                   |
+| `CLAUDE_CODE_ARTIFACT_COMMENTS=0`                                        | 監視と、`Artifact` ツールによるコメントの読み取り・返信を止める |
+
+<div class="src">
+  出典: [artifacts#collect-comments-on-an-artifact](https://code.claude.com/docs/en/artifacts#collect-comments-on-an-artifact) · [#let-claude-reply-to-comments-on-its-own](https://code.claude.com/docs/en/artifacts#let-claude-reply-to-comments-on-its-own) · [env-vars](https://code.claude.com/docs/en/env-vars)
 </div>
 
 <span id="ch35-live" />
 
-## コメント・ライブデータ・テンプレート
+## ライブデータとダウンロード
 
-### コメント（v2.1.221 以降）
+### MCP コネクタからのライブデータ
 
-- 組織内で共有した artifact に、閲覧者がコメントを付けます。
-- 編集権限のある人が **Send to Claude** か `@claude` でスレッドを有効化します。Claude が返信・解決できるのは、有効化されたスレッドだけです。
-- 自動返信（v2.1.228 以降）は権限モードに従います。承認が要る場合と plan mode では、`Comments are waiting on Artifact: <name>` と表示して待ちます。
-- 1 artifact で 1 時間に 60 件の送信・有効化に達すると、自動返信を止めます。
-- 止め方: アイドル時に <kbd>Ctrl</kbd>+<kbd>C</kbd>、`/tasks` でタスクを停止、<kbd>Ctrl</kbd>+<kbd>X</kbd> <kbd>Ctrl</kbd>+<kbd>K</kbd> を 3 秒以内に 2 回。
-
-### ライブデータとダウンロード
-
-- ページは表示のたびに claude.ai の MCP コネクタを呼べます（v2.1.209 以降）。公開時に宣言したコネクタだけが対象です。
-- 呼び出しは閲覧者のアカウントと接続で動き、初回の前に閲覧者の許可を求めます。
+- ページは表示のたびに claude.ai の [MCP コネクタ](/claude-code-deep-dive/ja/extensions/mcp/#ch30-connectors) を呼べます（Pro・Max・Ultra・Team・Enterprise、v2.1.209 以降）。頼むときはコネクタ名とデータを伝えます。
+- 呼び出しは既定で閲覧者のアカウントと接続で動き、初回の前に閲覧者の許可を求めます。投稿や更新などの操作も、操作した人のアカウントで動きます。
+- サインインしていない閲覧者と組織外の閲覧者には、ライブの部分は出ません。
 - `.mcp.json` などのローカル MCP サーバーは、公開ページから呼べません。
-- コネクタに無いツール名を呼ぶ部分は、全員に対して空になります。v2.1.265 以降、一致する名前が 1 つもない公開は拒否されます。
-- ダウンロードはランタイム機能として宣言します。通常のリンクや `data:`・`blob:` の URL は閲覧画面が遮断します。
+- コネクタに無いツール名を呼ぶ部分は、全員に対して空になります。
+- 応答は閲覧者のブラウザにキャッシュし、開き直すと先にキャッシュを表示してから更新します。
 
-### テンプレート <Badge text="Beta" variant="note" size="small" class="badge beta" />
+:::caution[注意]
+ダッシュボードで live sharing を有効にすると、共有した呼び出しは自分のアカウントで動きます。共有する前に、表示されるデータを確認します。
+:::
 
-- Claude Slides（プレゼン）、Claude Design（ビジュアルデザイン）、Claude Docs（人が読んで編集する文書）から始められます。
-- `/slides [brief]`・`/design [brief]` でも始められます。どちらも v2.1.265 以降と、artifacts が使えるセッションが必要です。
-- Claude Docs はコマンドではなく、claude.ai コネクタとして届きます（`/mcp` では `claude.ai Claude Docs`）。
-- Pro・Max・Ultra・Team では既定で有効です。Enterprise では Owner がテンプレートごとに有効にします。
+### ファイルのダウンロード
+
+- ページが生成した CSV や PNG を保存させるには、ダウンロードのボタンを頼みます。Claude は公開時にダウンロードをランタイム機能として宣言します。
+- `data:`・`blob:` へのリンクなど、ページが自分で始めるダウンロードは閲覧画面が遮断します。
+- 組織内なら **Viewer** の役割でも、ほとんどの artifact から保存できます。公開リンクだけの組織外の人は保存できません。
 
 <div class="src">
-  出典: [artifacts#collect-comments-on-an-artifact](https://code.claude.com/docs/en/artifacts#collect-comments-on-an-artifact) · [#let-claude-reply-to-comments-on-its-own](https://code.claude.com/docs/en/artifacts#let-claude-reply-to-comments-on-its-own) · [#pull-live-data-with-mcp-connectors](https://code.claude.com/docs/en/artifacts#pull-live-data-with-mcp-connectors) · [#offer-a-file-download](https://code.claude.com/docs/en/artifacts#offer-a-file-download) · [#start-from-a-slides-design-or-docs-template](https://code.claude.com/docs/en/artifacts#start-from-a-slides-design-or-docs-template)
+  出典: [artifacts#pull-live-data-with-mcp-connectors](https://code.claude.com/docs/en/artifacts#pull-live-data-with-mcp-connectors) · [#how-connector-calls-work-for-viewers](https://code.claude.com/docs/en/artifacts#how-connector-calls-work-for-viewers) · [#the-page-shows-no-live-data-for-a-viewer](https://code.claude.com/docs/en/artifacts#the-page-shows-no-live-data-for-a-viewer) · [#offer-a-file-download](https://code.claude.com/docs/en/artifacts#offer-a-file-download)
+</div>
+
+<span id="ch35-templates" />
+
+## テンプレート: 文書・デザイン・スライドなどから始める
+
+claude.ai アカウントの artifact テンプレートを、Claude Code からも使えます。名前を挙げるか作りたいものを伝えると、Claude が合うテンプレートを選びます。使えるテンプレートは Claude に一覧を頼んで確かめます。
+
+| コマンド              | 作るもの                               | 条件                                                                                                                     |
+| --------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `/design [brief]`     | 1 枚のキャンバスに並べた画面案やポスター | v2.1.265 以降                                                                                                            |
+| `/slides [brief]`     | プレゼンテーション                     | v2.1.265 以降                                                                                                            |
+| `/whiteboard [brief]` | ホワイトボード                         | v2.1.323 以降                                                                                                            |
+| `/motion [brief]`     | アニメーション                         | v2.1.323 以降。Desktop のローカルセッションと Anthropic ホストのクラウドセッションだけ。Team・Enterprise のアカウント     |
+
+- Docs・Sheets・Data などにはコマンドがなく、言葉で頼みます。
+- Docs と Sheets は claude.ai コネクタ `claude.ai Claude Docs` が必要です。接続中は、他の人に向けた文書の依頼が、artifact のページではなく Claude Docs に向かいます。
+- README のようにコードベースに属する文書はファイルのままです。ファイルが欲しいときは `.docx` や `.csv` などの形式を名指しします。
+- Team・Enterprise では、Owner が **Organization settings > Artifacts** でテンプレートを有効にします。Enterprise の custom role では、役割がテンプレートを含む必要もあります。
+- 公開したデザインは、デスクトップのブラウザで要素を選んで直接編集でき、アートボードごとに PNG か PDF で書き出せます。
+
+<div class="src">
+  出典: [artifacts#start-an-artifact-from-a-template](https://code.claude.com/docs/en/artifacts#start-an-artifact-from-a-template) · [#draft-a-design-canvas](https://code.claude.com/docs/en/artifacts#draft-a-design-canvas) · [#write-a-document-with-claude-docs](https://code.claude.com/docs/en/artifacts#write-a-document-with-claude-docs) · [commands#all-commands](https://code.claude.com/docs/en/commands#all-commands)
+</div>
+
+<span id="ch35-design-sync" />
+
+## `/design-sync`: リポジトリのデザインシステムを同期する
+
+`/design-sync [hint]` は、React のデザインシステムのコンポーネントを Design System artifact として公開します。デザインで実際のコンポーネントを使えるようになります。
+
+- 初回は名前を確認し、新しい非公開の artifact を作ります。大きなリポジトリでは、全コンポーネントの検証に数時間かかることがあります。
+- 同期後のページは読み取り専用です。変更はコードに加え、`/design-sync` を再実行します。
+- artifact のリンクは `.design-sync/artifact.json` に残ります。コミットすると、チームで同じ artifact を更新できます。他の人が同期するには **Editor** の役割が要ります。
+
+| 要件                                | 内容                                                                                                                |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| バージョン                          | v2.1.334 以降。feature flag の取得が有効なら v2.1.329 以降                                                          |
+| セッション                          | artifacts が使えるローカルセッション。クラウドセッションと `claude remote-control` は不可                           |
+| Team・Enterprise の初回             | **Organization settings > Artifacts** の **Design systems** が有効（Enterprise では既定で無効）                     |
+| 既存の artifact                     | 自分が所有者か編集者で、公開リンクがない                                                                            |
+| 大きさ                              | 公開ファイル 4,080 個以下、合計 256 MiB 以下。`.design-sync/config.json` で対象から外すコンポーネントを指定できる   |
+
+独立した Claude Design（claude.ai/design）は終了しました。2.1.349 で `/design-login`・`/design consent`・`/design revoke` が削除されています。以前の同期先が artifact へ移っていれば、`/design-sync` が同期先を尋ねたときに、そのリンクを渡します。
+
+<div class="src">
+  出典: [artifacts#sync-a-design-system-from-your-repository](https://code.claude.com/docs/en/artifacts#sync-a-design-system-from-your-repository) · [#design-sync-requirements](https://code.claude.com/docs/en/artifacts#design-sync-requirements) · [#move-a-design-system-from-standalone-claude-design](https://code.claude.com/docs/en/artifacts#move-a-design-system-from-standalone-claude-design) · [commands#all-commands](https://code.claude.com/docs/en/commands#all-commands)
 </div>
 
 <span id="ch35-limits" />
 
 ## ページの制約・提供範囲・無効化
 
-| 制約         | 内容                                                                                                                                                            |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 外部読み込み | Google Fonts と、CDN 5 つ（cdnjs、unpkg、Tailwind、jQuery、jsDelivr の `/npm/` など）のスクリプトだけ。`fetch`・XHR・WebSocket は自オリジンと Google Fonts のみ |
-| 単一ページ   | バックエンドなし。相対リンクは解決しない                                                                                                                        |
-| ファイル     | `.html`・`.htm`・`.md`。UTF-8 か BOM 付き UTF-16LE。`U+FFFD` を含むと拒否。ネットワーク共有上のパスも拒否                                                       |
-| サイズ       | 描画後 16 MiB 以下                                                                                                                                              |
+| 制約         | 内容                                                                                                                                    |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 外部読み込み | Google Fonts と、CDN（cdnjs、Tailwind、jQuery、unpkg、Plotly、jsDelivr の `/npm/` など）のスクリプトだけ                               |
+| 外部への通信 | 他のホストの画像と、自分の API への `fetch`・XHR・WebSocket は失敗する。コネクタ呼び出しは claude.ai が代わりに通信する                 |
+| ファイル     | UTF-8 の HTML。デコードできないものと `U+FFFD` を含むものは拒否。ネットワーク上のホストを指すパスも、読まずに拒否                       |
+| サイズ       | 描画後 23 MiB 以下。16 MiB を超えるページは v2.1.348 以降                                                                               |
 
-- 無効化: `/config` の **Artifacts** 行、`"enableArtifact": false`（旧 `"disableArtifact": true`）、`CLAUDE_CODE_DISABLE_ARTIFACT=1`、`permissions.deny` の `Artifact`。
-- `"enableArtifact": true` は他の `false` を覆しません。project・local の `false` は v2.1.242 以降で効きます。
-- `domain:` のない `WebFetch` ルールは artifacts に効きません。`WebFetch(domain:claude.ai)` は読み取りに効きます。
+:::danger[食い違い]
+サイズの上限: artifacts ページは 23 MiB、changelog 2.1.352 は「ページとファイルを 32 MiB まで公開（23 MiB から引き上げ）」と記載。
+:::
 
-| 提供範囲     | すべて満たす必要がある（欠けると Claude はローカル HTML を書くか、公開できないと答える）                         |
-| ------------ | ---------------------------------------------------------------------------------------------------------------- |
-| プラン       | Pro・Max・Ultra・Team・Enterprise。Team・Enterprise は既定で有効で、Owner が無効にできる                         |
-| 認証         | `/login` の claude.ai アカウント。API キー・ゲートウェイトークン・クラウドの資格情報では公開できない             |
-| プロバイダ   | Anthropic API のみ。Bedrock・Agent Platform・Foundry は不可                                                      |
-| 組織ポリシー | CMEK・HIPAA・Zero Data Retention が無効であること。ポリシーは `api.anthropic.com` から読み、読めない間は使えない |
-| サーフェス   | CLI、Desktop 1.13576.0 以降、Claude Tag、自分で始めた `claude remote-control` のセッション（v2.1.281 以降）      |
-| 既定で無効   | Agent SDK、GitHub Action、MCP サーバーの文脈、`-p`、`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` の設定時          |
+| 提供範囲     | すべて満たす必要がある（欠けると Claude はローカル HTML を書くか、公開できないと答える）                                                                 |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| プラン       | Pro・Max・Ultra・Team・Enterprise。Team・Enterprise は既定で有効で、Owner が無効にできる                                                                 |
+| 認証         | `/login` の claude.ai アカウント。API キー・ゲートウェイトークン・クラウドの資格情報では公開できない                                                     |
+| プロバイダ   | Anthropic API のみ。Bedrock・Agent Platform・Foundry は不可                                                                                              |
+| 組織ポリシー | CMEK・HIPAA・Zero Data Retention が無効であること。ポリシーは `api.anthropic.com` から読み、読めない間は使えない                                         |
+| サーフェス   | CLI、VS Code 拡張、Desktop 1.13576.0 以降、クラウドセッション、Claude Tag、自分で始めた `claude remote-control` のセッション（v2.1.281 以降）            |
+| 既定で無効   | Agent SDK、GitHub Action、MCP サーバーの文脈、自分の端末やスクリプトからの `-p`、`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` の設定時                     |
+
+### 無効化
+
+- `/config` の **Artifacts** 行、`"enableArtifact": false`、`CLAUDE_CODE_DISABLE_ARTIFACT=1`、`permissions.deny` の `Artifact` のどれかを使います。
+- `"disableArtifact": true` <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" /> も効きますが、`enableArtifact` に置き換わりました。`"disableArtifact": false` は無視されます。
+- `"enableArtifact": true` は、他のファイル・環境変数・組織の設定による無効化を覆しません。project・local の `false` は v2.1.242 以降で効きます。
+- `domain:` のない `WebFetch` の deny・ask ルールは artifacts に効きません。`WebFetch(domain:claude.ai)` の deny・ask は読み取りに効きます。
 
 <div class="src">
-  出典: [artifacts#page-constraints](https://code.claude.com/docs/en/artifacts#page-constraints) · [#availability](https://code.claude.com/docs/en/artifacts#availability) · [#disable-artifacts](https://code.claude.com/docs/en/artifacts#disable-artifacts) · [settings-reference#enableartifact](https://code.claude.com/docs/en/settings-reference#enableartifact)
+  出典: [artifacts#page-constraints](https://code.claude.com/docs/en/artifacts#page-constraints) · [#availability](https://code.claude.com/docs/en/artifacts#availability) · [#disable-artifacts](https://code.claude.com/docs/en/artifacts#disable-artifacts) · [settings-reference#enableartifact](https://code.claude.com/docs/en/settings-reference#enableartifact) · [#disableartifact](https://code.claude.com/docs/en/settings-reference#disableartifact) · [changelog 2.1.352](https://code.claude.com/docs/en/changelog)
+</div>
+
+<span id="ch35-org" />
+
+## 組織での管理
+
+Team・Enterprise の Owner は、claude.ai の管理設定で artifacts を制御します。
+
+| 対象                 | 場所と動作                                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 全体のオン・オフ     | **Organization settings > Artifacts** の **Artifacts**。Enterprise の役割ごとの制御は **Roles** の **Artifacts** 権限                 |
+| コネクタ呼び出し     | **Capabilities** の **Enable artifact connectors**。claude.ai の会話で作った artifact にも効く                                        |
+| 公開リンク           | **Artifacts** の **External sharing**。既定はオフ。オフに戻すと既存のリンクも開けなくなり、再びオンにすると戻る                       |
+| 保持期間             | Enterprise の **Data and privacy**。非公開のものと共有済みのものを別々に設定する                                                      |
+| 監査・一覧・削除     | Enterprise は Compliance API の Activity Feed で公開・共有・削除を調べる。artifact の一覧・取得・削除のエンドポイントもある           |
+| ネットワークの許可   | 閲覧画面は `*.claudeusercontent.com` から読み込む。`claude.ai` と合わせて許可する                                                     |
+
+<div class="src">
+  出典: [artifacts#manage-artifacts-for-your-organization](https://code.claude.com/docs/en/artifacts#manage-artifacts-for-your-organization) · [#control-connector-calls-from-artifacts](https://code.claude.com/docs/en/artifacts#control-connector-calls-from-artifacts) · [#control-public-sharing](https://code.claude.com/docs/en/artifacts#control-public-sharing) · [#set-a-retention-policy-on-enterprise-plans](https://code.claude.com/docs/en/artifacts#set-a-retention-policy-on-enterprise-plans) · [#audit-artifact-activity-with-the-compliance-api](https://code.claude.com/docs/en/artifacts#audit-artifact-activity-with-the-compliance-api) · [#allowlist-the-viewer-domain](https://code.claude.com/docs/en/artifacts#allowlist-the-viewer-domain)
 </div>

@@ -1,13 +1,13 @@
 ---
 title: "Skills"
-description: "SKILL.md で Claude に手順や知識を足す仕組みです。この章では、配置と名前の解決、frontmatter の全フィールド、呼び出し制御、引数と動的コンテキスト注入、allowed-tools と信頼モデル、context: fork、説明文の予算、可視性と権限ルールを扱います。バンドル Skill の一覧は「スラッシュコマンド完全ガイド」にあります。"
+description: "SKILL.md で Claude に手順や知識を足す仕組みです。この章では、配置と名前の解決、claude.ai からの同期、frontmatter の全フィールド、呼び出し制御、引数と動的コンテキスト注入、allowed-tools と信頼モデル、context: fork、説明文の予算、可視性と権限ルール、評価を扱います。バンドル Skill の一覧は「スラッシュコマンド完全ガイド」にあります。"
 sidebar:
   order: 29
 ---
 
 import { FileTree } from "@astrojs/starlight/components";
 
-`SKILL.md` で Claude に手順や知識を足す仕組みです。この章では、配置と名前の解決、frontmatter の全フィールド、呼び出し制御、引数と動的コンテキスト注入、`allowed-tools` と信頼モデル、`context: fork`、説明文の予算、可視性と権限ルールを扱います。バンドル Skill の一覧は [スラッシュコマンド完全ガイド](/claude-code-deep-dive/ja/operation/commands/#ch12-catalog-bundled-1) にあります。
+`SKILL.md` で Claude に手順や知識を足す仕組みです。この章では、配置と名前の解決、claude.ai からの同期、frontmatter の全フィールド、呼び出し制御、引数と動的コンテキスト注入、`allowed-tools` と信頼モデル、`context: fork`、説明文の予算、可視性と権限ルール、評価を扱います。バンドル Skill の一覧は [スラッシュコマンド完全ガイド](/claude-code-deep-dive/ja/operation/commands/#ch12-catalog-bundled-1) にあります。
 
 <span id="ch29-overview" />
 
@@ -36,10 +36,11 @@ Your skill instructions here...
 - frontmatter として読むのは、1 行目が `---` のときだけです。それ以外はファイル全体が本文になります。
 - フィールドはすべて任意で、推奨は `description` だけです。表に無いフィールド名は、エラーなしで無視されます。
 - 真偽値は `true`・`false` に加え、`yes`・`no`・`on`・`off`・`1`・`0` を大文字小文字を問わず受け付けます。
-- YAML が解析できないと、フィールドなしで読み込まれます。`claude plugin validate .claude/skills`（v2.1.233 以降）か `--debug` で見つけます。
+- YAML が解析できないと、フィールドなしで読み込まれます。`claude plugin validate .claude/skills`（v2.1.233 以降）か `--debug` で見つけます。`/status` も、frontmatter を読めないファイルを挙げます（2.1.327）。
+- project とプラグインの Skill・コマンド・エージェントで frontmatter が 64 KB を超えるファイルは読み込まれず、`/status` に名前が出ます（2.1.340）。
 
 <div class="src">
-  出典: [skills](https://code.claude.com/docs/en/skills) · [#frontmatter-reference](https://code.claude.com/docs/en/skills#frontmatter-reference) · [#using-skill-frontmatter-outside-claude-code](https://code.claude.com/docs/en/skills#using-skill-frontmatter-outside-claude-code) · [changelog 2.0.20・2.1.0・2.1.3・2.1.218](https://code.claude.com/docs/en/changelog)
+  出典: [skills](https://code.claude.com/docs/en/skills) · [#frontmatter-reference](https://code.claude.com/docs/en/skills#frontmatter-reference) · [#using-skill-frontmatter-outside-claude-code](https://code.claude.com/docs/en/skills#using-skill-frontmatter-outside-claude-code) · [changelog 2.0.20・2.1.0・2.1.3・2.1.218](https://code.claude.com/docs/en/changelog) · [changelog 2.1.327・2.1.340（リファレンス未掲載）](https://code.claude.com/docs/en/changelog)
 </div>
 
 <span id="ch29-locations" />
@@ -50,24 +51,58 @@ Your skill instructions here...
 | ---------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------- |
 | Enterprise       | managed settings ディレクトリ内の `.claude/skills/<skill-name>/SKILL.md` | 組織が配布したマシンの全ユーザー                                |
 | Personal         | `~/.claude/skills/<skill-name>/SKILL.md`                                 | このマシンの全プロジェクト（Cowork・クラウドを除く）            |
-| Project          | `.claude/skills/<skill-name>/SKILL.md`                                   | このリポジトリのセッション（Projects のクラウドスレッドを除く） |
-| Nested           | `<subdir>/.claude/skills/<skill-name>/SKILL.md`                          | `<subdir>` 以下で始めたセッション（下記）                       |
+| Project          | `.claude/skills/<skill-name>/SKILL.md`                                   | このリポジトリのセッション。[Projects](/claude-code-deep-dive/ja/platforms/projects-slack-tag/) のクラウドスレッドも、一部を除き各リポジトリから読む |
+| Nested           | `<subdir>/.claude/skills/<skill-name>/SKILL.md`                          | `<subdir>` 以下で始めたセッション。上の階層で始めた場合は下記 |
 | 追加ディレクトリ | `--add-dir` で渡したディレクトリの `.claude/skills/`                     | そのセッション                                                  |
 | Plugin           | `<plugin>/skills/<skill-name>/SKILL.md`                                  | プラグインが有効な場所。`/plugin-name:skill-name` になる        |
 | claude.ai        | アカウントで有効な Skill（端末では `~/.claude/skills/synced/`）          | Cowork、クラウド、サインインした端末                            |
 
-- 起動ディレクトリからリポジトリのルートまで、各階層の `.claude/skills/` を読みます（linked worktree はそのルートまで）。
-- 下位の Skill は、そこのファイルを扱った時点で読まれます。2.1.319 以降、サンドボックス有効時はそこで起動か `/cd` した場合だけです。
+- 起動ディレクトリからリポジトリのルートまで、各階層の `.claude/skills/` を読みます。`/cd` で移ると、移動先の project Skill も加わります（v2.1.246 以降）。
+- 下位の Skill は、Claude がそこのファイルを最初に読むか編集した時点で読まれます。先に読むには `/add-dir <subdir>` を実行します（v2.1.257 以降）。
+- サンドボックスが有効な間は（無効にした後も再起動まで）、下位の Skill を途中で読みません。そこで起動するか `/cd` で移ります。
+- linked worktree では、worktree のルートまでさかのぼります。ルートに `.claude/skills` が無ければ、メインのチェックアウトの Skill を読みます（v2.1.277 以降）。
 
-* `--add-dir` は `.claude/skills/`・`commands/`・`agents/` を読みます。`permissions.additionalDirectories` は何も読みません。
-* symlink は実体ごとに 1 回だけ読みます。`synced` と、プラグイン外の `anthropic-skills` 系の名前は読み込まれません。
+* `--add-dir`・`/add-dir`・Agent SDK の追加ディレクトリは、`.claude/skills/`・`commands/`・`agents/` を読みます。
+* `permissions.additionalDirectories` のディレクトリからは、`.claude/settings.local.json` に書いた場合だけ読みます（v2.1.349 以降。Git リポジトリの中で、両方のフォルダを信頼していることが条件）。
+* symlink は実体ごとに 1 回だけ読みます。`synced` という名前と、プラグイン外の `anthropic-skills` 系の名前は読み込まれません。
+* Skill フォルダに `.claude-plugin/plugin.json` を置くと、エージェント・フック・MCP サーバーを持つプラグイン `<name>@skills-dir` として読み込めます（[プラグイン](/claude-code-deep-dive/ja/extensions/plugins/)）。
+
+### 消えた Skill の復旧
+
+`~/.claude/skills/` に作った Skill が消えたら、`~/.claude/skills/.trash/` を確認します。v2.1.280 より前は、`~/.claude/skills/` に `manifest.json` という名前のファイルがあると、そこに書かれた Skill のフォルダを移していました。
+
+<div class="src">
+  出典: [skills#where-skills-live](https://code.claude.com/docs/en/skills#where-skills-live) · [#discovery-from-parent-and-nested-directories](https://code.claude.com/docs/en/skills#discovery-from-parent-and-nested-directories) · [#skills-from-additional-directories](https://code.claude.com/docs/en/skills#skills-from-additional-directories) · [#personal-skills-disappeared](https://code.claude.com/docs/en/skills#personal-skills-disappeared) · [permissions#load-skills-from-a-listed-directory](https://code.claude.com/docs/en/permissions#load-skills-from-a-listed-directory) · [claude-projects#what-threads-pick-up-from-your-repositories](https://code.claude.com/docs/en/claude-projects#what-threads-pick-up-from-your-repositories)
+</div>
+
+<span id="ch29-synced" />
+
+## claude.ai から同期する Skill
+
+claude.ai アカウントで有効な Skill（自作、組織の提供、`pdf`・`xlsx` などの Anthropic 製）を、設定なしで読み込みます。
+
+| セッション             | 読み込み方                                                                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Cowork・クラウド       | セッション開始時に同期する。自分のマシンの `~/.claude/skills/` は読まない                                                      |
+| 端末                   | `/login` でサインインしたセッションが、開始時にバックグラウンドで `~/.claude/skills/synced/` へ取得する                        |
+| 端末（同期しない場合） | API キーだけ、クラウドプロバイダ、Claude apps gateway、`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`、`--bare`、`--safe-mode`、`user` を含まない `--setting-sources` など |
+
+- 端末の同期には feature flag の取得が要ります。`DISABLE_TELEMETRY` か `DO_NOT_TRACK` だけを設定した場合は、v2.1.341 以降で同期できます。
+- 短い `-p` は、取得の前に終わることがあります。初めてのマシンでは `CLAUDE_CODE_SYNC_SKILLS=1` で Skill の一覧を待たせます。
+- 取得だけで、アップロードはしません。`~/.claude/skills/synced/` の編集は claude.ai に保存されず、次の同期で上書きか削除されることがあります。
+- `/skills` と `/context` では `claude.ai sync` にまとまります。
+- `allowed-tools` は、自分のマシンの端末・VS Code・Agent SDK のセッションで効きます。
+- `!` コマンドは、端末・VS Code・クラウドで通常の権限の確認を経て動きます。Cowork では無効化の表示に置き換わります。
+- 端末と VS Code では、`!` の行、`@` の参照、`${CLAUDE_PROJECT_DIR}`・`${CLAUDE_SESSION_ID}` が文字のまま Claude に届くこともあります。
+
+止めるには、user 設定か managed settings に `"syncClaudeAiSkills": false` を書きます。組織が claude.ai の **Plugins and skills** をオフにすると、取得済みの Skill も読み込まれなくなり、`.trash/` に移ります。
 
 :::danger[食い違い]
-端末での claude.ai の Skill の同期: skills ページは v2.1.273 以降、changelog は 2.1.275 で追加と記載。
+端末での同期の開始版: skills ページは v2.1.273 以降、changelog は 2.1.275 で追加と記載。
 :::
 
 <div class="src">
-  出典: [skills#where-skills-live](https://code.claude.com/docs/en/skills#where-skills-live) · [#discovery-from-parent-and-nested-directories](https://code.claude.com/docs/en/skills#discovery-from-parent-and-nested-directories) · [#skills-from-additional-directories](https://code.claude.com/docs/en/skills#skills-from-additional-directories) · [#where-synced-skills-load](https://code.claude.com/docs/en/skills#where-synced-skills-load) · [changelog 2.1.275](https://code.claude.com/docs/en/changelog) · [changelog 2.1.319（リファレンス未掲載）](https://code.claude.com/docs/en/changelog)
+  出典: [skills#skills-in-cowork-and-cloud-sessions](https://code.claude.com/docs/en/skills#skills-in-cowork-and-cloud-sessions) · [#where-synced-skills-load](https://code.claude.com/docs/en/skills#where-synced-skills-load) · [#turn-off-skill-sync](https://code.claude.com/docs/en/skills#turn-off-skill-sync) · [#how-claude-code-handles-the-body-of-a-synced-skill](https://code.claude.com/docs/en/skills#how-claude-code-handles-the-body-of-a-synced-skill) · [settings-reference#syncclaudeaiskills](https://code.claude.com/docs/en/settings-reference#syncclaudeaiskills) · [changelog 2.1.275](https://code.claude.com/docs/en/changelog)
 </div>
 
 <span id="ch29-names" />
@@ -77,24 +112,26 @@ Your skill instructions here...
 | 同じ名前がある場所                        | 実行されるもの                                                                        |
 | ----------------------------------------- | ------------------------------------------------------------------------------------- |
 | Enterprise・Personal・Project のうち 2 つ | Enterprise ＞ Personal ＞ Project                                                     |
-| 上記とバンドル Skill                      | 自作が置き換える。別名は置き換えない（`code-review` を作っても `/review` はバンドル） |
+| 上記とバンドル Skill                      | 自作が置き換える（予約された名前を除く）。別名は置き換えない（`doctor` を作っても `/checkup` はバンドル） |
 | 上記と組み込みコマンド                    | ローカル端末では自作が置き換える。別名は残る（`usage` を作っても `/cost` は組み込み） |
 | Skill と `.claude/commands/`              | Skill                                                                                 |
+| 自作の `ship`・`ship-local`・`steward`    | `/ship` が使える環境ではバンドルの `/ship`・`/steward`。自作は読み込まれない（[Claude Ship](/claude-code-deep-dive/ja/automation/claude-ship/)） |
 | ルートと nested                           | 両方を読む。`/deploy` はルート、`/apps/web:deploy` は nested                          |
 | 上記と `--add-dir` の Skill               | 上記。追加側は `/cli:verify` の形（v2.1.309 以降）                                    |
-| `--add-dir` 同士                          | 先に追加した方。他方は接頭辞付き                                                      |
+| `--add-dir` 同士                          | 先に追加した方。他方は接頭辞付き。フォルダ名も同じなら `/b/cli:verify` のように親の名前から付く |
 | プラグインの Skill                        | 両方（`/plugin-name:skill-name` で分かれる）                                          |
-| claude.ai の Skill の短い名前             | 他方。同期側は `/anthropic-skills:<name>` だけで動く                                  |
+| claude.ai の Skill の短い名前             | 組み込み・バンドル・自作のコマンド。同期側は `/anthropic-skills:<name>` で動く          |
 
 - Skill ディレクトリは `name` とディレクトリ名のどちらでも呼べます。`deploy-staging/` に `name: deploy` なら `/deploy` も使えます。`.claude/commands/frontend/component.md` は `/frontend:component` です。
-- プラグインの `my-plugin/skills/review/SKILL.md` は `/my-plugin:review`、`name: fancy` なら `/my-plugin:fancy` です。空いていれば `/fancy` でも呼べます。
-- 同期した Skill と他のコマンドの名前の比較は、大文字小文字・空白・不可視文字を無視し、全角やダッシュの異体を同一視します（v2.1.228 以降）。
-- 拒否される文字: ゼロ幅・制御文字、私用・未割当の文字、方向制御、半角空白 1 個以外の空白、`<` `>`。プラグイン外のフォルダ名なら読み込まれず、`name` なら無視されます。`claude --debug` のログで `[names]` を探します。
+- プラグインの `my-plugin/skills/review/SKILL.md` は `/my-plugin:review`、`name: fancy` なら `/my-plugin:fancy` です。空いていれば `/fancy` でも呼べます。`name` が自分の接頭辞で始まっていれば、二重には付きません（v2.1.246 以降）。
+- 似た形の別の文字だけが違う名前は、別の名前として扱います。`/skills` の `claude.ai sync` の表示で見分けます。
+- 拒否される文字: ゼロ幅・制御文字、私用・未割当の文字、方向制御、半角空白 1 個以外の空白、`<` `>`。プラグイン外のフォルダ名なら読み込まれず、プラグインの Skill フォルダ名ではハイフンになり、`name` なら無視されます。対話では起動時に通知が出ます。`claude --debug` のログでは `[names]` を探します。
 - 256 文字を超える `name` は無視されます（2.1.292）。
+- macOS で computer use が有効だと、`computer-use` という名前は予約されます（2.1.332）。
 - 非対話セッションでは `help`・`feedback` が予約されず、その名前のプラグイン Skill は短い名前で動きます。`/login` など他の端末専用の名前は予約されたままです。
 
 <div class="src">
-  出典: [skills#resolve-skills-that-share-a-name](https://code.claude.com/docs/en/skills#resolve-skills-that-share-a-name) · [#how-a-skill-gets-its-command-name](https://code.claude.com/docs/en/skills#how-a-skill-gets-its-command-name) · [#characters-a-skill-name-cant-hold](https://code.claude.com/docs/en/skills#characters-a-skill-name-cant-hold) · [#how-synced-skills-behave](https://code.claude.com/docs/en/skills#how-synced-skills-behave) · [changelog 2.1.292（リファレンス未掲載）](https://code.claude.com/docs/en/changelog)
+  出典: [skills#resolve-skills-that-share-a-name](https://code.claude.com/docs/en/skills#resolve-skills-that-share-a-name) · [#how-a-skill-gets-its-command-name](https://code.claude.com/docs/en/skills#how-a-skill-gets-its-command-name) · [#characters-a-skill-name-cant-hold](https://code.claude.com/docs/en/skills#characters-a-skill-name-cant-hold) · [#when-a-synced-skill-name-matches-another-command](https://code.claude.com/docs/en/skills#when-a-synced-skill-name-matches-another-command) · [changelog 2.1.292・2.1.332（リファレンス未掲載）](https://code.claude.com/docs/en/changelog)
 </div>
 
 <span id="ch29-frontmatter-1" />
@@ -110,12 +147,12 @@ Your skill instructions here...
 | `arguments`                | `$name` 置換用の名前付き位置引数。空白区切りの文字列か YAML リスト。宣言順に位置へ対応                                                                                            |
 | `disable-model-invocation` | `true` で Claude による自動の読み込みを禁止。サブエージェントへのプリロードと、session-scoped scheduled task からの実行も止まる。既定 `false`                                     |
 | `user-invocable`           | `false` で `/` メニューから隠し、`/name` を入力しても実行しない。Claude は呼べる。既定 `true`                                                                                     |
-| `allowed-tools`            | 呼び出したターンの間、確認なしで使えるツール。次のメッセージで解除。空白・カンマ区切りの文字列か YAML リスト                                                                      |
-| `disallowed-tools`         | Skill が有効な間、ツールプールから外すツール。次のメッセージで解除。他のツールが残る限り `EndConversation` は外せない                                                             |
-| `paths`                    | 自動で読み込む対象ファイルの glob。カンマ区切りか YAML リスト（2.1.84 以降）。Claude の作業ディレクトリ基準で、外のファイルは一致しない。コマンドファイルでは使えない             |
+| `allowed-tools`            | 呼び出した後、確認なしで使えるツール。呼び出したターンの終了後、次のメッセージを送ると解除。空白・カンマ区切りの文字列か YAML リスト |
+| `disallowed-tools`         | Skill が有効な間、呼び出しを拒否するツール。呼び出したターンの残りで有効。`context: fork` ではフォーク先の呼び出しに効く。他のツールが残る限り `EndConversation` は止められない |
+| `paths`                    | 自動で読み込む対象ファイルの glob。カンマ区切りか YAML リスト（2.1.84 以降）。主作業ディレクトリ基準。サブエージェントや Git の外などでは現在のディレクトリ基準。コマンドファイルでは使えない |
 
 <div class="src">
-  出典: [skills#frontmatter-reference](https://code.claude.com/docs/en/skills#frontmatter-reference) · [changelog 2.1.84](https://code.claude.com/docs/en/changelog)
+  出典: [skills#frontmatter-reference](https://code.claude.com/docs/en/skills#frontmatter-reference) · [#skill-paths-dont-match](https://code.claude.com/docs/en/skills#skill-paths-dont-match) · [changelog 2.1.84](https://code.claude.com/docs/en/changelog)
 </div>
 
 <span id="ch29-frontmatter-2" />
@@ -124,21 +161,23 @@ Your skill instructions here...
 
 | フィールド      | 意味と既定値                                                                                                                                                                                                                                                         |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `model`         | このターンの残りで使うモデル（設定には保存しない）。`/model` と同じ値か `inherit`。`availableModels` で除外された値は使われない。auto mode と classifier が審査する plan mode では、auto mode が対応しないモデルも使われない。`context: fork` ではフォーク先のモデル |
-| `effort`        | このターンの残りの effort（`low` `medium` `high` `xhigh` `max`。モデル次第）。セッションの値は上書きするが、`CLAUDE_CODE_EFFORT_LEVEL` は上書きしない。`context: fork` ではフォーク先の effort                                                                       |
+| `model`         | ユーザーが `/name` で実行したターンのモデル。`/model` と同じ値か `inherit`。Claude が Skill を実行したときは、セッションのモデルのまま。plan mode、auto mode、モデルの制限でも効かないことがある。`context: fork` ではフォーク先のモデル |
+| `effort`        | このターンの残りの effort（`low` `medium` `high` `xhigh` `max`。モデル次第）。セッションの値は上書きするが、`CLAUDE_CODE_EFFORT_LEVEL` は上書きしない。`context: fork` ではフォーク先の effort |
 | `context`       | `fork` でサブエージェントの別コンテキストで実行する                                                                                                                                                                                                                  |
 | `agent`         | `context: fork` で使うサブエージェントの型。既定 `general-purpose`                                                                                                                                                                                                   |
 | `background`    | `context: fork` のときだけ有効。`false` で、呼び出したターンで結果を待つ。既定 `true`                                                                                                                                                                                |
-| `hooks`         | 呼び出し時に登録し、セッションの終わりまで動かすフック                                                                                                                                                                                                               |
-| `shell`         | `` !`command` `` と ` ```! ` を実行するシェル。`bash`（既定）か `powershell`（PowerShell ツールが有効な場合）                                                                                                                                                        |
+| `hooks`         | 呼び出し時に登録し、セッションの終わりまで動かすフック。終了、`/clear`、別のセッションの `/resume` で外れる |
+| `shell`         | `` !`command` `` と ` ```! ` を実行するシェル。`bash`（既定）か `powershell`（PowerShell ツールが有効な場合）。Git Bash の無い Windows では既定が `powershell` |
 | `metadata`      | 自前のツール用の自由な YAML マップ。Claude Code は使わず、マップ以外の値は捨てる。`paths` などのフィールド名をキーにしない                                                                                                                                           |
 | `license`       | Agent Skills 仕様のフィールド。受け付けるが使わない                                                                                                                                                                                                                  |
 | `compatibility` | Agent Skills 仕様のフィールド。500 文字までの文字列。受け付けるが使わない                                                                                                                                                                                            |
 
 changelog 2.1.186 は `display-name`・`default-enabled`・`fallback` のキー表記にも触れていますが、skills ページには記載がなく、意味は不明です。
 
+2.1.354 以降、Bedrock・Agent Platform・Foundry で `model: opus` などの系列名を書くと、セッションが使う同じ系列のバージョンになります。
+
 <div class="src">
-  出典: [skills#frontmatter-reference](https://code.claude.com/docs/en/skills#frontmatter-reference) · [changelog 2.1.186（リファレンス未掲載）](https://code.claude.com/docs/en/changelog)
+  出典: [skills#frontmatter-reference](https://code.claude.com/docs/en/skills#frontmatter-reference) · [changelog 2.1.186・2.1.354（リファレンス未掲載）](https://code.claude.com/docs/en/changelog)
 </div>
 
 <span id="ch29-invocation" />
@@ -154,19 +193,24 @@ changelog 2.1.186 は `display-name`・`default-enabled`・`fallback` のキー�
 - `disable-model-invocation` の Skill を Claude が呼ぼうとすると、Claude Code が止めます。2.1.222 以降は、手順を別の方法で再現せず、ユーザーに実行を頼むよう指示します。
 - `user-invocable: false` は Claude の呼び出しを止めません。止めるには `disable-model-invocation: true` を使います。
 - `/init`・`/security-review` など一部の組み込みコマンドも `Skill` ツールで呼べます。`/compact` などは呼べません。
-- サブエージェントの `skills` フィールドは、起動時に本文全体を注入します。対象は先頭の 32 個の異なる名前までです（2.1.295）。
+- サブエージェントの `skills` フィールドは、起動時に本文全体を注入します。対象は先頭の 32 個の異なる名前までです。見つからない Skill と無効な Skill は、debug ログに警告を残して飛ばします。
 
 | 名前を書く位置                                      | 動作                                                                                           |
 | --------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | メッセージの先頭: `/deploy staging`                 | その場で実行する                                                                               |
-| 文中の独立した語: `go ahead and /deploy to staging` | 直接は実行しない。その応答で Claude が実行してよいという許可になる。スラッシュを外せば言及だけ |
+| 文中の独立した語（句読点なし）: `go ahead and /deploy to staging` | 直接は実行しない。その応答で Claude が実行してよいという許可になる。スラッシュを外せば言及だけ |
 
 - 端末のプロンプトでは、`/write-tests /fix-issue 123` のように先頭に重ねられます。末尾の `123` は各 Skill の `$ARGUMENTS` になります。
 - 展開するのは、最初の Skill と続く最大 5 個までです。インラインでユーザーが呼べる Skill でない語、フォークで動く Skill（`/code-review` など）、引数がコマンドで始まりうる Skill（`/loop` など）で止まり、そこから後ろは全 Skill の引数になります。
 - Agent SDK と `claude -p` では最初の Skill だけを読み込み、残りはその引数になります。
 
+### Claude が呼ぶときの確認
+
+- `allowed-tools`・`disallowed-tools`・`hooks` を設定した Skill と、MCP サーバーの Skill を Claude が呼ぶと、実行前に確認が入ることがあります。
+- 2.1.325 以降、session-scoped scheduled task と `/loop` も、`allowed-tools` かフックを宣言した Skill の前に確認します。`Skill(name)` を許可していれば確認しません。
+
 <div class="src">
-  出典: [skills#control-who-invokes-a-skill](https://code.claude.com/docs/en/skills#control-who-invokes-a-skill) · [#stack-several-skills-in-one-message](https://code.claude.com/docs/en/skills#stack-several-skills-in-one-message) · [#restrict-claude’s-skill-access](https://code.claude.com/docs/en/skills#restrict-claude’s-skill-access) · [sub-agents#preload-skills-into-subagents](https://code.claude.com/docs/en/sub-agents#preload-skills-into-subagents) · [changelog 2.1.222・2.1.295](https://code.claude.com/docs/en/changelog)
+  出典: [skills#control-who-invokes-a-skill](https://code.claude.com/docs/en/skills#control-who-invokes-a-skill) · [#stack-several-skills-in-one-message](https://code.claude.com/docs/en/skills#stack-several-skills-in-one-message) · [#restrict-claude’s-skill-access](https://code.claude.com/docs/en/skills#restrict-claude’s-skill-access) · [sub-agents#preload-skills-into-subagents](https://code.claude.com/docs/en/sub-agents#preload-skills-into-subagents) · [tools-reference](https://code.claude.com/docs/en/tools-reference) · [changelog 2.1.222・2.1.295](https://code.claude.com/docs/en/changelog) · [changelog 2.1.325（リファレンス未掲載）](https://code.claude.com/docs/en/changelog)
 </div>
 
 <span id="ch29-arguments" />
@@ -181,7 +225,7 @@ changelog 2.1.186 は `display-name`・`default-enabled`・`fallback` のキー�
 | `${CLAUDE_SESSION_ID}`  | セッション ID                                                                                  |
 | `${CLAUDE_EFFORT}`      | 現在の effort レベル                                                                           |
 | `${CLAUDE_SKILL_DIR}`   | `SKILL.md` のあるディレクトリ。プラグインではプラグインのルートでなく Skill のサブディレクトリ |
-| `${CLAUDE_PROJECT_DIR}` | プロジェクトのルート。フック・MCP の `CLAUDE_PROJECT_DIR` と同じ                               |
+| `${CLAUDE_PROJECT_DIR}` | 通常はセッションを始めたディレクトリ                                                           |
 | `${CLAUDE_PLUGIN_ROOT}` | プラグインのインストール先（プラグインの Skill だけ）                                          |
 | `${CLAUDE_PLUGIN_DATA}` | 更新後も残るプラグインのデータ（同上）                                                         |
 
@@ -189,6 +233,7 @@ changelog 2.1.186 は `display-name`・`default-enabled`・`fallback` のキー�
 - 引数の無い位置の `$2` は文字のまま残ります（2.1.210 以降）。引数の無い名前付き引数は空文字になります。
 - どの placeholder も引数を受け取らないと、本文の末尾に `ARGUMENTS: <value>` が付きます。
 - 引数の値は再展開しません。`\$1.00` で `$` を文字として残します（`\\$1` では残らない）。`${CLAUDE_*}` は引数の挿入後にも置換され、バックスラッシュでも止まりません。
+- `ID$1` のように大文字 1〜2 字の直後にある `$N` は、文字のまま残ります（2.1.347）。`ID$ARGUMENTS[1]` と書きます。
 - 埋めるのは先頭 64 個の名前、各 64 文字までです（2.1.301）。
 
 ```yaml
@@ -202,7 +247,7 @@ Preserve all existing behavior and tests.
 ```
 
 <div class="src">
-  出典: [skills#available-string-substitutions](https://code.claude.com/docs/en/skills#available-string-substitutions) · [#pass-arguments-to-skills](https://code.claude.com/docs/en/skills#pass-arguments-to-skills) · [changelog 2.1.210](https://code.claude.com/docs/en/changelog) · [changelog 2.1.301（リファレンス未掲載）](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.321
+  出典: [skills#available-string-substitutions](https://code.claude.com/docs/en/skills#available-string-substitutions) · [#pass-arguments-to-skills](https://code.claude.com/docs/en/skills#pass-arguments-to-skills) · [changelog 2.1.210](https://code.claude.com/docs/en/changelog) · [changelog 2.1.301・2.1.347（リファレンス未掲載）](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354
 </div>
 
 <span id="ch29-injection" />
@@ -238,13 +283,14 @@ git status --short
 - `` !`<command>` `` は、Skill の内容を Claude へ送る前にシェルで実行し、出力で置き換えます。Claude はコマンドではなく結果を受け取ります。
 - インライン形式は、`!` が行頭か空白の直後にあるときだけ認識します。`` KEY=!`cmd` `` は文字のまま残ります。複数行は ` ```! ` で始まるフェンスで書きます。
 - 置換は元のファイルに 1 回だけ行い、出力は再走査しません。
-- 実行するのは Bash ツールです。`shell: powershell` で PowerShell ツールが有効なら PowerShell ツールです。`shell: bash` で bash が無い環境（Git Bash の無い Windows）では、実行前に失敗します。
+- `shell: powershell` で PowerShell ツールが有効なら PowerShell ツール、それ以外は Bash ツールで実行します。bash が無ければ PowerShell ツールを使います。ただし `shell: bash` を明示していると、実行前に ``Skill <name> requires bash (`shell: bash` in frontmatter) but Git Bash was not found`` で失敗します。
 - 作業ディレクトリはセッションのシェルの現在地で、`cd` で動きます。固定したいパスには `${CLAUDE_SKILL_DIR}` か `${CLAUDE_PROJECT_DIR}` を使います。
 - bash では stderr を stdout に合流します。タイムアウトは Bash ツールの既定の 2 分です。バックグラウンドへ移るコマンドなら Skill は描画され、移らないコマンドは止められて呼び出しが中断されます。
 - 出力が大きいと、ファイルパスと短いプレビューになります。
+- `-p` とパイプの入力では、パイプから来た引数が普通の 1 語でない `!` の行は実行せず、Claude に渡します（2.1.348）。
 
 <div class="src">
-  出典: [skills#inject-dynamic-context](https://code.claude.com/docs/en/skills#inject-dynamic-context) · [#how-injected-commands-run](https://code.claude.com/docs/en/skills#how-injected-commands-run)
+  出典: [skills#inject-dynamic-context](https://code.claude.com/docs/en/skills#inject-dynamic-context) · [#how-injected-commands-run](https://code.claude.com/docs/en/skills#how-injected-commands-run) · [changelog 2.1.348（リファレンス未掲載）](https://code.claude.com/docs/en/changelog)
 </div>
 
 <span id="ch29-injection-rules" />
@@ -260,19 +306,65 @@ git status --short
 
 ### 無効化
 
-- `"disableSkillShellExecution": true` は、user・project・plugin・追加ディレクトリの注入を `[shell command execution disabled by policy]` に置き換えます。バンドルと managed の Skill は対象外で、managed の `true` は覆せません。
+- `"disableSkillShellExecution": true` は、user・project・プラグイン・同期・追加ディレクトリの注入を `[shell command execution disabled by policy]` に置き換えます。バンドルと managed の Skill は対象外で、managed の `true` は覆せません。
 
 ### 権限の確認
 
 - 注入コマンドは描画中に確認を出しません。先に権限ルールと照合し、deny に一致すると `Shell command permission check failed for pattern "..."` で中断します。
 - auto mode 以外では、allow 以外の結果（ask を含む）もすべて中断です。中断させないには `allowed-tools` で事前に承認します。deny と ask は `allowed-tools` より優先です。
+- `HEAD` の隣に `refs` か `commondir` がある bare リポジトリ風のフォルダでは、`git` を含む Bash コマンドに `allowed-tools` が効きません。信頼するなら `/permissions` で許可します。
 - auto mode（2.1.271 以降）では、承認が要るコマンドでも中断しません。Skill は「先にそのコマンドを実行する」という指示付きで読み込まれ、Claude の呼び出しが auto mode の通常の審査を受けます。
 - ただし、`agent` を指定したフォークの Skill と、シェルツールの無いセッションでは中断します。
 - 2.1.299 以降、`UserPromptSubmit` フックは Skill の展開より先に動きます。プロンプトを止めれば注入コマンドも動きません。
-- claude.ai から同期した Skill は、自分のマシンでは `!` を実行しません（v2.1.228 以降）。
+- 注入コマンドでは `PreToolUse` フックが動きません。記録や禁止には [`PreSkillShellCommand`](/claude-code-deep-dive/ja/extensions/skills/#ch29-preshell) を使います。
 
 <div class="src">
   出典: [skills#when-an-injected-command-fails](https://code.claude.com/docs/en/skills#when-an-injected-command-fails) · [#permission-checks-on-injected-commands](https://code.claude.com/docs/en/skills#permission-checks-on-injected-commands) · [settings-reference#disableskillshellexecution](https://code.claude.com/docs/en/settings-reference#disableskillshellexecution) · [changelog 2.1.271](https://code.claude.com/docs/en/changelog) · [changelog 2.1.290・2.1.299（リファレンス未掲載）](https://code.claude.com/docs/en/changelog)
+</div>
+
+<span id="ch29-preshell" />
+
+## `PreSkillShellCommand` フック: 注入コマンドの記録と禁止
+
+Skill やコマンドを読み込むときに動くシェルコマンドの直前に動くフックです（v2.1.332 以降）。入力と他のイベントは [Hooks](/claude-code-deep-dive/ja/extensions/hooks/) で扱います。
+
+```json title=".claude/settings.json"
+{
+  "hooks": {
+    "PreSkillShellCommand": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/block-rm.sh",
+            "args": [],
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+- 権限の確認を通ったコマンドにだけ動き、`bypassPermissions` でも動きます。止めることはできますが、承認や書き換えはできません。
+- 使えるのは、async でない `command`・`http`・`mcp_tool` です。`prompt`・`agent` のフックは実行できず、一致したコマンドを止めます。
+- 設定ファイルかプラグインに定義します。Skill 自身の frontmatter に書いても、最初の読み込みなどには効きません。
+- 失敗や時間切れで止めるには `"onFailure": "block"` を付けます。付けないとコマンドは動きます。
+- auto mode で承認が要るコマンドは後から Claude のツール呼び出しになり、`PreToolUse` が動きます。両方のイベントに同じスクリプトを置きます。
+
+| フックの結果                                                       | 動作                                                                                                          |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| 終了コード 0、`permissionDecision: "allow"`                        | 他のフックが止めなければ動く                                                                                  |
+| 終了コード 2、`"deny"`、最上位の `decision: "block"`               | 動かない。Skill は読み込まれ、Claude には出力の代わりに `[not run: blocked by hook: <reason>]` が渡る          |
+| `"ask"`・`"defer"`、`updatedInput`                                 | `"deny"` と同じく止める                                                                                       |
+| `continue: false`                                                  | Skill の呼び出しが `Operation stopped by hook: <stopReason>` で失敗し、注入コマンドは 1 つも動かない          |
+
+古いバージョンは、設定ファイルにあるこのイベントを無視し、対話の開始時に警告を出します。
+
+<div class="src">
+  出典: [hooks#preskillshellcommand](https://code.claude.com/docs/en/hooks#preskillshellcommand) · [#preskillshellcommand-decision-control](https://code.claude.com/docs/en/hooks#preskillshellcommand-decision-control)
 </div>
 
 <span id="ch29-allowed-tools" />
@@ -288,21 +380,22 @@ allowed-tools: Bash(git add *) Bash(git commit *) Bash(git status *)
 ---
 ```
 
-- 付与は Skill を呼び出したターンだけ有効で、次のメッセージで解除されます。本文は文脈に残っても、許可は残りません。再び呼べば再適用されます。
+- メイン会話での付与は、呼び出したターンが終わった後、次のメッセージを送ると解除されます。本文は文脈に残っても、許可は残りません。再び呼べば再適用されます。
 - ツールを制限はしません。一覧に無いツールは通常の権限設定に従います。セッション全体で許可するなら allow ルールを使います。
 - deny と ask のルールは `allowed-tools` より優先します。
-- `disallowed-tools`（2.1.152）は、Skill が有効な間ツールプールから外し、次のメッセージで解除されます。全体で止めるなら deny ルールを使います。
-- `${CLAUDE_SKILL_DIR}`・`${CLAUDE_PROJECT_DIR}` は `allowed-tools` の Bash ルールでも置換されます。本文と同じ変数を使えば、同梱スクリプトを確認なしで実行できます。
+- auto mode では、`allowed-tools` にある Bash・PowerShell のコマンドも classifier が止めることがあります。
+- `disallowed-tools`（2.1.152）は、呼び出したターンの残りで、書いたツールの呼び出しを拒否します。全体で止めるなら deny ルールを使います。
+- `${CLAUDE_SKILL_DIR}`・`${CLAUDE_PROJECT_DIR}` は `allowed-tools` の Bash ルールでも置換されます。プラグインの Skill では `${CLAUDE_PLUGIN_ROOT}`・`${CLAUDE_PLUGIN_DATA}` も置換されます。本文と同じ変数を使えば、同梱スクリプトを確認なしで実行できます。
 
 ### 信頼モデル
 
 - **ワークスペースの信頼は `allowed-tools` を止めません。**&#x4E00;度も信頼していないフォルダの `-p` でも、プロジェクトの Skill の付与が効きます（[実機検証: init への出現と実行](/claude-code-deep-dive/ja/extensions/skills/#ch29-lab)）。リポジトリの Skill は実行前に中身を確認します。
-- `allowManagedPermissionRulesOnly`（managed、v2.1.282 以降）は、project・personal・`--add-dir` の Skill などの `allowed-tools` を無視します。無視した Skill は `/status` に出ます。managed とバンドルの Skill は付与を保ちます。
+- `allowManagedPermissionRulesOnly`（managed、v2.1.282 以降）は、project・personal・`--add-dir`・同期の Skill などの `allowed-tools` を無視します。マーケットプレイスのプラグインも、除外された入手元を除いて対象です（v2.1.284 以降）。無視した Skill は `/status` に出ます。managed とバンドルの Skill は付与を保ちます。
 - `strictPluginOnlyCustomization` が `hooks` を含むと、`hooks` を宣言した personal・project の Skill は `allowed-tools` を失い、フックも動きません（2.1.304）。
 - 修正の履歴: 対話ツール（`AskUserQuestion` など）を `allowed-tools` に入れると空の回答で自動許可された問題（2.1.69）、managed の ask ルールを `allowed-tools` が迂回できた問題（2.1.74）。
 
 <div class="src">
-  出典: [skills#pre-approve-tools-for-a-skill](https://code.claude.com/docs/en/skills#pre-approve-tools-for-a-skill) · [settings-reference#allowmanagedpermissionrulesonly](https://code.claude.com/docs/en/settings-reference#allowmanagedpermissionrulesonly) · [changelog 2.1.152・2.1.304](https://code.claude.com/docs/en/changelog) · [changelog 2.1.69・2.1.74（リファレンス未掲載）](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.321
+  出典: [skills#pre-approve-tools-for-a-skill](https://code.claude.com/docs/en/skills#pre-approve-tools-for-a-skill) · [settings-reference#allowmanagedpermissionrulesonly](https://code.claude.com/docs/en/settings-reference#allowmanagedpermissionrulesonly) · [changelog 2.1.152・2.1.304](https://code.claude.com/docs/en/changelog) · [changelog 2.1.69・2.1.74（リファレンス未掲載）](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354
 </div>
 
 <span id="ch29-fork" />
@@ -334,8 +427,8 @@ stream-json では、`/<skill>` をプロンプトにしたフォークのメッ
 - `agent` の型（`Explore`・`Plan`・`general-purpose`・`.claude/agents/` のカスタム。既定 `general-purpose`）で新しいサブエージェントを起動し、Skill の内容をプロンプトとして渡します。
 - 名前と違い、会話のフォークではありません。履歴は渡らないので、指示だけで完結させます。タスクの無い参照用の Skill には向きません。
 - 既定でバックグラウンド実行です（2.1.218 以降）。`background: false` で、呼び出したターンで待ちます。
-- 常に待つ場合: `-p` と Agent SDK、`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`、同じ Skill の実行中の再呼び出し、session-scoped scheduled task からの起動。dynamic workflow のエージェントも結果を受け取ります（v2.1.295 以降）。
-- バックグラウンドのフォークは、バックグラウンドのサブエージェント用の狭いツールセットで動きます。編集はチェックポイントの外で、`/rewind` では戻りません。
+- 常に待つ場合: VS Code 拡張のチャットパネル、`-p` と Agent SDK、`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`、同じ Skill の実行中の再呼び出し、session-scoped scheduled task からの起動。dynamic workflow のエージェントも結果を受け取ります（v2.1.295 以降）。
+- バックグラウンドのフォークは、バックグラウンドのサブエージェント用の狭いツールセットで動きます。外れるツールが要るなら `background: false` にします。編集はチェックポイントの外で、`/rewind` では戻りません。
 - `Explore`・`Plan` は CLAUDE.md と git status なしで始まります。
 
 <div class="src">
@@ -355,11 +448,11 @@ hooks:
     - matcher: "Bash"
       hooks:
         - type: command
-          command: "./scripts/security-check.sh"
+          command: '"${CLAUDE_PROJECT_DIR}"/scripts/security-check.sh'
 ---
 ```
 
-- 呼び出し時に登録され、後のターンも含めセッションの終わりまで動きます（サブエージェントのフックは実行中だけ）。`once: true` は最初の成功後に外れ、Skill の frontmatter でだけ有効です。
+- 呼び出し時に登録され、後のターンも含めセッションの終わりまで動きます（サブエージェントのフックは実行中だけ）。終了、`/clear`、別のセッションの `/resume` で外れます。`once: true` は最初の成功後に外れ、Skill の frontmatter でだけ有効です。
 - プロジェクトの Skill のフックは、未信頼フォルダの `-p` でも呼び出し時に登録されます。
 - Skill 自身の `UserPromptSubmit` フックは、呼び出したプロンプトの次から動きます（2.1.299）。
 - 出どころごとの上限と plugin-only ロックは [Hooks](/claude-code-deep-dive/ja/extensions/hooks/#ch28-frontmatter-env) を参照してください。
@@ -408,10 +501,10 @@ hooks:
 
 - Skill ごとのコンテキストコストと使用頻度を示し、一度も呼ばれていない Skill と止める場所、最近使っていないプラグインを挙げます。
 - バンドルと Enterprise の Skill は対象外です。対話では `/plugin` の **Stats** タブに、`-p` ではテキストで出ます。
-- feature flag の取得が必要で、Remote Control からは使えません。2.1.261 で追加されました（changelog）。
+- feature flag の取得が必要です。Remote Control からは `Skill usage reports are not available on this connection.` と返ります。
 
 :::danger[食い違い]
-skills ページと commands ページは、`/skill-doctor` を「v2.1.252 以降」と記載しています。
+`/skill-doctor` の開始版: skills ページと commands ページは v2.1.252 以降、changelog は 2.1.261 で追加と記載。
 :::
 
 <div class="src">
@@ -423,11 +516,11 @@ skills ページと commands ページは、`/skill-doctor` を「v2.1.252 以�
 ## ライブリロードと `skillOverrides`
 
 - `~/.claude/skills/`、プロジェクトの `.claude/skills/`、`--add-dir` の `.claude/skills/` を監視し、追加・編集・削除をセッション中に反映します（bare mode を除く）。
-- 起動後に作ったトップレベルの skills ディレクトリは監視されません。`/reload-skills` を実行し、その後の変更のたびに再実行します。`/reload-skills` は Skill とコマンドのディレクトリを再走査し、増減の数を報告します。
-- 監視の対象は `SKILL.md` の内容だけです。プラグインを兼ねる Skill フォルダの `hooks/`・`.mcp.json`・`agents/`・`output-styles/` には `/reload-plugins` が要ります。`--add-dir` の `commands/`・`agents/` は再起動が要ります。
+- 新しい Skill が現れなければ `/reload-skills` を実行します。Skill とコマンドのディレクトリを再走査し、増減の数を報告します。
+- 監視の対象は `SKILL.md` の内容だけです。プラグインを兼ねる Skill フォルダの `hooks/`・`.mcp.json`・`agents/`・`output-styles/` には `/reload-plugins` が要ります（自分で再読み込みする [mod](/claude-code-deep-dive/ja/extensions/mods/) のモジュールを除く）。`--add-dir` の `commands/`・`agents/` は再起動が要ります。
 - `SessionStart` フックが `reloadSkills: true` を返すと、Skill のディレクトリを再走査します（2.1.152）。
 - 2.1.304 以降、圧縮の後は Skill の一覧を送り直し、`/reload-skills` は新規と変更分だけを送ります。
-- `skillOverrides` の別名（`/doctor` の `checkup` など）のキーは、managed と `--settings` でだけ効き、絞る方向にだけ働きます。
+- `skillOverrides` の別名（`/doctor` の `checkup` など）のキーは、managed と `--settings` でだけ効き、絞る方向にだけ働きます（v2.1.260 以降）。
 
 | 値                      | Claude への一覧 | `/` メニュー |
 | ----------------------- | --------------- | ------------ |
@@ -446,10 +539,21 @@ skills ページと commands ページは、`/skill-doctor` を「v2.1.252 以�
 ```
 
 - `/skills` で <kbd>Space</kbd> か <kbd>Enter</kbd> で切り替え、<kbd>Esc</kbd> で `.claude/settings.local.json` に保存します（`"user-invocable-only"` のメニュー表記は `user-only`）。
-- 書かれていない Skill は `"on"` です。`"off"` は Remote Control と Agent SDK のコマンド一覧からも隠れ、正式名で呼ぶと `skillOverrides` のエラーになります。プラグインの Skill には効きません。
+- 書かれていない Skill は `"on"` です。`"off"` は Remote Control と Agent SDK のコマンド一覧からも隠れ、正式名で呼ぶと `skillOverrides` のエラーになります。マーケットプレイスのプラグインの Skill には効きません。
+- `/skills` で切り替えられないのは、プラグインの Skill、`disable-model-invocation: true` の Skill、managed か `--settings` に `skillOverrides` がある Skill です。
+
+### Skill を外す
+
+| 出どころ             | 外し方                                                                           |
+| -------------------- | -------------------------------------------------------------------------------- |
+| Personal・Project    | Skill のディレクトリを削除する                                                   |
+| Enterprise           | 管理者が managed settings ディレクトリの `.claude/skills/` から削除する          |
+| プラグイン           | プラグインを無効にするか、アンインストールする                                   |
+| claude.ai からの同期 | claude.ai でオフにして再起動する。ファイルだけ消しても次の同期で戻る             |
+| バンドル             | `disableBundledSkills` で全部を外すか、`skillOverrides` で個別に `"off"` にする  |
 
 <div class="src">
-  出典: [skills#live-change-detection](https://code.claude.com/docs/en/skills#live-change-detection) · [#override-skill-visibility-from-settings](https://code.claude.com/docs/en/skills#override-skill-visibility-from-settings) · [commands#all-commands](https://code.claude.com/docs/en/commands#all-commands) · [changelog 2.1.152](https://code.claude.com/docs/en/changelog) · [changelog 2.1.304（リファレンス未掲載）](https://code.claude.com/docs/en/changelog)
+  出典: [skills#live-change-detection](https://code.claude.com/docs/en/skills#live-change-detection) · [#override-skill-visibility-from-settings](https://code.claude.com/docs/en/skills#override-skill-visibility-from-settings) · [#remove-a-skill](https://code.claude.com/docs/en/skills#remove-a-skill) · [commands#all-commands](https://code.claude.com/docs/en/commands#all-commands) · [changelog 2.1.152](https://code.claude.com/docs/en/changelog) · [changelog 2.1.304（リファレンス未掲載）](https://code.claude.com/docs/en/changelog)
 </div>
 
 <span id="ch29-permissions" />
@@ -475,7 +579,7 @@ Skill(deploy *)
 | `Skill(deploy:deploy)`             | 同期した Skill                                  |
 | パラメータ形 `Skill(skill:deploy)` | 別名・表示名を含む、どの名前での呼び出しも      |
 
-allow ルールは、Skill 自身の名前と呼び出しに使った名前にだけ一致します。同期した Skill は `Skill(anthropic-skills:pdf)` か `Skill(anthropic-skills *)` で許可します。
+allow ルールは、Skill 自身の名前と呼び出しに使った名前にだけ一致します。同期した Skill は `Skill(anthropic-skills:pdf)` か `Skill(anthropic-skills *)` で許可します。`Skill(anthropic *)` は `anthropic-skills:pdf` に一致しません。MCP サーバーの Skill は `Skill(mcp__<server>__*)` で書きます。
 
 | スイッチ                                                       | 効果                                                                                                            |
 | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
@@ -491,11 +595,66 @@ allow ルールは、Skill 自身の名前と呼び出しに使った名前に�
   出典: [skills#restrict-claude’s-skill-access](https://code.claude.com/docs/en/skills#restrict-claude’s-skill-access) · [settings-reference#disablebundledskills](https://code.claude.com/docs/en/settings-reference#disablebundledskills) · [#strictpluginonlycustomization-skills](https://code.claude.com/docs/en/settings-reference#strictpluginonlycustomization-skills) · [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · [env-vars](https://code.claude.com/docs/en/env-vars) · [changelog 2.1.139・2.1.260](https://code.claude.com/docs/en/changelog)
 </div>
 
+<span id="ch29-mcp" />
+
+## MCP サーバーが提供する Skill
+
+[MCP サーバーの Skill](/claude-code-deep-dive/ja/extensions/mcp/#ch30-skills) は `<server>:<skill>` の名前で並びます（v2.1.331 以降。claude.ai コネクタの Skill は v2.1.347 以降）。内容はサーバーが渡すので、次の機能は使えません。
+
+- frontmatter の `allowed-tools`・`disallowed-tools`・`hooks`・`model`・`effort`・`context`・`agent`・`background`・`shell`・`paths`・`metadata`
+- `!` コマンドと `@` のファイル参照
+- `${CLAUDE_PROJECT_DIR}` と `${CLAUDE_SESSION_ID}` の置換
+
+補助ファイルは、Claude がサーバーの MCP リソースとして読みます。
+
+<div class="src">
+  出典: [skills#skills-from-mcp-servers](https://code.claude.com/docs/en/skills#skills-from-mcp-servers) · [#features-claude-code-ignores-in-mcp-skills](https://code.claude.com/docs/en/skills#features-claude-code-ignores-in-mcp-skills)
+</div>
+
+<span id="ch29-commit-checks" />
+
+## アプリの起動手順の記録と、コミット前の確認
+
+### `/run`・`/verify`・`/run-skill-generator`
+
+- `/run` はアプリを起動して操作し、`/verify` は変更の動作をアプリで確かめます。どちらも、起動方法をプロジェクトの種類と README などから推測します。
+- `/run-skill-generator` は、クリーンな環境で起動できた手順を `.claude/skills/run-<name>/` に記録します。以後の `/run`・`/verify` は記録に従います。
+- `/verify` も、記録が無いまま起動できたときは手順を `.claude/skills/verify/SKILL.md` に書きます。リポジトリのルートにある場合は、バンドルの `/verify` を置き換えます。
+
+### コミットの直前に動く Skill（v2.1.286 以降）
+
+`verify` か `simplify` という名前の Skill があると、Claude はコミットの直前に実行するよう指示されます。ドキュメントとテストだけの変更は除きます。条件は、セッションの開始時に次をすべて満たすことです。
+
+- Enterprise・Personal・Project の Skill か、同じ名前の `.claude/commands/` のファイルである（バンドル、プラグイン、claude.ai の Skill は対象外）
+- Claude が呼び出せる（`disable-model-invocation: true` などで止めていない）
+- `includeGitInstructions` をオフにしていない
+
+<div class="src">
+  出典: [skills#run-and-verify-your-app](https://code.claude.com/docs/en/skills#run-and-verify-your-app) · [#run-your-checks-before-each-commit](https://code.claude.com/docs/en/skills#run-your-checks-before-each-commit)
+</div>
+
+<span id="ch29-eval" />
+
+## Skill の評価: 有無を比べる
+
+公式ドキュメントは、Skill が呼ばれるべきプロンプトで呼ばれるかと、出力が期待どおりかを、分けて測るよう勧めています。同じプロンプトを、Skill がある新しいセッションと無い新しいセッションで動かして比べます。
+
+| 対象                  | Skill なしの実行                                      | 自動化                                                                                              |
+| --------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Personal・Project     | `skillOverrides` で `"off"` にする                    | `skill-creator` プラグイン。`evals/evals.json` のケースをサブエージェントで動かし、採点して比べる   |
+| プラグインの Skill    | `claude plugin eval` がプラグインなしでも繰り返す     | `claude plugin eval`。採点が基準を下回ると 0 以外で終わるので、CI で使える                          |
+
+`skill-creator` は、バージョン同士の比較と、`description` の改善案も出します。端末では `/plugin install skill-creator@claude-plugins-official` で入れます。`claude plugin eval` と評価ファイルの形式は互換ではありません。
+
+<div class="src">
+  出典: [skills#evaluate-and-iterate-on-a-skill](https://code.claude.com/docs/en/skills#evaluate-and-iterate-on-a-skill) · [#run-evals-with-skill-creator](https://code.claude.com/docs/en/skills#run-evals-with-skill-creator) · [plugin-evals](https://code.claude.com/docs/en/plugin-evals)
+</div>
+
 <span id="ch29-lab" />
 
 ## 実機検証: init への出現と実行
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p '/lab-echo banana split'
 ECHO banana split / FIRST banana / DYN injected-42
 
@@ -510,7 +669,7 @@ DENIED
 
 | 確認したこと                       | 結果                                                                                                                                                                                               |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| init への出現                      | プロジェクトの Skill が `skills` と `slash_commands` の先頭に並ぶ。`disable-model-invocation: true` でも載る。バンドル 19 件は [スラッシュコマンド完全ガイド](/claude-code-deep-dive/ja/operation/commands/#ch12-headless) |
+| init への出現                      | プロジェクトの Skill が `skills` と `slash_commands` の先頭に並ぶ。`disable-model-invocation: true` でも載る。バンドル 20 件が続く。全件は [スラッシュコマンド完全ガイド](/claude-code-deep-dive/ja/operation/commands/#ch12-headless) |
 | `--disable-slash-commands`         | `skills`・`slash_commands` が空配列になり、`terminal_slash_commands` のキー自体が出ない                                                                                                            |
 | 置換（`/lab-args 42 "feature x"`） | `A0=[42] A1=[feature x] A2=[$2] ISSUE=[42] BRANCH=[feature x] EXTRA=[] PRICE=[$1.00] EFF=[medium]`。未指定の `$2` は残り、`$extra` は空、`\$1.00` は `$1.00`                                       |
 | `!` の注入                         | モデルに渡る前に `injected-42` へ置換された                                                                                                                                                        |
@@ -520,5 +679,5 @@ DENIED
 | 読み込み元（`--debug`）            | `managed=/Library/Application Support/ClaudeCode/.claude/skills, user=~/.claude/skills, project=[<PROJECT>/.claude/skills]`（macOS）                                                               |
 
 <div class="src">
-  出典: [skills#pre-approve-tools-for-a-skill](https://code.claude.com/docs/en/skills#pre-approve-tools-for-a-skill) · [#available-string-substitutions](https://code.claude.com/docs/en/skills#available-string-substitutions) · [headless](https://code.claude.com/docs/en/headless) · 実機確認 2.1.321
+  出典: [skills#pre-approve-tools-for-a-skill](https://code.claude.com/docs/en/skills#pre-approve-tools-for-a-skill) · [#available-string-substitutions](https://code.claude.com/docs/en/skills#available-string-substitutions) · [headless](https://code.claude.com/docs/en/headless) · 実機確認 2.1.354
 </div>
