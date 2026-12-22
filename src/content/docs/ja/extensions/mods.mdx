@@ -92,7 +92,7 @@ export function register(on) {
 - モジュールは ES module（`.js`・`.ts`・`.jsx`・`.tsx` など）で、`register(on, options)` を export します。`options` は `userConfig` の値です。
 - `e` は凍結されたデータです。変えるときは複製を `next` に渡します。
 - `next(e)` はミドルウェアの次段です。呼ばずに値を返すと、その場で応答したことになります。
-- matcher は値・配列・正規表現で絞ります。`'*'` は telemetry 以外の全イベントです。
+- matcher は値・配列・正規表現で絞ります。`'*'` はほとんどのイベントに一致し、telemetry のイベントには一致しません。
 - 他の Mod のペインやボタンに届くフックには、matcher に `{ plugin: '*' }` を書きます（v2.1.323 以降）。
 
 <div class="src">
@@ -146,7 +146,7 @@ Mod は次の順に動きます。
 | `$.fs`                  | `read`・`write`・`list`・`stat`・`remove` ほか。1 ファイル 4 MiB。`read` は `offset`・`length` で分割可（v2.1.326 以降） |
 | `$.process`             | `run`（シェルなし、既定 30 秒、最大 10 分）・`spawn`・`open`（v2.1.336 以降）                                             |
 | `$.http`・`$.mcp`       | `fetch`（30 秒・リダイレクト 5 回・本文 4 MiB）・`stream`。`call`・`connect`                                              |
-| `$.store`・`$.state`    | 端末に残る KV（合計 4 MiB）、セッションが終わるか `/clear` まで残るリアクティブな状態                                     |
+| `$.store`・`$.state`    | 端末に残る KV（合計 4 MiB）、セッションが終わるか `/clear`・`/resume`・`/branch` まで残るリアクティブな状態                                     |
 | `$.settings`・`$.env`   | 設定の `read`、環境変数の `get`・`set`                                                                                    |
 | `$.clock`               | `every`・`after`・`now`・`sleep`                                                                                          |
 | `$.theme`               | `set`・`clear`（v2.1.319 以降）                                                                                           |
@@ -156,7 +156,7 @@ Mod は次の順に動きます。
 
 | 対象                                    | 実行時間の上限                                     |
 | --------------------------------------- | -------------------------------------------------- |
-| フック 1 回（`next` と API の待ちを除く） | 40 秒（v2.1.339 より前は 10 秒）                   |
+| フック 1 回（`next` と、`$.clock.sleep` 以外の API の待ちを除く） | 40 秒（v2.1.339 より前は 10 秒）                   |
 | `.catch`                                | 15 秒（v2.1.339 より前は 1 秒）                    |
 | `prompt.edit`                           | 50 ms                                              |
 | `ui.key`                                | 1 回のキー入力につき、全フックの合計で 50 ms       |
@@ -206,6 +206,7 @@ $ claude plugin validate ./lab-mod
 ✔ Validation passed
 
 $ claude plugin test ./lab-mod
+…
 tests/lab-mod.test.ts:
 (pass) /labtally counts tool calls [19.95ms]
 

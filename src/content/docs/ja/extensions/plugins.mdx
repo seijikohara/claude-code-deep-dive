@@ -325,7 +325,7 @@ MCPB サーバーの名前はバンドル側の `name` です。必須の `user_
 | ------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `--plugin-dir <path>`     | ディレクトリか `.zip`。フラグ 1 つにパス 1 つで、繰り返せる                                                    |
 | `--plugin-url <url>`      | 起動時に `.zip` を取得。空白区切りの URL を 1 つの引用符で渡せる。失敗してもプラグインなしで起動し、**Errors** タブに記録 |
-| `CLAUDE_CODE_PLUGIN_DIRS` | 絶対パスを `:`（Windows は `;`）区切り。相対パスは無視。project・local 設定からは設定できない（v2.1.280 以降） |
+| `CLAUDE_CODE_PLUGIN_DIRS` | 絶対パスか `~` で始まるパスを `:`（Windows は `;`）区切り。相対パスは無視。project・local 設定からは設定できない（v2.1.280 以降） |
 
 - `.claude-plugin/` もコンポーネントも無いフォルダを渡すと、直下で `.claude-plugin/plugin.json` を持つ子をそれぞれ読み込みます（v2.1.265 以降）。`.claude-plugin/` に `marketplace.json` だけがあっても同様で、その `marketplace.json` は読みません（v2.1.281 以降）。
 - ディレクトリはコピーせずにその場で読みます。対話セッションでは、子フォルダの追加と削除にも追従します。
@@ -340,7 +340,7 @@ $ claude plugin init my-tool
 
 - `~/.claude/skills/<name>/` か `.claude/skills/<name>/` に `.claude-plugin/plugin.json` があれば、インストールなしで毎セッション読み込みます。
 - ルートの `SKILL.md` は個人の Skill として `/my-tool` になります。`skills/` 配下は `/my-tool:example` です。
-- プロジェクト側は、そのフォルダ自体の workspace trust が必要です。primary working directory だけを見て、親ディレクトリは探しません。MCP はサーバーごとに承認され、MCPB、モニター、プラグインの外のファイルから起動する MCP サーバーは読み込まれません。
+- プロジェクト側は、そのフォルダ自体の workspace trust が必要です。primary working directory だけを見て、親ディレクトリは探しません。MCP はサーバーごとに承認され、MCPB、モニター、プラグインの外のファイルで宣言した MCP サーバーは読み込まれません。
 - `strictPluginOnlyCustomization`、`skills-dir` を含まない `strictKnownMarketplaces`、`skills-dir` を含む `blockedMarketplaces` のどれかがあると、エラー表示なしで読み込まれません。
 - `~/.claude/plugins` の中と、`--plugin-dir` で渡したプラグインの中の `.claude/skills` は読み込まれません（それぞれ 2.1.321、2.1.325 から）。
 - managed の `disableSideloadFlags` は、`--plugin-dir`・`--plugin-url`・`CLAUDE_CODE_PLUGIN_DIRS` を起動時に拒否します。
@@ -424,7 +424,7 @@ N plugin MCP servers · N plugin LSP servers
 
 | ソース      | 場所と効き方（下ほど優先）                                      |
 | ----------- | --------------------------------------------------------------- |
-| `--add-dir` | 渡したディレクトリの `settings.json` と `settings.local.json`。`true` だけが効く。対話ターミナルではそのフォルダの信頼の保存が必要（v2.1.319 以降） |
+| `--add-dir` | 渡したディレクトリの `settings.json` と `settings.local.json`。対話ターミナルでは、`true` が効くにはそのフォルダの信頼の保存が必要（v2.1.319 以降） |
 | user        | `~/.claude/settings.json`                                       |
 | project     | `.claude/settings.json`                                         |
 | local       | `.claude/settings.local.json`                                   |
@@ -475,7 +475,7 @@ manifest の `version`、エントリの `version` の順に使います。ど�
 - 版が同じなら `claude plugin update` は `<name> is already at the latest version (<version>).` と表示します。
 
 * **インストール前の更新**: `name@marketplace` の指定では、その marketplace を先に更新します。名前だけの `claude plugin install` は何も更新しません。
-* **実行タイミング**: 対話セッションで最初のメッセージを送ると、最大 10 分後に自動更新が走ります。ディスク上のプラグインが更新され、`Plugin updated: <name> · Run /reload-plugins to apply` と出ます。
+* **実行タイミング**: 対話セッションで最初のメッセージを送ると、最大 10 分後に自動更新が走ります。ディスク上のプラグインが更新されます。実行中のセッションには `/reload-plugins` で反映します。
 * **有効かどうか**: `extraKnownMarketplaces` の `autoUpdate`、`/plugin` のトグル（`known_marketplaces.json`）、既定値の順です。既定で有効なのは公式（`knowledge-work-plugins`・`first-party-plugins` を除く）と claude.ai から追加したものです。自動更新されない managed のマーケットプレイスは、`/status` の Marketplace auto-update 行に理由付きで出ます。
 * **停止**: `DISABLE_UPDATES`・`DISABLE_AUTOUPDATER`・`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` で全体が止まります。`FORCE_AUTOUPDATE_PLUGINS=1` で再開します。エントリに `headersHelper` があるプラグインは対象外です。
 * **反映**: 実行中のセッションは旧版のパスを使い続けます。フック・MCP・LSP は `/reload-plugins` で切り替わり、モニターは再起動が必要です。
@@ -722,7 +722,7 @@ Per-component (rounded)
 * `prompt.md` の frontmatter: `runs`（3、1〜50）、`max_turns`（10、200 まで）、`timeout_seconds`（300、3600 まで）、`allowed_tools`、`model`、`env`（キーは `EVAL_[A-Z0-9_]*` のみ）など。未知のキーはエラーです。
 * grader は 6 種類です。`regex`・`tool_used`・`tool_order`・`file_exists` は無料で、`llm`（3 票中 2 票で PASS）と `baseline` は判定モデルを呼びます。コードで書く grader はありません。
 * 2 アームの実行では、`tool: Skill` の `tool_used`、プラグイン自身のサーバーへの `mock_calls`、`arm: with-only` の grader を採点から外します。`arm: both` で採点に戻せます。
-* 呼び出し回数の目安は、ケース × 回数 × 2 アームと、`llm`・`baseline` 1 つにつき 1 回あたり 3 回の判定です。すべて課金対象です。
+* 呼び出し回数の目安は、ケース × 回数 × 2 アームと、`llm`・`baseline` 1 つにつき 1 回あたり 3 回の判定です。どれもプランの使用量か API の請求に計上されます。
 * 判定モデルの既定値は、docs では「バックグラウンドタスク用のモデル」、`--help` では `haiku` です。
 
 <div class="src">
@@ -753,12 +753,12 @@ claude plugin eval . \
 
 - target はプラグインのディレクトリ、`prompt.md`・`case.yaml` の 1 ファイル、インストール済みの名前、`name@skills-dir`、`name@inline`（v2.1.349 以降）です。`--tag`・`--allow-tools`・`--disallow-tools`・`--json` より前に書きます。後ろに書くと、それらの値として読まれます。
 - `-j`（`--concurrency`）で同時に動かすセッションを 1〜8 で決めます（既定 1）。レート制限は共有です。
-- 実行中は確認を出しません。`allowed_tools` に書いた読み取り専用ツールだけが使えます。`Bash`・`Write`・`Edit`・`WebFetch` は `--allow-tools` で与え、Bash は OS サンドボックスの中で動きます。
+- 実行中は確認を出しません。`allowed_tools` に書いた読み取り専用ツールと、モックした MCP ツールは事前に許可されます。`Bash`・`Write`・`Edit`・`WebFetch`・`WebSearch` は `--allow-tools` で与え、Bash は OS サンドボックスの中で動きます。
 - 既定の `--mocks record` では、実際の MCP サーバーを起動せず、`evals/mocks/<server>/<tool>.md` が答えます。
 - 実行ごとに一時的な home・作業ディレクトリ・設定を使います。個人とプロジェクトの設定は読まず、managed のポリシーは効きます。
 - 初回は `Trust this plugin directory?` と尋ねます。CI では `--trust-plugin` を付けます。合格しても、安全性の審査にはなりません。
 - 結果は `results/<timestamp>/` の `aggregate-result.json`（`schemaVersion: 1`）と `report.html` です。claude.ai のサブスクリプションでサインインしていると、レポートを自分だけが見られる Artifact にもします。`--no-publish` で手元だけに残します。Claude Code のセッションから始めた実行は既定で手元だけに残り、`--publish-report` で Artifact にします。
-- 使わせないツールは、`--disallow-tools` かケースの `disallowed_tools` に書きます（v2.1.299 以降）。
+- 使わせないツールは、`--disallow-tools` かケースの `disallowed_tools` に書きます（v2.1.299 以降）。`allowed_tools` から `Agent` を省くだけでは、呼び出しは止まりません。
 
 <div class="src">
   出典: [plugin-evals#run-evals-in-ci](https://code.claude.com/docs/en/plugin-evals#run-evals-in-ci) · [#grant-tools](https://code.claude.com/docs/en/plugin-evals#grant-tools) · [#disallow-tools](https://code.claude.com/docs/en/plugin-evals#disallow-tools) · [#what-a-run-can-access](https://code.claude.com/docs/en/plugin-evals#what-a-run-can-access) · [plugins/cli-reference#plugin-eval](https://code.claude.com/docs/en/plugins/cli-reference#plugin-eval)

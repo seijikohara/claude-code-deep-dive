@@ -94,12 +94,12 @@ sidebar:
 - marketplace の clone では、プラグインのファイルを含む git submodule だけを取得します（v2.1.295 以降）。
 - `archive` は 256 MiB・120 秒・リダイレクト 5 回までです。展開後は 10 万エントリ、1 ファイル 512 MiB、合計 1 GiB、圧縮率 50 倍が上限です。
 
-* `command` は絶対パスを 1 行出力し、`timeout`（1〜600 秒、既定 60）以内に exit 0 します。利用者が承認したコマンドだけを、セッションごとに再実行します。
+* `command` は絶対パスを 1 行出力し、`timeout`（1〜600 秒、既定 60）以内に exit 0 します。インストールと更新の前に利用者へ承認を求め、その後はセッションごとに再実行します。公式か、ユーザー設定・`--settings`・managed で宣言したマーケットプレイスの `/plugin install <plugin>@<marketplace>` と、git アドレスの指定は、確認なしで実行して後から表示します（v2.1.339 以降）。
 * `mode` は `copy`（既定。256 MiB・2 万エントリまで）か `link`（Windows 不可）です。
 * managed の `disableCommandPluginSources` で `command` ソースを止められます。未設定なら `allowManagedHooksOnly` の値に従います。
 
 <div class="src">
-  出典: [plugins/marketplace-reference#plugin-sources](https://code.claude.com/docs/en/plugins/marketplace-reference#plugin-sources) · [#command-plugin-source](https://code.claude.com/docs/en/plugins/marketplace-reference#command-plugin-source) · [plugins/host-marketplace#stay-within-the-download-limits-for-hosted-files](https://code.claude.com/docs/en/plugins/host-marketplace#stay-within-the-download-limits-for-hosted-files)
+  出典: [plugins/marketplace-reference#plugin-sources](https://code.claude.com/docs/en/plugins/marketplace-reference#plugin-sources) · [#command-plugin-source](https://code.claude.com/docs/en/plugins/marketplace-reference#command-plugin-source) · [plugins/host-marketplace#stay-within-the-download-limits-for-hosted-files](https://code.claude.com/docs/en/plugins/host-marketplace#stay-within-the-download-limits-for-hosted-files) · [#how-users-accept-a-headershelper-command](https://code.claude.com/docs/en/plugins/host-marketplace#how-users-accept-a-headershelper-command)
 </div>
 
 <span id="ch32-marketplace-sources" />
@@ -189,10 +189,10 @@ sidebar:
 - managed で `true` にしたプラグインは、次のセッション開始時にインストールされ、利用者は無効化できません。`false` は全スコープで禁止し、一覧から隠します。
 - 公式マーケットプレイスは、そのプラグインを 1 つでも `true` にすれば登録されます。`extraKnownMarketplaces` への記載は不要です。
 - managed の `autoUpdate` があると、利用者の `/plugin` のトグルは拒否されます。changelog 2.1.331 は、2026 年 11 月 30 日以降のリリースで managed の `extraKnownMarketplaces` の自動更新を既定で有効にすると予告しています。止めるなら `"autoUpdate": false` を明示します。
-- 全体の自動更新は、managed の `env` の `DISABLE_AUTOUPDATER` で止めます。`command` ソースは対象外です。
+- 全体の自動更新は、managed の `env` の `DISABLE_AUTOUPDATER` で止めます。Claude Code 本体の更新も止まります。`command` ソースは対象外です。
 - `-p` と CI ではインストールが裏で走ります。`CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1` で最初のクエリ前に待ちます。
 
-* リポジトリの `.claude/settings.json` に書いた `extraKnownMarketplaces` は、そのフォルダの workspace trust を受け入れた後にだけ効きます。`-p` では、対話で信頼済みのフォルダに限ります。
+* リポジトリの `.claude/settings.json` に書いた `extraKnownMarketplaces` は、そのフォルダの workspace trust を受け入れた後にだけ効きます。`-p` では、対話で信頼済みのフォルダか、`~/.claude.json` で `hasTrustDialogAccepted` を設定したフォルダに限ります。
 * 別名は、`extraKnownMarketplaces` が `additionalMarketplaces`、`strictKnownMarketplaces` が `allowedMarketplaces` です（v2.1.232 以降）。配布経路は [管理設定](/claude-code-deep-dive/ja/enterprise/managed-settings/) で扱います。
 
 :::note[補足]
