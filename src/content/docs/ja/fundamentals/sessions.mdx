@@ -137,7 +137,7 @@ Error: Invalid session ID. Must be a valid UUID. → exit 1
 - **モデル**: 使っていたモデルで続けます（例外は [モデル選択](/claude-code-deep-dive/ja/fundamentals/models/)）。
 - **エージェント**: `--agent` か `agent` 設定で始めたセッションは、そのエージェントのツール制限とモデルを保ちます。元のディレクトリ（信頼済みの場合）、次に再開したディレクトリの順に定義を探し、見つからなければ既定のツールで警告付きで再開します。
 - **権限モード**: 経路によります（次の節）。
-- **有効な `/goal`**: 条件を引き継ぎ、ターン数・経過時間・トークン量はリセットします。
+- **有効な `/goal`**: 条件を引き継ぎ、ターン数と経過時間はリセットします。
 - **期限内のセッションスコープの予定タスク**。背景の Bash と monitor は戻りません。
 
 ### 復元されない
@@ -345,7 +345,7 @@ and contains the single word DONE; prove it by running cat
 done.txt, or stop after 4 turns
 ```
 
-Claude が done.txt を作って cat で示し、評価 1 回で達成した
+Claude が done.txt を作って cat で示し、次のターンを始めずに終わった
 
 ```text title="実測 2.1.354" frame="terminal"
 $ claude -p "/goal <8,500 文字の条件>"
@@ -360,11 +360,11 @@ Goal condition is limited to 8000 characters (got 8500)
 - **実測 2.1.354**: 4,500 文字の条件を受け付け、8,500 文字の条件を拒否した
   :::
 
-- 再開ではどの経路でも有効な goal を戻します（ピッカーは v2.1.239 以降）。達成済み・解除済みは戻りません。
+- 再開ではどの経路でも有効な goal を戻します（ピッカーは v2.1.239 以降）。達成済み・解除済みは戻りません。元のセッションが開いたままなら、`--fork-session` のコピーにも戻りません（2.1.349）。
 - フックと同じワークスペース信頼が必要です。`disableAllHooks: true` や managed の `allowManagedHooksOnly` では使えず、理由を表示します。
 
 <div class="src">
-  出典: [goal#set-a-goal](https://code.claude.com/docs/en/goal#set-a-goal) · [#run-non-interactively](https://code.claude.com/docs/en/goal#run-non-interactively) · [#requirements](https://code.claude.com/docs/en/goal#requirements) · [#when-a-goal-ends-at-a-limit-in-its-condition](https://code.claude.com/docs/en/goal#when-a-goal-ends-at-a-limit-in-its-condition) · [changelog 2.1.354](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354
+  出典: [goal#set-a-goal](https://code.claude.com/docs/en/goal#set-a-goal) · [#run-non-interactively](https://code.claude.com/docs/en/goal#run-non-interactively) · [#requirements](https://code.claude.com/docs/en/goal#requirements) · [#when-a-goal-ends-at-a-limit-in-its-condition](https://code.claude.com/docs/en/goal#when-a-goal-ends-at-a-limit-in-its-condition) · [changelog 2.1.349, 2.1.354](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354
 </div>
 
 <span id="ch07-goal-internals" />
@@ -384,9 +384,9 @@ Goal condition is limited to 8000 characters (got 8500)
 - それ以外のエラーでは goal を残します。v2.1.269 以降の対話セッションでは、一時的なエラーは `Goal still active` で 3 回まで再試行し、rate limit・利用上限・フックが終えたターンは `Goal paused` で止まります。
 
 ```text title="実測 2.1.354" frame="terminal"
-（トランスクリプトの isMeta ユーザーメッセージ）
+（別の実行のトランスクリプトの isMeta ユーザーメッセージ）
 A session-scoped Stop hook is now active with condition:
-"the file done.txt exists … or stop after 4 turns". Briefly
+"the file other.txt exists, or stop after 4 turns". Briefly
 acknowledge the goal, then immediately start (or continue)
 working toward it — … The hook will block stopping until
 the condition holds. It auto-clears once the condition is
