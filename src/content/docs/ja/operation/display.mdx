@@ -167,7 +167,7 @@ set -as terminal-features 'xterm*:extkeys'
 ```
 
 - 3 フィールドとも任意です。`base` は 6 つの組み込み（既定 `dark`）から選び、`overrides` に無いトークンは `base` の色になります。色は `#rrggbb` `#rgb` `rgb(r,g,b)` `ansi256(n)` `ansi:<name>` で、不正な値は無視されます。
-- `~/.claude/themes/` を監視して再読み込みします。起動時にフォルダが無かった場合だけ、初回作成後に 1 回再起動します。
+- `~/.claude/themes/` を監視して再読み込みします。最初のテーマファイルが `/theme` に出ないときは、1 回再起動します。
 - トークンは文字、状態、入力欄とモード（`planMode` `bashBorder` など）、diff、フルスクリーン用背景、使用量メーター、shimmer、`<color>_FOR_SUBAGENTS_ONLY`、`rainbow_<color>` の群に分かれます。
 
 <div class="src">
@@ -217,8 +217,8 @@ set -as terminal-features 'xterm*:extkeys'
 - **changelog 2.1.208**: 「Added screen reader mode」
   :::
 
-- 罫線・色だけの合図・再描画をやめ、表は `Header: value`、diff は行頭の `+`/`-` で読みます。返答の見出しと引用も種類を告げます（2.1.347）。
-- 各行の先頭にラベルが付きます: `you:` `claude:` `thinking:` `tool:` `tool error:` `error:` `warning:` `Permission Required:`、終了時の `Cost:`。端末の検索でラベルへ移れます。
+- 罫線・色だけの合図・変わっていない内容の再描画をやめ、表は `Header: value`、diff は行頭の `+`/`-` で読みます。返答の見出しと引用も種類を告げます（2.1.347）。
+- 各メッセージの先頭にラベルが付きます: `you:` `claude:` `thinking:` `tool:` `tool error:` `error:` `warning:` `Permission Required:`、終了時の `Cost:`。端末の検索でラベルへ移れます。
 - メニューは番号付きの一覧と `Select with numbers` になり、`/effort` のスライダーも一覧になります。yes/no は `y`/`n` を入力します。
 - 権限プロンプトでは、選択肢を選んで <kbd>Tab</kbd> を押すとメモを付けられます（2.1.348）。`/` と `@` は候補の数を告げ、<kbd>↑</kbd>/<kbd>↓</kbd> で選びます（2.1.345・2.1.347）。
 - <kbd>Ctrl</kbd>+<kbd>W</kbd> などで語や行を消すと、消した文字を告げます。

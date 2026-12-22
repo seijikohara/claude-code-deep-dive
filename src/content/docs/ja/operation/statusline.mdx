@@ -98,7 +98,7 @@ sidebar:
 | `worktree.*`\* | worktree セッション中だけ。`name` `path` `branch` `original_cwd` `original_branch`。Hook で作った worktree では `branch` と `original_branch` が欠ける |
 
 - `rate_limits` は Pro・Max・Ultra か、支出上限を課す apps gateway の背後だけで、最初の応答のあとに出ます。窓ごとに独立して欠け、`resets_at` を過ぎた窓は消えます。
-- `spend_limit.used_percentage` は 100 を超え得ます。`used_usd`・`limit_usd`・`period`（`daily`/`weekly`/`monthly`）は約 5 分ごとの別リクエストで届くため、遅れて現れます（双方 v2.1.284 以降）。
+- `spend_limit.used_percentage` は 100 を超え得ます。`used_usd`・`limit_usd`・`period`（`daily`/`weekly`/`monthly`）は約 5 分ごとの別リクエストで届くため、遅れて現れます（Claude Code とゲートウェイの双方が v2.1.284 以降）。
 - `prompt_cache`（v2.1.251 以降）はメイン会話だけの統計で、サブエージェントを含みません。どのプロバイダでも動きます。フィールドは `warm` `caching_observed` `ttl` `expires_at` `requests` `misses` `expected_rebuilds` `hit_ratio` `cache_write_tokens` `miss_recache_tokens` `last_miss_at` `last_miss_cause` `miss_causes` `recache_tokens_if_cold` です。
 - ミスの定義は「キャッシュから読めた分の 5% 超かつ 2,000 トークン以上を再処理し、圧縮やツール結果のクリアで説明できないもの」です。原因名は `tools_changed`・`system_prompt_changed`・`ttl_expired_5m`・`likely_server_side` など（v2.1.260 以降）。`last_miss_cause` は `causes` の配列に加え、ツールの変化では `tools_added`・`tools_removed`、システムプロンプトの変化では `system_char_delta` を持ちます。キャッシュそのものは [コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/)。
 
