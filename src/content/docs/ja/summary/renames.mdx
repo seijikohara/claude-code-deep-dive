@@ -29,10 +29,10 @@ sidebar:
 | 2.1.345 | `/release-notes` を `/changelog` に改名 | `/release-notes` もエイリアスとして動く |
 | 2.1.347 | `/remote-control` の引数を、Claude へのメッセージに変更 | セッションの名前は `/rename` で付ける |
 | 2.1.349 | `/design-login`、`/design consent`、`/design revoke` を削除 | 単独版の Claude Design が終了したため不要。`/design-sync` はログインなしで動く（[Artifacts](/claude-code-deep-dive/ja/extensions/artifacts/)） |
-| 2027 年 1 月 | `/advisor` を非推奨 | 提供元ごとの日付まで動く（[Advisor](/claude-code-deep-dive/ja/fundamentals/advisor/)） |
+| 版の記載なし | `/advisor` を非推奨 | 2027-01-05 か 2027-01-20 に、提供元ごとに止まる。2.1.353 以降は `CLAUDE_CODE_ENABLE_DEPRECATED_ADVISOR=1` で使い続けられる（[Advisor](/claude-code-deep-dive/ja/fundamentals/advisor/)） |
 
 <div class="src">
-  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.3, 2.1.73, 2.1.77, 2.1.92, 2.1.105, 2.1.108, 2.1.118, 2.1.144, 2.1.147, 2.1.154, 2.1.198, 2.1.205, 2.1.212, 2.1.222, 2.1.223, 2.1.269, 2.1.281, 2.1.327, 2.1.332, 2.1.345, 2.1.347, 2.1.349 · [commands](https://code.claude.com/docs/en/commands)（Removed 行とエイリアスの記載）
+  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.3, 2.1.73, 2.1.77, 2.1.92, 2.1.105, 2.1.108, 2.1.118, 2.1.144, 2.1.147, 2.1.154, 2.1.198, 2.1.205, 2.1.212, 2.1.222, 2.1.223, 2.1.269, 2.1.281, 2.1.327, 2.1.332, 2.1.345, 2.1.347, 2.1.349 · [commands](https://code.claude.com/docs/en/commands)（Removed 行とエイリアスの記載） · [advisor](https://code.claude.com/docs/en/advisor)
 </div>
 
 <span id="ch66-tools-settings" />
@@ -79,6 +79,7 @@ sidebar:
 | 2.1.325 | `pluginDigests` を非推奨 | 無視される |
 | 版の記載なし | `disableArtifact` を非推奨 | `true` だけ有効。`enableArtifact` を使う |
 | 2026-12-07 | `feedbackDrafts` と `CLAUDE_CODE_SEND_FEEDBACK` を削除 | 対象の機能がない |
+| 2.1.108 | `ENABLE_PROMPT_CACHING_1H_BEDROCK` を非推奨 | `ENABLE_PROMPT_CACHING_1H` を使う |
 | 2.1.142 | `CLAUDE_CODE_ENABLE_OPUS_4_7_FAST_MODE` を削除 | 効果なし |
 | 2.1.160 | `CLAUDE_CODE_OPUS_4_6_FAST_MODE_OVERRIDE` を削除 | 効果なし |
 | 2.1.186 | `CLAUDE_CODE_CONNECT_TIMEOUT_MS` を削除 | 効果なし。`API_TIMEOUT_MS` を使う |
@@ -88,10 +89,9 @@ sidebar:
 | 2.1.283 | `CLAUDE_CODE_AUTO_BACKGROUND_WORKER_CHECKIN_SECONDS` を削除 | `CLAUDE_CODE_WORKER_CHECKIN_SCHEDULE` を使う |
 | 2.1.352 | `CLAUDE_CODE_ENABLE_XAA` を削除 | 対象の機能がない |
 | 版の記載なし | `ANTHROPIC_SMALL_FAST_MODEL` を非推奨 | `ANTHROPIC_DEFAULT_HAIKU_MODEL` を使う |
-| 版の記載なし | `ENABLE_PROMPT_CACHING_1H_BEDROCK` を非推奨 | `ENABLE_PROMPT_CACHING_1H` を使う |
 
 全件は [環境変数](/claude-code-deep-dive/ja/settings/env-vars/) と [設定キー早見表](/claude-code-deep-dive/ja/settings/settings-keys/) にあります。
 
 <div class="src">
-  出典: [env-vars#variables](https://code.claude.com/docs/en/env-vars#variables) · [settings-reference](https://code.claude.com/docs/en/settings-reference) · [changelog](https://code.claude.com/docs/en/changelog) 2.1.234, 2.1.257, 2.1.323, 2.1.325, 2.1.352
+  出典: [env-vars#variables](https://code.claude.com/docs/en/env-vars#variables) · [settings-reference](https://code.claude.com/docs/en/settings-reference) · [changelog](https://code.claude.com/docs/en/changelog) 2.1.108, 2.1.234, 2.1.257, 2.1.323, 2.1.325, 2.1.352
 </div>

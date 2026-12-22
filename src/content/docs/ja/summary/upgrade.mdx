@@ -1,11 +1,11 @@
 ---
 title: "アップグレードチェックリスト"
-description: "2.1.322 より前の版から 2.1.354 に上げるときに、スクリプト・設定・権限・監視・モデルの選択が影響を受ける変更を確認するリストです。2.1.292 以前から上げる場合の項目は、2 つ目の節に分けています。"
+description: "2.1.322 より前の版から 2.1.354 に上げるときに、スクリプト・設定・権限・監視・モデルの選択が影響を受ける変更を確認するリストです。2.1.321 より前から上げる場合に加わる項目は、2 つ目の節に分けています。"
 sidebar:
   order: 68
 ---
 
-2.1.322 より前の版から 2.1.354 に上げるときに、スクリプト・設定・権限・監視・モデルの選択が影響を受ける変更を確認するリストです。2.1.292 以前から上げる場合の項目は、2 つ目の節に分けています。
+2.1.322 より前の版から 2.1.354 に上げるときに、スクリプト・設定・権限・監視・モデルの選択が影響を受ける変更を確認するリストです。2.1.321 より前から上げる場合に加わる項目は、2 つ目の節に分けています。
 
 <span id="ch68-checklist" />
 
@@ -15,9 +15,10 @@ sidebar:
 
 | 日付（UTC） | 変更 | 対応 |
 | --- | --- | --- |
+| 2027-01-05 以降 | プロキシか独自の認証局を使う有料サブスクリプションで、一部の要求が `/v1/messages/` の下のパスへ送られる。独自の証明書か TLS 設定を使う Pro・Max・Ultra は 2.1.352 から | プロキシのルールを `/v1/messages` の前方一致にする（[ネットワークとゲートウェイ](/claude-code-deep-dive/ja/enterprise/network-gateways/)） |
 | 2027-01-05 | サブスクリプションと Console で Advisor が止まる | `/model` で強いモデルを 1 つ選ぶ。使い続けるには 2.1.353 以降で `CLAUDE_CODE_ENABLE_DEPRECATED_ADVISOR=1`（[Advisor](/claude-code-deep-dive/ja/fundamentals/advisor/)） |
 | 2027-01-20 | AWS Marketplace 経由の Enterprise と、2.1.353 以降の Claude Platform on AWS・Claude Models on Google Cloud で Advisor が止まる | 同上 |
-| 2027-01-21 | Team・Enterprise で MCP サーバーの Skill が既定で有効になる | 無効のままにするには管理設定で `disableDirectMcpSkills: true`（[MCP](/claude-code-deep-dive/ja/extensions/mcp/)） |
+| 2027-01-21 | Team・Enterprise で MCP サーバーの Skill が既定で有効になる | 無効のままにするには、管理設定の `disableDirectMcpSkills: true` に加え、Owner がコネクタの **Skills over MCP** で **Keep disabled** を選ぶ。HIPAA・ゼロデータ保持などの設定がある組織は無効のまま（[MCP](/claude-code-deep-dive/ja/extensions/mcp/)） |
 | 2027-02-16 18:00 | auto mode の検査はサーバー側だけになる。`CLAUDE_CODE_AUTO_MODE_SERVER=0` はクラウドセッション以外で無視される | 全台を 2.1.345 以降に上げる。ゲートウェイは `anthropic-beta` ヘッダー、`safeguards` フィールド、応答の `safeguard_results` を変更せずに通す（[Auto mode](/claude-code-deep-dive/ja/settings/auto-mode/)） |
 
 サーバー側の検査を受けられないセッションでは、2027-02-16 以降、auto mode が検査する操作は確認になり、`-p` では拒否されます。
@@ -26,10 +27,11 @@ sidebar:
 
 - 2.1.354: 保存済みの Opus 5.5・Sonnet 5.5 の選択は 5.6 に移る。戻すには `/model claude-opus-5-5`。設定ファイルに書いたモデル ID は変わらない（[モデル選択](/claude-code-deep-dive/ja/fundamentals/models/)）
 - 2.1.354: 5.6 の effort は medium で始まる。5.5 用に保存した effort と自動圧縮ウィンドウは、`/effort` と `/autocompact` で設定し直す（[Effort と思考](/claude-code-deep-dive/ja/fundamentals/effort/)）
+- 2.1.354（破壊的変更）: `CLAUDE_CODE_EXTRA_BODY` で thinking を `disabled` か `between_tools` にしていると、Sonnet 5.6 はエラーになる。設定を外すか、`between_tools` を受け付ける Sonnet 5.5 に固定する
 - 2.1.354: Enterprise では、管理者が許可するまで 5.6 を使えない。既定は Opus 5.5 のまま
 - 2.1.354: Foundry の既定は Sonnet 5.6。`claude-sonnet-5-6` をデプロイするか、`ANTHROPIC_DEFAULT_SONNET_MODEL` でデプロイ済みのモデルを指定する
 - 2.1.354: Bedrock と Agent Platform では、5.6 のクォータがないと要求が失敗する。`ANTHROPIC_DEFAULT_OPUS_MODEL` と `ANTHROPIC_DEFAULT_SONNET_MODEL` で固定する（[クラウドプロバイダ](/claude-code-deep-dive/ja/enterprise/providers/)）
-- 2026-11-30: Opus 4.8 の fast mode を削除。Opus 5.5 以降に移るか、fast mode を無効にする（[Fast mode](/claude-code-deep-dive/ja/fundamentals/fast-mode/)）
+- 2026-11-30: Opus 4.8 の fast mode を削除。`/model claude-opus-5-5` で Opus 5.5 に移るか、`/fast off` で無効にする（[Fast mode](/claude-code-deep-dive/ja/fundamentals/fast-mode/)）
 - 2.1.334: 自動圧縮の auto 設定が約 40 万トークンで働く。1M まで使うなら `/autocompact 1m`（[コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/)）
 - 2.1.323: 認識できないモデル ID は 1M コンテキストとみなす。20 万のモデルなら `CLAUDE_CODE_DISABLE_1M_CONTEXT=1`
 
@@ -49,12 +51,16 @@ sidebar:
 - 2.1.347（破壊的変更）: `CLAUDE_CONFIG_DIR` を設定すると `~/.claude` の指示を読まない。設定先の `CLAUDE.md` に `@~/.claude/CLAUDE.md` を書き、`rules` は `~/.claude/rules` へリンクする（[メモリ](/claude-code-deep-dive/ja/fundamentals/memory/)）
 - 2.1.347（破壊的変更）: 認証局として標示のない証明書を TLS が拒否する。社内のルート・中間証明書を再発行する（[ネットワークとゲートウェイ](/claude-code-deep-dive/ja/enterprise/network-gateways/)）
 - 2.1.347（破壊的変更）: `Bash(rm *)` などの allow ルールは `xargs` 経由の実行を許可しない（[権限ルール](/claude-code-deep-dive/ja/settings/permission-rules/)）
-- 2.1.345（破壊的変更）: 管理設定の `sandbox` の不正な値を無視しなくなり、起動が止まることもある。`claude doctor` で確かめる
+- 2.1.283 以降（破壊的変更。告知は 2.1.345）: 管理設定の `sandbox` の不正な値を無視せず、起動が止まることもある。`claude doctor` で確かめる
 - 2.1.325・2.1.345: サンドボックス内の Bash も通常の権限確認を通る。`sandbox.autoAllowBashIfSandboxed: true` で確認を省けるが、auto mode の検査は残る（[サンドボックス](/claude-code-deep-dive/ja/settings/sandbox/)）
+- 2.1.346（破壊的変更）: Linux のサンドボックスは、`PATH` の先頭に別のものがあってもシステムの `bwrap` と `socat` を使う。別のものを使うには管理設定の `sandbox.bwrapPath` と `sandbox.socatPath` で指定する
 - 2.1.341: サンドボックス内のコマンドは保存済みの SSH・クラウドのログインを読めない。必要なものは `sandbox.filesystem.allowRead` に書く
 - 2.1.353: `ANTHROPIC_AUTH_TOKEN` と独自の `ANTHROPIC_BASE_URL` の併用では、`x-api-key` を自動で付けない。プロキシが 401 を返すなら `ANTHROPIC_API_KEY` などを設定する
 - 2.1.323: `subagentStatusLine` は効かない。設定ファイルに残っていても読み込みは続く
-- 2.1.325・2.1.340: 無人実行では、`allowed-tools` を宣言する Skill に `Skill(name)`、`mv` に `Bash(mv *)` の allow ルールが要る
+- 2.1.325: スケジュール済みタスクと `/loop` で、`allowed-tools` かフックを宣言する Skill を無人で動かすには `Skill(name)` の allow ルールが要る
+- 2.1.340: accept edits モードの無人実行で `mv` を使うには `Bash(mv *)` などの allow ルールが要る
+- 2.1.323: 組織の設定とポリシーの要求は、`ALL_PROXY` だけで指定したプロキシを使わない。`HTTPS_PROXY` も設定する
+- 2.1.339・2.1.340・2.1.345・2.1.347〜2.1.349・2.1.352・2.1.353: changelog はセルフホスト環境のランナーにも破壊的変更を挙げている。ランナーを上げる前に各版の「Self-hosted runner: Changed (breaking)」を読む（[セルフホスト環境](/claude-code-deep-dive/ja/platforms/self-hosted/)）
 - 2.1.349: 同時に動くサブエージェントの既定上限は 64。抑えるなら `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`
 - 2.1.354: `mcp_tool` フックは切断時に再試行し、2 回動くことがある。再試行の失敗で操作を止めるには `"onFailure": "block"`（[Hooks](/claude-code-deep-dive/ja/extensions/hooks/)）
 - 削除されたコマンドと環境変数は [改名・廃止・削除](/claude-code-deep-dive/ja/summary/renames/) で確かめる
@@ -67,14 +73,15 @@ sidebar:
 - 2.1.354: `OTEL_LOG_ASSISTANT_RESPONSES=0` は `response.model_output` も止める
 
 <div class="src">
-  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.323, 2.1.325, 2.1.330, 2.1.332, 2.1.333, 2.1.334, 2.1.337, 2.1.340, 2.1.341, 2.1.345, 2.1.346, 2.1.347, 2.1.349, 2.1.353, 2.1.354 ·
+  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.323, 2.1.325, 2.1.330, 2.1.332, 2.1.333, 2.1.334, 2.1.337, 2.1.339, 2.1.340, 2.1.341, 2.1.345, 2.1.346, 2.1.347, 2.1.348, 2.1.349, 2.1.352, 2.1.353, 2.1.354 ·
   [advisor](https://code.claude.com/docs/en/advisor) · [auto-mode-classifier-billing#keep-auto-modes-checks](https://code.claude.com/docs/en/auto-mode-classifier-billing#keep-auto-mode%E2%80%99s-checks) ·
-  [mcp](https://code.claude.com/docs/en/mcp#keep-mcp-skills-off-when-the-team-and-enterprise-default-changes) · [model-config](https://code.claude.com/docs/en/model-config) · [fast-mode](https://code.claude.com/docs/en/fast-mode)
+  [mcp](https://code.claude.com/docs/en/mcp#keep-mcp-skills-off-when-the-team-and-enterprise-default-changes) · [model-config](https://code.claude.com/docs/en/model-config) · [fast-mode](https://code.claude.com/docs/en/fast-mode) ·
+  [network-config#network-access-requirements](https://code.claude.com/docs/en/network-config#network-access-requirements) · [server-managed-settings#fetch-and-caching-behavior](https://code.claude.com/docs/en/server-managed-settings#fetch-and-caching-behavior)
 </div>
 
 <span id="ch68-older" />
 
-## 2.1.292 以前から上げる場合の追加項目
+## 2.1.321 より前から上げる場合の追加項目
 
 ### スクリプト・CI
 
