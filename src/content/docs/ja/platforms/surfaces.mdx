@@ -47,14 +47,14 @@ Claude Code は同じエンジンを CLI・Desktop・IDE・Web・モバイルで
 | サードパーティプロバイダ | Bedrock・Agent Platform・Foundry など | 既定は Anthropic API。ゲートウェイか Claude Desktop on 3P | 使える |
 | `-p`・Agent SDK | 使える | 使えない | 使えない（CLI 専用） |
 | コマンドと Skill | すべて | `/config` は設定画面を開く。`/ide` など一部は `isn't available in this environment` | サブセット |
-| `!` Bash | 使える | 記載なし | 使えない |
+| `!` Bash | 使える | 使える | 使えない |
 | MCP・プラグイン | `claude mcp add`・`.mcp.json`、`/plugin` | Connectors UI、プラグインマネージャ | `/mcp` と `/plugins` のダイアログ |
-| 添付ファイル | 画像（貼り付け・ドラッグ） | 画像・PDF | 画像の貼り付け、**Attach file** |
+| 添付ファイル | 画像（貼り付け・ドラッグ） | 画像・PDF などのファイル | 画像の貼り付け、**Attach file** |
 | Computer use | macOS（`/mcp` で有効化） | macOS・Windows（Linux 版は未対応） | 記載なし |
 | iOS シミュレータ | computer use で操作 | iOS Simulator ペイン <Badge text="Beta" variant="note" size="small" class="badge beta" /> | 記載なし |
 | Agent Teams <Badge text="Experimental" variant="caution" size="small" class="badge experimental" /> | 使える | 使えない（Workflows は使える） | 記載なし |
 | Code Mode <Badge text="Experimental" variant="caution" size="small" class="badge experimental" /> | 使える | 使えない（設定でオンにしても無効） | 記載なし |
-| セッションの隔離 | `--worktree` | セッションごとの worktree | 記載なし |
+| セッションの隔離 | `--worktree` | **Worktree** をオンにしたセッションごとの worktree（既定はオフ） | 記載なし |
 | 定期実行 | cron、CI | スケジュールタスク（[スケジュール実行](/claude-code-deep-dive/ja/parallel/scheduling/)） | 記載なし |
 
 「記載なし」は docs の比較に記述がないことを表し、使えないことを意味しません。
@@ -75,12 +75,12 @@ Console の API キーやサードパーティプロバイダからは使えま�
 - Desktop（ゲートウェイ設定と Claude Desktop on 3P は例外）
 - クラウドのスケジュールタスク（`/schedule`） <Badge text="Preview" variant="tip" size="small" class="badge preview" />、Ultrareview <Badge text="Preview" variant="tip" size="small" class="badge preview" />
 - Code Review、PR Steward <Badge text="Beta" variant="note" size="small" class="badge beta" />、Claude Approvals <Badge text="Beta" variant="note" size="small" class="badge beta" />（いずれも Team・Enterprise）
-- Chrome 拡張、Computer use、Artifacts、音声入力、MCP events
-- `/access`、`/eval-builder`
+- Chrome 拡張、Computer use、Artifacts、音声入力、MCP events <Badge text="Beta" variant="note" size="small" class="badge beta" />
+- `/access`、`/eval-builder` <Badge text="Beta" variant="note" size="small" class="badge beta" />
 
 `ANTHROPIC_BASE_URL` が `api.anthropic.com` 以外を指すと、ゲートウェイの転送先にかかわらず、Remote Control などの機能がオフになります。server-managed settings の取得も省かれます。
 
-代替手段: スケジュールは `/schedule` の代わりに `/loop` を使います。クラウドセッションの代わりには、GitHub Actions か GitLab CI/CD を使います。
+代替手段: スケジュールは `/schedule` の代わりに `/loop` を使います。クラウドセッションの代わりには、GitHub Actions か GitLab CI/CD を使います。Claude Platform on AWS では GitLab CI/CD だけです。Google Cloud の Anthropic 管理版では、クラウドセッションの代替手段を docs が挙げていません。
 
 ### プロバイダで差が出る CLI の機能
 
@@ -120,7 +120,7 @@ Console の API キーやサードパーティプロバイダからは使えま�
 | 音声通話 <Badge text="Beta" variant="note" size="small" class="badge beta" /> | ✓ | ✓ | ✓ | ✓ | ✗ |
 | Channels <Badge text="Preview" variant="tip" size="small" class="badge preview" /> | ✓ | ✓ | ✓ | 管理者 | 管理者 |
 | MCP サーバーの Skill | ✓ | ✓ | ✓ | 管理者 | 管理者 |
-| MCP events | ✓ | ✓ | ✓ | ✗ | ✗ |
+| MCP events <Badge text="Beta" variant="note" size="small" class="badge beta" /> | ✓ | ✓ | ✓ | ✗ | ✗ |
 | Computer use（CLI） | ✓ | ✓ | ✓ | 管理者 <Badge text="Beta" variant="note" size="small" class="badge beta" /> | 管理者 <Badge text="Beta" variant="note" size="small" class="badge beta" /> |
 | Code Review | ✗ | ✗ | ✗ | ✓ | ✓ |
 | PR Steward・Claude Approvals <Badge text="Beta" variant="note" size="small" class="badge beta" /> | ✗ | ✗ | ✗ | ✓ | ✓ |

@@ -19,7 +19,7 @@ Claude Code をクラウドの VM で動かし、手元のマシンを閉じて�
 | 開始する場所     | claude.ai/code、モバイルアプリ、Desktop の **Cloud**、`claude --cloud` | ターミナル、IDE、Desktop の **Local** | ターミナル、VS Code 拡張、Desktop                       |
 | チャットする場所 | claude.ai、モバイルアプリ、Desktop                                     | 開始した場所                          | 開始した場所に加え、claude.ai とモバイルアプリ          |
 | ローカル設定     | 使わない（リポジトリのみ）                                             | 使う                                  | 使う                                                    |
-| GitHub           | 必要（`--cloud` のバンドル送信を除く）                                 | 不要                                  | 不要                                                    |
+| GitHub           | GitHub のリポジトリを使う場合は必要（`--cloud` のバンドル送信を除く）  | 不要                                  | 不要                                                    |
 | 切断後の継続     | 続く                                                                   | 止まる                                | マシン上でセッションが開いている間                      |
 | 権限モード       | Accept edits・Plan・Auto                                               | ターミナルは全モード                  | claude.ai とアプリから Manual・Accept edits・Plan・Auto |
 | ネットワーク     | 環境ごとに設定                                                         | マシンのネットワーク                  | マシンのネットワーク                                    |
@@ -218,8 +218,8 @@ CCR_FORCE_BUNDLE=1 claude --cloud \
 2. **Let cloud sessions use this computer** をオンにして **Allow** を押し、**Folders** にフォルダを加えます。
 3. 新しいクラウドセッションで「Mac で Xcode のビルドを実行して」のように頼み、フォルダの使用を **Allow** で許可します。
 
-- コマンドはフォルダの中で始まりますが、フォルダの外のファイルにも届きます。auto mode では、確認なしでコマンドの実行とファイルの編集をします。
-- 制限するには、コンピュータの `~/.claude/settings.json` に deny ルールを書きます。macOS・Linux ではサンドボックスも有効にします。
+- コマンドはフォルダの中で始まりますが、フォルダの外のファイルにも届きます。auto mode では、確認なしでコマンドの実行とファイルの編集をします。macOS・Linux では、plan mode でも確認なしでコマンドを実行する場合があります。
+- 制限するには、コンピュータの `~/.claude/settings.json` に deny ルールを書きます。macOS・Linux ではサンドボックスも有効にします。Windows ではサンドボックスなしで実行されます。
 - つないだセッションは共有できず、信頼済みの端末だけで開けます。切断した後も、どちらの制限も残ります。
 - Projects のスレッドでは使えません。
 
@@ -259,7 +259,7 @@ CCR_FORCE_BUNDLE=1 claude --cloud \
 - `/remote-env` は CLI の既定環境を選び、user 設定の `remote.defaultEnvironmentId` に保存します。`env_` の ID は通常の優先順位に従い、`ccpool_` の ID は user・managed・`--settings` からだけ読みます。
 - Owner は組織共有の環境を作れます。選択肢では **Personal** の後ろに **Organization** として並びます。Claude Tag のチャネルは組織レベルの環境だけを使います。
 - Owner は、メンバーの個人用の環境をオフにできます（**Allow members to create personal environments**。changelog 2.1.347）。
-- 環境は削除できず、アーカイブだけです。
+- Anthropic ホストの環境は削除できず、アーカイブだけです。セルフホスト環境は Owner が削除できます。
 - 2026-12-14 の週から、None・Limited の環境では、別組織の API キーによる Claude API の呼び出しが 403 で失敗します。Console の API キーも別組織の扱いです。組織の **Allow API keys and sign-ins from any organization** で許可できますが、docs は推奨していません。
 
 | レベル      | 外向き接続                                                                                                                             |
@@ -276,7 +276,7 @@ api.example.com
 registry.example.com
 ```
 
-- どのレベルでも届くもの: GitHub（専用プロキシ）、有効にした MCP コネクタ（Anthropic 経由）、ネットワークシークレットのホスト、Anthropic API（None でも届くため、データが VM から出る経路になりうる）。
+- どのレベルでも届くもの: GitHub（専用プロキシ）、自分の環境で有効にした MCP コネクタ（Anthropic 経由）、ネットワークシークレットのホスト、Claude Tag の **Everywhere** 設定で許可したドメイン（統合 HIPAA 構成を除く）、Anthropic API（None でも届くため、データが VM から出る経路になりうる）。
 - 変更は約 1 分で実行中のセッションに届きます。server-managed settings では、許可リストにドメインを追加できません。チームで同じリストを使うには、Owner が組織共有の環境を作ります。
 
 <div class="src">
@@ -298,7 +298,7 @@ registry.example.com
 ### ネットワークシークレット
 
 - Anthropic の agent proxy が、VM を出た後のリクエストにキーを付けます。キーは VM に入りません。
-- 既定の種類は **Bearer**（`Authorization: Bearer`）です。ホストは `*.` でサブドメインを指定できます。Team・Enterprise の管理者ロールがない人は、1 ホストの短いフォーム（**Token** か **Username and password**、ワイルドカード不可）を使います。
+- 既定の種類は **Bearer**（`Authorization: Bearer`）です。ホストは `*.` でサブドメインを指定できます。Team・Enterprise で Admin か User のロールの人は、1 ホストの短いフォーム（**Token** か **Username and password**、ワイルドカード不可）を使います。
 - 付けない宛先: GitHub、`api.anthropic.com`、`registry.npmjs.org`・`jsr.io`・`npm.jsr.io`・`pypi.org`・`files.pythonhosted.org`・`index.crates.io`・`proxy.golang.org`、テレメトリ送信。
 - セットアップスクリプトの通信には、コマンドの前に `with-network-secrets` を置いた場合だけ付きます（changelog 2.1.353）。
 - 2 つのシークレットが同じホストを持つ場合は、片方だけを送ります。送らない方の一覧には **Not sent** と表示されます。
@@ -357,7 +357,7 @@ https://claude.ai/code?prompt=Fix%20the%20login%20bug&repositories=acme/webapp
 
 |                |                                                                                                                                                                                                            |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 持ち込まれる   | リポジトリの `CLAUDE.md`・`.claude/rules/`・`skills/`・`agents/`・`commands/`。リポジトリが 1 つなら `.claude/settings.json` のフックと deny・ask ルール、`.mcp.json`。server-managed settings（Claude Tag を除く）。claude.ai で有効にした Skill |
+| 持ち込まれる   | リポジトリの `CLAUDE.md`・`.claude/rules/`・`skills/`・`agents/`・`commands/`。リポジトリが 1 つなら `.claude/settings.json` のフックと deny・ask ルール、`.mcp.json`（Claude Tag を除く）。server-managed settings（Claude Tag を除く）。claude.ai で有効にした Skill |
 | 持ち込まれない | リポジトリの allow ルール・`additionalDirectories`・`extraKnownMarketplaces`、`~/.claude/` 配下、user・local スコープの MCP、MDM の managed settings、`NODE_EXTRA_CA_CERTS` などの接続用変数、AWS SSO などの対話認証 |
 
 上の表は Anthropic ホストの環境のものです。Projects のクラウドスレッド、PR Steward、Claude Approvals の分類器は、さらに少ない設定で始まります。
@@ -375,7 +375,7 @@ https://claude.ai/code?prompt=Fix%20the%20login%20bug&repositories=acme/webapp
 - VM は Ubuntu 24.04 x86_64 で、目安は 4 vCPU・16 GB RAM・30 GB ディスクです。Python・Node 22（既定）/24・Ruby・PHP・Java 21・Go・Rust・Docker・PostgreSQL 16・Redis 7.0・Chrome for Testing などが入っています（`check-tools` で確認）。シェルには入れず、Claude がすべて実行します。
 - Bash は既定 2 分・最大 10 分で、超えるとバックグラウンドへ移り、既定では最大 30 分続きます。`BASH_DEFAULT_TIMEOUT_MS`・`BASH_MAX_TIMEOUT_MS` で延ばせます。30 分の上限は、`BASH_DEFAULT_TIMEOUT_MS` を `1800000` より大きくすると延びます。SessionStart フックは既定で 600 秒です。
 - 数分アイドルで VM は一時停止し、後で回収されることがあります（Environment expired）。再開すると会話は戻りますが、シェル・サブエージェント・セッション内のスケジュールタスク・push していない変更は戻りません。
-- 権限モードは Auto・Accept edits・Plan です。`/model`・`/effort`・`/color`・`/rename` は引数で指定し、`/fast` は v2.1.271 以降で使えます。Agent Teams <Badge text="Experimental" variant="caution" size="small" class="badge experimental" /> は `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` で有効にします。
+- 権限モードは Auto・Accept edits・Plan です。`/model`・`/effort`・`/color`・`/rename` は引数で指定し、`/fast` は v2.1.271 以降で使えます。
 - レート制限は他の利用と共有です。
 
 ### Auto-fix pull requests

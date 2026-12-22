@@ -21,7 +21,7 @@ import { Badge } from "@astrojs/starlight/components";
 - **セッション**: ランナーが子プロセスとして起動する Claude Code です。
 - **セルフホストの Agent Proxy**: セッションの通信に、保存済みの認証情報を付けるプロキシです。docs は、制限に当たらない限り使うことを勧めています（[Agent Proxy の節](#self-hosted-agent-proxy)）。
 - セッションは環境のキューに入り、空きのあるランナーが取得してリポジトリを clone します。ランナーのポーリングがハートビートを兼ね、止まるとリースは約 60 秒で切れます。
-- 接続はすべて外向き HTTPS です。Anthropic から内側へは接続しません。
+- Anthropic への接続はすべて外向き HTTPS です。Anthropic から内側へは接続しません。
 - ランナーは最初のセッションの所有者（ユーザー、または Claude Tag エージェント）に固定されます。最小台数は、同時に動く所有者の数です。
 
 ### 提供条件と制限
@@ -115,7 +115,7 @@ claude -p "Fix the login bug" \
 | `--use-anthropic-git-proxy`   | オフ                       | github.com のリポジトリを Anthropic の git プロキシ経由で clone する。`--capacity 1` と git 2.32 以降が必要         |
 | `--push-outcome-on-release`   | オフ                       | ランナー側の都合で終えるとき、新しいコミットのあるセッションのブランチを push する                                  |
 | `--trust-workspace`           | オン                       | リポジトリの `permissions.allow`・`additionalDirectories` を有効にする。`false` ではフック・`model`・権限を広げる `sandbox.*` も無視する |
-| `--confine-repo-settings`     | `warn`                     | ワークスペース外への読み書きを許すリポジトリ設定を検出する。`enforce` はセッションを拒否する                        |
+| `--confine-repo-settings`     | `warn`                     | ワークスペース外への読み書きの許可、環境変数の設定、サンドボックスやフックの設定の上書きを、リポジトリの設定から検出する。`enforce` はセッションを拒否する                        |
 | `--nested-model-access`       | オフ                       | セッション内のコマンドに `claude -p` とモデルの呼び出しを許す（v2.1.327 以降）。`--nested-model-allow` が必須       |
 | `--health-port`               | `8080`                     | `/healthz` と `/metrics`（Prometheus）。`0` で無効                                                                  |
 | `--health-host 127.0.0.1`     | 全ネットワークインターフェース | `/healthz` と `/metrics` をループバックだけで公開する（v2.1.341 以降）                                              |
@@ -195,7 +195,7 @@ Anthropic API への直接の通信など、セッションがプロキシを通
 
 - HIPAA・CMEK（顧客管理の暗号鍵）・FERPA の設定がある組織では使えません。
 - SSH の git、GitHub の GraphQL API（`gh pr` など）、gRPC、Anthropic API 以外への WebSocket は通りません。
-- プロキシが停止している間、経由するランナーのセッションは始まりません。
+- プロキシが停止している間、経由するランナーのセッションは既定で始まりません。
 - セッションの通信の転送は `HTTPS_PROXY` を無視します。プロキシのマシンから宛先への直接の経路が必要です。
 - Claude Tag のフェデレーション接続と、Body parameter 型の認証情報は使えません。
 

@@ -15,12 +15,12 @@ import { Badge, Steps } from "@astrojs/starlight/components";
 
 - プロジェクトは、Claude がコーディネーターとして関連作業を進める 1 本の長い会話です。タスクごとに**スレッド**（通常はクラウドセッション）を起動し、スレッドは並列に動いて結果を会話に返します。
 - **Overview** ペインの **Threads** タブは、スレッドを Ready for review・Waiting on you・Working・Landing・Idle・Resolved に分けて表示します。活動のないスレッドは 1 週間で Resolved になります。
-- **Context** タブには、プロジェクトの指示・ファイル・メモリがあります。指示は 16,000 文字までです。
-- モデルと effort は、**Project settings > General** でスレッドとコーディネーターを別々に設定します。
-- スレッドは、使える場合は auto mode で動きます。スレッドが作った PR の自動修正は常にオンです。
+- **Context** タブには、追加したファイルとスレッドが作ったファイルがあります。プロジェクトの指示（16,000 文字まで）は **Project settings > General**、メモリは **Project settings > Memory** にあります。
+- **Project settings > General** で、新しいスレッドのモデルと effort、コーディネーターのモデルを設定します。
+- スレッドは、使える場合は auto mode で動きます。クラウドスレッドが作った PR では、他のクラウドセッションの設定にかかわらず自動修正がオンになります。
 - 使用量はプランの上限に計上されます。上限に達したスレッドは、上限のリセット後に自動で続きます（設定で変更可）。
 - プロジェクトは 1 ユーザー専用で共有できません。スレッドを別のプロジェクトに移すこともできません。
-- 既存のチャットやクラウドセッションは、**Move to project** でプロジェクトに移せます（Pro・Max・Ultra・Team）。元の会話はアーカイブされます。
+- 既存のチャットやクラウドセッションは、**Move to project** でプロジェクトに移せます（Pro・Max・Ultra・Team）。元の会話はアーカイブされ、最短で移動の 14 日後に自動で削除されます。
 
 ### 使えるプランと場所
 
@@ -61,7 +61,7 @@ GitHub は github.com のみで、push 権限と Claude GitHub App が必要で�
    - Desktop: Remote Control の設定で **Continue and start new sessions** か **Only start new sessions** を選び、フォルダを追加します。
    - ターミナル: フォルダで `claude remote-control` を動かし続けます。`--spawn worktree` を付けると、スレッドごとに worktree を作ります。
 3. 会話の **+** メニューで **Work locally**（Desktop では **Work in a local folder**）を選び、依頼します。
-4. **Allow Claude to work in a folder on your computer** のカードで **Allow once** を押します。
+4. **Allow Claude to work in a folder on your computer** のカードが出たら、**Allow once** を押します。
 
 </Steps>
 
@@ -73,7 +73,7 @@ claude remote-control --spawn worktree
 - ローカルスレッドは、そのマシンのファイル・ツール・MCP サーバー・Claude Code 設定（フック・権限ルールを含む）で動きます。プロジェクトの指示は受け取り、プロジェクトのメモリは受け取りません。
 - マシンのスリープ中はスレッドが一時停止し、Desktop か `claude remote-control` が終了すると停止します。
 - Team・Enterprise では、組織で Remote Control がオンになっている必要があります。
-- クラウドスレッドのサンドボックスは、ターンの間に一時停止します。再開できない場合は新しい clone から続くため、push していない変更を失うことがあります。
+- クラウドスレッドのサンドボックスは、ターンの間に一時停止します。再開できない場合は新しい clone から続くため、コミットしていない変更を失うことがあります。
 - Projects は個人用で、自分の GitHub アクセスとコネクタを使います。チャンネルの複数人で作業を渡すなら Claude Tag を使います。
 
 <div class="src">
@@ -99,9 +99,9 @@ Claude Tag は、Slack のチャンネルで `@Claude` に作業を渡せる、�
 <Steps>
 
 1. `claude.ai/admin-settings/claude-tag` で **Start setup** を押します。
-2. Slack ワークスペースの管理者が `@Claude connect` を送り、返ってきたコードを設定ページに入力します。コードは 15 分間有効で、1 回だけ使えます。
-3. GitHub を接続します（省略可）。
-4. 使用クレジットを購入します。
+2. Slack に Claude アプリを入れます。Slack ワークスペースの管理者が `@Claude connect` を送り、返ってきたコードを設定ページに入力します。コードは 15 分間有効で、1 回だけ使えます。
+3. GitHub を接続します（Claude GitHub App が未導入の場合に表示。省略可）。
+4. 使用クレジットを購入します（米ドルのカード払いで残高がない場合に表示。省略可）。
 5. 支出上限と使うチャンネルを決めて開始します。
 
 </Steps>
@@ -121,7 +121,7 @@ Claude Tag は、Slack のチャンネルで `@Claude` に作業を渡せる、�
 Claude Tag の docs は effort を「Not configurable. Sessions run at the model's default effort.」としています。changelog 2.1.352 は「mention Claude with `!effort` and a level, such as `!effort xhigh`」と、`!effort` の追加を記載しています。docs のコマンド一覧に `!effort` はありません。
 :::
 
-社内サービスの認証情報をセルフホストのランナーで使う場合は、[セルフホストの Agent Proxy](/claude-code-deep-dive/ja/platforms/self-hosted/#self-hosted-agent-proxy) が必要です。
+Claude Tag のバンドルの認証情報をセルフホストのランナーで使う場合は、[セルフホストの Agent Proxy](/claude-code-deep-dive/ja/platforms/self-hosted/#self-hosted-agent-proxy) が必要です。
 
 <div class="src">
   出典: [claude-tag/overview](https://claude.com/docs/claude-tag/overview) · [claude-tag/concepts/for-claude-code-users](https://claude.com/docs/claude-tag/concepts/for-claude-code-users) · [claude-tag/concepts/how-it-works](https://claude.com/docs/claude-tag/concepts/how-it-works) · [claude-tag/admins/setup-overview](https://claude.com/docs/claude-tag/admins/setup-overview) · [cloud-environments#what-carries-over-from-your-setup](https://code.claude.com/docs/en/cloud-environments#what-carries-over-from-your-setup) · changelog 2.1.345 / 2.1.352
@@ -158,8 +158,8 @@ Claude Tag の docs は effort を「Not configurable. Sessions run at the model
 
 個人の Claude アカウントでクラウドセッションを作る旧来の Slack アプリは、提供が終わりました。changelog 2.1.334 で、Pro・Max に残っていた応答もなくなりました。管理画面では **Legacy (disabled)** と表示されます。
 
-- Claude Tag は、旧版と同じ Slack アプリと `@Claude` のハンドルを使います。Owner がワークスペースをペアリングし、**Advanced** タブの **Claude Tag version** を **New** にします。
-- 旧版の接続設定は引き継がれません。Claude Tag の接続として登録し直します。
+- Claude Tag は、旧版と同じ Slack アプリと `@Claude` のハンドルを使います。Owner がワークスペースをペアリングすると、既定で新版になります。**Legacy (disabled)** のまま残るワークスペースやチャンネルでは、**Advanced** タブの **Claude Tag version** を **New** にします。
+- 利用者ごとの GitHub などの接続は引き継がれません。Claude Tag の接続として登録し直します。
 - ペアリングしていないワークスペースでは、`@Claude` は未設定であることを返します。
 - CLI の `/install-slack-app` は、Claude の Slack アプリを入れるためにブラウザで OAuth の画面を開きます。
 
