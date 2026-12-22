@@ -54,9 +54,9 @@ await test("validate enforces one sentence, length, and known code spans", () =>
 });
 
 await test("row counts match the docs", NEEDS_FULL, () => {
-  assert.equal(load("settings").length, 249);
-  assert.equal(load("env").length, 402);
-  assert.equal(load("hook-events").length, 33);
+  assert.equal(load("settings").length, 265);
+  assert.equal(load("env").length, 455);
+  assert.equal(load("hook-events").length, 35);
 });
 
 await test("every row has the shared fields", NEEDS_FULL, () => {
@@ -123,7 +123,7 @@ await test("commands.json folds alias-only rows into their targets", NEEDS_FULL,
     ["/cost", "/stats"],
   );
   const review = rows.find((r) => r.name === "/code-review");
-  assert.deepEqual(review.aliases, ["/review"]);
+  assert.deepEqual(review.aliases, ["/review", "/ship:review"]);
 });
 
 await test("commands.json kinds and removed rows match the docs markers", NEEDS_FULL, () => {
@@ -131,7 +131,7 @@ await test("commands.json kinds and removed rows match the docs markers", NEEDS_
   const count = (pred) => rows.filter(pred).length;
   assert.equal(
     count((r) => r.kind === "bundled-skill"),
-    20,
+    26,
   );
   assert.equal(
     count((r) => r.kind === "bundled-workflow"),
@@ -139,14 +139,14 @@ await test("commands.json kinds and removed rows match the docs markers", NEEDS_
   );
   assert.equal(
     count((r) => r.removed),
-    3,
+    6,
   );
   assert.equal(
     count((r) => !r.removed),
-    116,
+    125,
   );
   const aliases = rows.flatMap((r) => r.aliases);
-  assert.equal(new Set(aliases).size, 24);
+  assert.equal(new Set(aliases).size, 27);
 });
 
 await test("hook events carry can_block", NEEDS_FULL, () => {

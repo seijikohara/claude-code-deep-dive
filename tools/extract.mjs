@@ -506,7 +506,7 @@ function extractHookEvents(md, log) {
 
 function extractTools(md, log) {
   const lines = md.split("\n");
-  const start = findLine(lines, /^\| Tool \| Description \| Permission required \|/);
+  const start = findLine(lines, /^\| Tool \| Description \|/);
   const slugs = new Set(
     lines
       .filter((l) => l.startsWith("## "))
@@ -533,29 +533,11 @@ function extractTools(md, log) {
       desc_ja: "",
       status: log.status("tools", name, desc),
       anchor: `${DOCS}tools-reference${frag ? `#${frag}` : ""}`,
-      permission: clean(cells[2]),
     };
   });
 }
 
-/** Read the `-p` probe column of the notes' slash command catalog (tables A, B, C). */
-function readCatalog(notes, log) {
-  const lines = notes.split("\n");
-  const start = findLine(lines, /^## Slash command catalog/);
-  const end = findLine(lines, /^## Feature notes/, start);
-  const probe = new Map();
-  for (let i = start; i < end; i++) {
-    if (!lines[i].startsWith("| # | Command | Aliases |")) continue;
-    const header = splitRow(lines[i]);
-    const col = header.findIndex((h) => h.includes("-p` probe"));
-    for (const { cells } of readTable(lines, i, log.warn, "commands-ui catalog")) {
-      for (const n of codeSpans(cells[1])) probe.set(n, cells[col]);
-    }
-  }
-  return probe;
-}
-
-function extractCommands(md, init, catalog, log) {
+function extractCommands(md, init, log) {
   const lines = md.split("\n");
   const start = findLine(lines, /^## All commands\s*$/);
   const rows = [];
@@ -599,7 +581,6 @@ function extractCommands(md, init, catalog, log) {
         kind,
         removed,
         in_init: init.has(name.slice(1).replace(/\s+/g, "-")),
-        headless: catalog.get(name) ?? "",
       });
     }
   }
@@ -611,7 +592,6 @@ function extractCommands(md, init, catalog, log) {
     }
     if (!row.aliases.includes(alias)) row.aliases.push(alias);
   }
-  for (const r of rows) if (!r.headless) log.warn(`commands: no catalog probe for ${r.name}`);
   const known = new Set(rows.map((r) => r.name.slice(1).replace(/\s+/g, "-")));
   const extra = [...init].filter((n) => !known.has(n));
   log.warn(`commands: init names with no docs row: ${extra.join(", ")}`);
@@ -640,7 +620,7 @@ function main() {
   const research = process.env.CCDD_RESEARCH;
   if (!research) {
     console.error(
-      "CCDD_RESEARCH is not set. Point it at the research root that holds docs/, raw/, notes/.",
+      "CCDD_RESEARCH is not set. Point it at the research root that holds docs/ and raw/.",
     );
     process.exit(2);
   }
@@ -656,7 +636,6 @@ function main() {
   const initEvent = events.find((e) => e.type === "system" && e.subtype === "init");
   const init = new Set(initEvent?.slash_commands ?? []);
   if (!init.size) throw new Error("the safe-mode init capture has no slash_commands");
-  const catalog = readCatalog(readFileSync(join(research, "notes", "commands-ui.md"), "utf8"), log);
 
   mkdirSync(join(root, "data", "full"), { recursive: true });
   const counts = {
@@ -670,7 +649,7 @@ function main() {
     ),
     "hook-events": writeData("hook-events", extractHookEvents(doc("hooks"), log), log),
     tools: writeData("tools", extractTools(doc("tools-reference"), log), log),
-    commands: writeData("commands", extractCommands(doc("commands"), init, catalog, log), log),
+    commands: writeData("commands", extractCommands(doc("commands"), init, log), log),
   };
 
   console.log("== row counts");
