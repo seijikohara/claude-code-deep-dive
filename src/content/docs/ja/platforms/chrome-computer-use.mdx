@@ -19,7 +19,7 @@ Claude Code がブラウザとデスクトップを直接操作する 2 つの�
 ### 要件
 
 - Chrome、Edge、または Brave・Arc・Vivaldi・Opera などの Chromium 系ブラウザ。WSL では使えません。
-- 拡張 1.0.36 以降と、Pro・Max・Ultra・Team・Enterprise の直接契約。`/login` でのサインインが必要で、API キーや `claude setup-token` のトークンでは `--chrome` を付けてもオフのままです。
+- 拡張 1.0.36 以降と、Pro・Max・Ultra・Team・Enterprise の直接契約。`/login` でのサインインが必要で、API キーや `claude setup-token` のトークンでは使えません。
 - Bedrock・Agent Platform・Foundry では使えません。HIPAA を有効にした Enterprise では既定オフです（Owner が有効化）。ZDR の組織では使えず、`/chrome` に `Claude in Chrome is disabled by your organization's policy` と出ます。
 
 ```bash
@@ -31,7 +31,7 @@ claude --no-chrome    # このセッションで無効
 - **Enabled by default** は global config の `claudeInChromeDefaultEnabled` で、CLI と VS Code で共有します。VS Code では v2.1.287 以降、セッション開始時に接続します。
 - ブラウザツールと説明が常にロードされるため、既定でオンにするとコンテキストの消費が増えます。
 - 起動時の「Claude in Chrome extension detected」で **Yes, use my browser** を選ぶと既定オン、**No, keep browser tools off** で既定オフになります。
-- 拡張が見つからないと、インストール案内を 1 セッションに 1 回だけ出します（**Don't ask again** で以後出さない）。
+- 拡張が見つからないと、インストール案内を出します（**Not now** なら後のセッションで再び出すことがあり、**Don't ask again** なら以後出さない）。
 
 <div class="src">
   出典: [chrome#prerequisites](https://code.claude.com/docs/en/chrome#prerequisites) · [#enable-chrome-by-default](https://code.claude.com/docs/en/chrome#enable-chrome-by-default) · [settings-reference#claudeinchromedefaultenabled](https://code.claude.com/docs/en/settings-reference#claudeinchromedefaultenabled) · 実機確認 2.1.354（`claude --help`）
@@ -42,7 +42,7 @@ claude --no-chrome    # このセッションで無効
 ## Claude in Chrome: 権限・組織の制御・トラブル対応
 
 - サイトごとの許可は、Claude Code の確認に答えて与えます。確認は `Claude in Chrome wants to` で始まり、そのサイトをセッション中すべて許可する選択肢があります。
-- auto mode で分類器がブラウザ操作を承認した場合、拡張は自身のサイト確認を省きます。ただし権限ルールでいずれかのサイトを deny していれば省きません。
+- auto mode で分類器がブラウザ操作を承認した場合、拡張は自身のサイト確認を省く場合があります。ただし権限ルールでいずれかのサイトを deny していれば省きません。
 - plan mode では、GIF 録画・新しいタブ・`createIfEmpty` を付けた `tabs_context_mcp`・どれかを含む `browser_batch` の前に確認します。
 - VS Code の Manual・Accept edits では、許可していないサイトでの大半の操作の前に確認します。Auto・Bypass permissions では、大半の操作を確認なしで実行します。
 - プロジェクトの設定では有効にできません。`.claude/settings.json` の `env` にある `CLAUDE_CODE_ENABLE_CFC=1` は警告付きで無視されます。

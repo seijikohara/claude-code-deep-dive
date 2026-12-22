@@ -17,7 +17,7 @@ VS Code 拡張と JetBrains プラグイン、そして CLI が IDE とつなが
 - Cursor にも入ります。VS Code をもとにした他のエディタには、拡張ビューか Open VSX から入れます。
 - **拡張のバージョンは、同梱する Claude Code のバージョン**です。「v2.1.333 以降が必要」な機能には拡張 2.1.333 以降が要ります。
 - 拡張はチャットパネル用に専用の Claude Code を同梱しますが、`claude` を PATH に追加しません。統合ターミナルで `claude` を使うには CLI を別途インストールします。
-- パネルは、エディタ右上の Claude アイコン（ファイルを開いているとき）、アクティビティバー、コマンドパレット、ステータスバーの **Claude Code** から開きます。
+- パネルは、エディタ右上の Claude アイコン（ファイルを開いているとき）、コマンドパレット、ステータスバーの **Claude Code** から開きます。アクティビティバーの Claude アイコンはセッション一覧を開きます。
 - 拡張と CLI は、会話履歴・設定・ログインを共有します。CLI で続けるには、同じフォルダで `claude --resume` を使います。
 - 制限モード（ワークスペースを信頼していない状態）では動きません。
 
@@ -26,9 +26,15 @@ VS Code 拡張と JetBrains プラグイン、そして CLI が IDE とつなが
 | 方法                                | 補足                                                                                                                                                                           |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Claude.ai subscription**          | Pro・Max・Ultra・Team・Enterprise                                                                                                                                              |
-| **Anthropic Console**               | API 従量課金。Console 組織に API キーを作る。**Anthropic Console (no API key)** が表示される場合は、キーを作らずに使える                                                       |
+| **Anthropic Console**               | API 従量課金。API キーを作るかどうかは、下の食い違いを参照                                                       |
 | Bedrock・Agent Platform・Foundry    | `claudeCode.disableLoginPrompt` をオンにし、環境変数を `~/.claude/settings.json` の `env` に書く。プランの使用量バー・音声入力・クラウドセッションの再開は使えない            |
 | Claude apps gateway（v2.1.316 以降） | サインイン画面の **Cloud gateway** を選ぶ。URL と証明書のフィンガープリントを、管理者が公開した値と照合する                                                                     |
+
+:::danger[食い違い]
+**vs-code ページ**: **Anthropic Console** でサインインすると、Console 組織に API キーを作るとしています。キーを作らずに使うボタンは **Anthropic Console (no API key)** です。
+
+**changelog 2.1.353**: **Anthropic Console** は、大半の環境で API キーを作らなくなりました。作る場合は **Anthropic Console (API key)** を選びます。
+:::
 
 ### 新しい会話の開始モード（最初に当たったもの）
 
@@ -43,7 +49,7 @@ VS Code 拡張と JetBrains プラグイン、そして CLI が IDE とつなが
 - 表示名: Manual＝`default`、Accept edits＝`acceptEdits`（v2.1.335 で Edit automatically から改称）。モード自体は [パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/) で扱います。
 
 <div class="src">
-  出典: [vs-code#prerequisites](https://code.claude.com/docs/en/vs-code#prerequisites) · [#sign-in-and-check-usage](https://code.claude.com/docs/en/vs-code#sign-in-and-check-usage) · [vs-code-guide#parts-of-the-vs-code-extension](https://code.claude.com/docs/en/vs-code-guide#parts-of-the-vs-code-extension) · [vs-code-troubleshooting#a-button-or-command-is-missing](https://code.claude.com/docs/en/vs-code-troubleshooting#a-button-or-command-is-missing) · [permission-modes#switch-permission-modes](https://code.claude.com/docs/en/permission-modes#switch-permission-modes) · changelog 2.1.335
+  出典: [vs-code#prerequisites](https://code.claude.com/docs/en/vs-code#prerequisites) · [#sign-in-and-check-usage](https://code.claude.com/docs/en/vs-code#sign-in-and-check-usage) · [vs-code-guide#parts-of-the-vs-code-extension](https://code.claude.com/docs/en/vs-code-guide#parts-of-the-vs-code-extension) · [vs-code-troubleshooting#a-button-or-command-is-missing](https://code.claude.com/docs/en/vs-code-troubleshooting#a-button-or-command-is-missing) · [permission-modes#switch-permission-modes](https://code.claude.com/docs/en/permission-modes#switch-permission-modes) · changelog 2.1.335 / 2.1.353
 </div>
 
 <span id="ch53-new-look" />
@@ -75,7 +81,7 @@ New Look は、チャットパネルとセッション一覧の新しいデザ�
 ## 選択範囲・@メンション・差分のレビュー
 
 - エディタで選択したテキストと、開いているファイルのパスは自動で Claude に渡ります。<kbd>Option</kbd>+<kbd>K</kbd>（Windows・Linux は <kbd>Alt</kbd>+<kbd>K</kbd>）で `@app.ts#5-10` のような参照を挿入します。
-- `claudeCode.attachSelection`（v2.1.300 以降）と `claudeCode.attachOpenFile`（v2.1.271 以降）をオフにすると、それぞれ渡さなくなります。統合ターミナルの `claude` にも効きます。
+- `claudeCode.attachSelection`（v2.1.300 以降）と `claudeCode.attachOpenFile`（v2.1.271 以降）をオフにすると、それぞれ渡さなくなります（ファイルのパスは、選択したテキストを渡すときには付きます）。統合ターミナルの `claude` にも効きます。
 - チャットパネルでは、`files.exclude`・`search.exclude` に一致するファイルや git が無視するファイルの選択テキストを渡しません。統合ターミナルにはこの除外がないため、`Read` の deny ルールで防ぎます。
 - `@` に続けて名前の一部を入力すると、ファイルとフォルダを選べます。`@terminal:` とターミナルのタイトル（空白は `_`）で、ターミナルの出力を参照します。
 - `@browser` で Claude in Chrome を使います（[Chrome と Computer use](/claude-code-deep-dive/ja/platforms/chrome-computer-use/)）。
@@ -91,7 +97,13 @@ New Look は、チャットパネルとセッション一覧の新しいデザ�
 
 - Manual と Accept edits では、既定で確認します。Auto・Plan・Bypass permissions では、確認しない場合があります。
 - 止めるには、ツール名で `ask` か `deny` のルールを書きます。`Read` のルール・`Read` のフック・サンドボックスは、ターミナルの出力を絞り込みません。
-- サードパーティプロバイダ、フィーチャーフラグを取得しないセッション、`claudeProcessWrapper` を設定した環境では使えません。
+- `claudeProcessWrapper` を設定した環境では使えません。**Attach Open File** をオフにしている間は、タブの一覧を取得できません。
+
+:::danger[食い違い]
+**vs-code-troubleshooting ページ**: サードパーティプロバイダと、テレメトリをオフにするなどしてフィーチャーフラグを取得しないセッションでは、どちらのツールも使えないとしています。
+
+**changelog 2.1.353**: テレメトリをオフにしていても、どちらも使えるようになりました。タブの一覧は、Bedrock・Vertex・Foundry でも使えます。
+:::
 
 ### 差分と計画のレビュー
 
@@ -103,7 +115,7 @@ New Look は、チャットパネルとセッション一覧の新しいデザ�
 - 編集を取り消すには、元のメッセージにカーソルを合わせ、曲がった矢印のボタンから **Rewind code to here** を選びます。
 
 <div class="src">
-  出典: [vs-code-guide#add-context-to-a-prompt](https://code.claude.com/docs/en/vs-code-guide#add-context-to-a-prompt) · [#let-claude-read-your-terminal-commands-and-open-tabs](https://code.claude.com/docs/en/vs-code-guide#let-claude-read-your-terminal-commands-and-open-tabs) · [#control-and-review-edits](https://code.claude.com/docs/en/vs-code-guide#control-and-review-edits) · [vs-code-settings#keep-selections-in-excluded-or-gitignored-files-out-of-your-messages](https://code.claude.com/docs/en/vs-code-settings#keep-selections-in-excluded-or-gitignored-files-out-of-your-messages) · [vs-code-troubleshooting#claude-can’t-see-your-terminal-commands-or-open-tabs](https://code.claude.com/docs/en/vs-code-troubleshooting#claude-can’t-see-your-terminal-commands-or-open-tabs)
+  出典: [vs-code-guide#add-context-to-a-prompt](https://code.claude.com/docs/en/vs-code-guide#add-context-to-a-prompt) · [#let-claude-read-your-terminal-commands-and-open-tabs](https://code.claude.com/docs/en/vs-code-guide#let-claude-read-your-terminal-commands-and-open-tabs) · [#control-and-review-edits](https://code.claude.com/docs/en/vs-code-guide#control-and-review-edits) · [vs-code-settings#keep-selections-in-excluded-or-gitignored-files-out-of-your-messages](https://code.claude.com/docs/en/vs-code-settings#keep-selections-in-excluded-or-gitignored-files-out-of-your-messages) · [vs-code-troubleshooting#claude-can’t-see-your-terminal-commands-or-open-tabs](https://code.claude.com/docs/en/vs-code-troubleshooting#claude-can’t-see-your-terminal-commands-or-open-tabs) · changelog 2.1.353
 </div>
 
 <span id="ch53-sessions" />
@@ -140,7 +152,7 @@ CLI との違いは次のとおりです。
 | `useTerminal`                     | `false` | パネルの代わりにターミナルモード                                         |
 | `preferredLocation`               | `panel` | `sidebar` か `panel`（エディタタブ）                                     |
 | `lockEditorGroups`                | `true`  | Claude のタブのために作ったエディタグループを固定（v2.1.274 以降）       |
-| `openSessionsInActiveGroup`       | `false` | 一覧から開くタブを、使用中のグループに開く（v2.1.335 以降）              |
+| `openSessionsInActiveGroup`       | `false` | Claude のタブがあるグループがないとき、一覧から開くタブを使用中のグループに開く（v2.1.335 以降） |
 | `autosave`                        | `true`  | Claude が読み書きする前に保存                                            |
 | `respectGitIgnore`                | `true`  | @メンションの候補と選択文脈から、`.gitignore` に一致するファイルを除外   |
 | `showFixActions`                  | `true`  | エラーと失敗したテストに **Fix with Claude Code** を表示（v2.1.331 以降） |

@@ -15,7 +15,7 @@ Claude Desktop アプリの Code タブで Claude Code を使う形態です。�
 
 - Desktop アプリには chat・Cowork・Code があり、Claude Code は **Code** タブです。会話ごとに独立した**セッション**（履歴とプロジェクトフォルダ）を持ち、サイドバーで並列に動かせます。
 - 最初のメッセージの前に、環境（**Local**・**Cloud**・**SSH**・**WSL**）、プロジェクトフォルダ（Cloud はリポジトリ）、権限モード、モデルを選びます。モードとモデルは途中で変えられます。
-- Pro・Max・Ultra・Team・Enterprise のサブスクリプションが必要です。Node.js や CLI のインストールは要りません。
+- Pro・Max・Ultra・Team・Enterprise のサブスクリプションが必要です（API キーやサードパーティプロバイダで動かす Claude Desktop on 3P を除く）。Node.js や CLI のインストールは要りません。
 - 配布: macOS はユニバーサルビルド、Windows は x64 と ARM64、Linux は apt（Beta）です。
 - チャット・diff・Browser・ターミナル・ファイル・計画・タスク・サブエージェントのペインを並べて配置できます。
 - 表示は、セッションメニューの **Transcript view** で Normal・Thinking・Verbose を切り替えます。
@@ -39,7 +39,7 @@ Claude Desktop アプリの Code タブで Claude Code を使う形態です。�
 
 | 手段 | 動作 | 条件 |
 | ---- | ---- | ---- |
-| `/desktop`（別名 `/app`） | CLI のセッションを保存して Desktop で開き、CLI を終了する。Console アカウントと API キーでは、開くもの（会話のコピーか新規）を尋ねる | macOS・Windows（ARM64 は v2.1.334 以降）・Linux（v2.1.335 以降、グラフィカル環境）。Console・API キーは v2.1.347 以降。WSL とサードパーティプロバイダでは不可 |
+| `/desktop`（別名 `/app`） | CLI のセッションを保存して Desktop で開き、CLI を終了する。Console アカウントと API キーでは、開くもの（会話のコピーか新規）を尋ねる | macOS・Windows（ARM64 は v2.1.334 以降）・Linux（v2.1.335 以降、グラフィカル環境）。Console・API キーは v2.1.347 以降。WSL・サードパーティプロバイダ・Claude apps gateway では不可 |
 | `claude --desktop` | ターミナルのセッションを始めずに Desktop を開く | v2.1.285 以降 |
 | `claude --desktop --continue` / `--resume <session-id>` | 既存の CLI セッションを Desktop で開く（名前は不可） | サブスクリプション |
 | Desktop の `/resume` | CLI から始めたセッションを選び、コピーではなく同じセッションを続ける | ローカルセッションだけ |
@@ -100,9 +100,9 @@ claude --desktop --resume <session-id>
 
 - PR を作ると **Changes** カードに CI の状態が出ます。PR の **⋯** メニューで自動化を選びます。
 - **Auto-fix**: 失敗したチェックを Claude が直します。ローカル・SSH・WSL では、自分以外が付けた新しいレビューコメントにも対応します（push 権限のある人と GitHub App のコメントに限る）。
-- **Merge when ready**: GitHub の auto-merge をオンにします。ローカル・SSH・WSL では、マージキューがなければ squash merge を要求します。SSH・WSL で使えるのは、github.com にある自分が作成者の PR だけです。
+- **Merge when ready**: GitHub の auto-merge をオンにします。ローカル・SSH・WSL では、squash merge を要求します（リポジトリが squash を許可しない場合と、マージキューを使う場合を除く）。SSH・WSL で使えるのは、github.com にある自分が作成者の PR だけです。
 - PR の監視には認証済みの `gh` が必要です。SSH セッションでは、リモートに `git` と `gh` を用意します。
-- 設定で自動アーカイブをオンにすると、PR のマージ・クローズ時にセッションをアーカイブします。
+- 設定で自動アーカイブをオンにすると、PR のマージ・クローズ時にセッションをアーカイブします（クラウドと実行中のセッションを除く）。
 
 ### Browser ペイン
 
@@ -138,7 +138,7 @@ claude --desktop --resume <session-id>
 - **Worktree** をオンにして始めると、セッションは専用の Git worktree で動きます（既定はオフ）。保存先は既定で `<project-root>/.claude/worktrees/` です。
 - ローカルは設定の **Worktree location**、SSH は接続の **Worktree folder** で保存先を変えます。**Branch prefix** は worktree のブランチ名の前に付きます。
 - `.worktreeinclude` で、gitignore 対象のファイルを新しい worktree にコピーします。
-- アーカイブ時に worktree の未コミット変更を失うことがあります。変更の残る worktree は、アーカイブか最後に開いた時点から約 30 日後に削除されます。
+- アーカイブ時に worktree の未コミット変更を失うことがあります。ローカルセッションで変更の残る worktree は、アーカイブと最後に開いた時点の遅いほうから約 30 日後に削除されます。
 
 ### セッション間の操作
 
@@ -182,13 +182,13 @@ SSH セッションは、開発機やクラウド VM などのリモートマシ
 
 1. 環境の選択欄で **Add SSH connection** を選びます。
 2. **SSH host** に、`~/.ssh/config` の名前、`user@hostname`、`ssh -p 2222 -i <鍵> user@hostname` のどれかを入力します。`-J` などの他のオプションは `~/.ssh/config` に書きます。
-3. **Test connection** で確かめます。初めてのホストでは、表示されたホスト鍵のフィンガープリントを照合します。
+3. **Test connection** で確かめます。初めてのホストでは、表示されたホスト鍵のフィンガープリントを照合します。確認後、**Add SSH connection** ボタンで保存します。
 4. リモートのフォルダを選び、信頼の確認に答えて、タスクを送ります。
 
 </Steps>
 
 - Desktop は手元の `ssh` を実行するため、SSH の設定・鍵・エージェント・踏み台を使います（Windows の一部の構成を除く）。エージェント・ポート・X11 の転送はオフにし、`RemoteCommand` は実行しません。
-- リモートに渡るもの: user スコープの大半のプラグイン、claude.ai アカウントのプラグインと Skill、接続中の claude.ai コネクタ。
+- リモートで使えるもの: user スコープのプラグインの大半、claude.ai アカウントのプラグインと Skill の大半、claude.ai コネクタ（Desktop の接続中だけ）。
 - リモート側で用意するもの: `~/.claude/skills/`、`~/.claude/settings.json` のフックと設定、`~/.claude.json`・`.mcp.json` の MCP サーバー、git の認証情報。
 
 :::caution[注意]
@@ -198,6 +198,7 @@ SSH セッションは、開発機やクラウド VM などのリモートマシ
 ### 切断後にタスクを続ける
 
 - ノート PC を閉じても Desktop を終了しても、タスクはリモートで続きます。セッションのアーカイブ・削除、リモートの再起動で止まります。Linux の `KillUserProcesses=yes` も、切断時にタスクを止めます。
+- Windows のリモートマシンで切断後も続くのは、Microsoft の OpenSSH Server 9.5 など、接続の終了後もプログラムを残す SSH サーバーの場合だけです。それ以外では Desktop を接続したままにします。
 - タスクは、リモートのサインインが切れると待機か停止になります。一部のプランと組織では、最長 30 日のサインインになります。
 
 | タスクの長さ       | 離れる前にすること                                                               |
@@ -288,7 +289,7 @@ WSL セッションは、Windows の Code タブから WSL 2 のディストリ�
 | `disableDesktopLocalSessions`              | `true` でローカルセッションを無効化（managed のみ）                  |
 | `disableSshSavedPasswords`                 | `true` で SSH パスワードの保存・利用を止める（managed のみ）         |
 | `desktopMcpServersListScope`               | `allowedMcpServers`・`deniedMcpServers` を適用する範囲（v6.28899.2 以降） |
-| `managedMcpServers`                        | MCP サーバーを配布（Claude Desktop on 3P）                           |
+| `managedMcpServers`                        | MCP サーバーを配布（Claude Desktop on 3P）。Desktop 自身のデバイス管理ポリシーか、Claude apps gateway の `desktop` ブロックで届ける |
 
 - Desktop がセッションに追加するツールは、`mcp__ccd_*`・`mcp__terminal`・`mcp__Claude_Browser` などの deny ルールで止めます。`deniedMcpServers` では止められません。
 - Desktop アプリ自身のポリシーは、Claude Code の managed settings と別です。macOS は `com.anthropic.claudefordesktop`、Windows は `SOFTWARE\Policies\Claude`、Linux は `/etc/claude-desktop/managed-settings.json`（root 所有）に置きます。`forceLoginOrgUUID` でサインインできる組織を限定します。
