@@ -92,7 +92,7 @@ claude.ai アカウントでサインインした環境の init の一部です�
 - 同名なら優先度の高い場所が勝ちます。
 - プロジェクトは作業ディレクトリからリポジトリルートまで遡り、途中の `.claude/agents/` をすべて読みます。同名なら作業ディレクトリに最も近い定義が勝ちます。
 - `--add-dir`・`/add-dir` で加えたディレクトリの `.claude/agents/` も読みます。
-- ディレクトリは再帰的に読みます。識別子は `name` だけで、サブフォルダは影響しません。同じツリー内の同名は、ファイルシステムの読み順で 1 つだけ読みます。`/doctor` が重複を報告します。
+- ディレクトリは再帰的に読みます。識別子は `name` だけで、サブフォルダは影響しません。同じツリー内の同名は、1 つだけ読みます。`/doctor` が重複を報告します。
 
 * プラグインではサブフォルダが ID に入ります。`my-plugin` の `agents/review/security.md` は `my-plugin:review:security` です。
 * プラグインのサブエージェントは `hooks`・`mcpServers`・`permissionMode` を無視します。
@@ -122,7 +122,7 @@ specific, actionable feedback on quality, security, and best practices.
 - ファイルは `.claude/agents/code-reviewer.md` のような Markdown です。本文がシステムプロンプトになります。
 - 必須は `name` と `description` だけです。
 - 複数語のフィールドは camelCase です。知らないフィールドはエラーなしで無視されます。
-- 呼び出しは、自然文で名前を出すか、`@"code-reviewer (agent)"` の @-メンションで確実に起動します。手入力なら `@agent-<name>`、プラグインは `@agent-my-plugin:code-reviewer` です。
+- 呼び出しは、自然文で名前を出すか、`@"code-reviewer (agent)"` の @-メンションで起動を指示します。手入力なら `@agent-<name>`、プラグインは `@agent-my-plugin:code-reviewer` です。
 
 | フィールド        | 値と効果                                                                                                  |
 | ----------------- | --------------------------------------------------------------------------------------------------------- |
@@ -261,7 +261,7 @@ Error: --agents file not found: <cwd>/missing.json (a value that is not a JSON o
 - ネストしたサブエージェントの「起動した会話」は、自分を起動したサブエージェントです。Haiku のサブエージェントが起動すると、`model` のない定義、`inherit`、Explore・Plan・`general-purpose`、フォークは Haiku で動きます。
 - ファミリーのエイリアスが起動した会話と同じファミリーなら、その会話と同じ版になります。別の版にするには完全な ID を書きます。
 - Anthropic API 以外で、照会できない Bedrock の ARN のように起動した会話のファミリーが分からない場合も、`opus` は同じモデルになります。版を選ぶには `ANTHROPIC_DEFAULT_OPUS_MODEL` を設定します。
-- `availableModels` で止められたモデルは、先に当たったものに置き換わります: エイリアスなら同じファミリーで許可された最新版（対応するプロバイダだけ）→ `CLAUDE_CODE_SUBAGENT_MODEL` → 起動した会話のモデル。
+- `availableModels` で止められたモデルは（`web-fetch` を除き）、先に当たったものに置き換わります: エイリアスなら同じファミリーで許可された最新版（対応するプロバイダだけ）→ `CLAUDE_CODE_SUBAGENT_MODEL` → 起動した会話のモデル。
 - effort の指定が frontmatter にも呼び出しにもなければ、起動したサブエージェントの `effort` かそのターンだけの effort（Skill など）→ `CLAUDE_CODE_SUBAGENT_EFFORT`（v2.1.315 以降）の順に使います。どれもなければ、メイン会話と同じモデルのときだけセッションの effort を使います。フォーク・`context: fork` の Skill・チームメイトは対象外です。
 - extended thinking はメインの設定を継承します。サブエージェントごとの設定はありません。
 - 実際のモデルと effort は `/tasks` の行で確認できます（v2.1.242 以降）。
@@ -389,7 +389,7 @@ Error: --agents file not found: <cwd>/missing.json (a value that is not a JSON o
 
 * ultracode が有効なセッションには同時実行の上限が効きません。
 * `/subtask` のフォークは枠を使いますが、上限で止められません。終了したサブエージェントの再開も確認なしで枠を使い、上限を超えることがあります。
-* workflow のエージェントとチームメイトは、それぞれ別の上限に従います。
+* workflow のエージェントとチームメイトは、同時実行の上限に数えません。
 * セッション全体の起動数の上限（`CLAUDE_CODE_MAX_SUBAGENTS_PER_SESSION`）は v2.1.224 で廃止され、変数は無視されます。
 * ターミナルのパネルはネストを木で表示し、子孫が残る行に `(+N)` を付けます。
 
@@ -426,7 +426,7 @@ Error: --agents file not found: <cwd>/missing.json (a value that is not a JSON o
 ### frontmatter のフック
 
 - そのサブエージェントの実行中だけ動き、終了で消えます。`--agent` でメインとして動くときは、settings のフックと並んで動きます。
-- 全イベントを使えます。よく使うのは `PreToolUse`・`PostToolUse`・`Stop` です。`Stop` は実行時に `SubagentStop` になります。
+- 書式は settings のフックと同じです。よく使うのは `PreToolUse`・`PostToolUse`・`Stop` です。`Stop` は実行時に `SubagentStop` になります。
 - プロジェクトの定義のフックは、ファイルがあるフォルダの信頼ダイアログを承認するまで読み飛ばされます。親フォルダの信頼と `-p` は数えません。`~/.claude/agents/` と `--agents` の定義は確認なしで動きます。
 - settings・managed・プラグインのフックは、サブエージェント内のツール呼び出しにも発火します。
 

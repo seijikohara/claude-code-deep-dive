@@ -32,7 +32,7 @@ import { Badge } from "@astrojs/starlight/components";
 | Failed      | 赤       | エラーで終わった                                                                  |
 | Stopped     | 灰       | <kbd>Ctrl</kbd>+<kbd>X</kbd>・`claude stop`・外部からの終了・サービス停止中の終了 |
 
-- 形: `✻`・動く `✽` はプロセスが動いている、`∙` はプロセスが終了済み（返信か attach で保存済みの会話から再起動）、`✢` は `/loop` の待機中（実行回数とカウントダウン）。
+- 形: `✻`・動く `✽` はプロセスが動いているか入力待ち、`∙` はプロセスが終了済み（返信か attach で保存済みの会話から再起動）、`✢` は `/loop` の待機中（実行回数とカウントダウン）。
 - グループは Pinned、Ready for review（要レビューか失敗チェックの PR がある）、Needs input、Working、Completed（失敗・停止を含む）です。<kbd>Ctrl</kbd>+<kbd>S</kbd> でディレクトリ別に切り替えます。
 
 <div class="src">
@@ -96,7 +96,7 @@ claude agents --permission-mode plan --model opus --effort high
 | <kbd>Ctrl</kbd>+<kbd>S</kbd>                               | 状態別とディレクトリ別のグループを切り替え                                    |
 | <kbd>Shift</kbd>+<kbd>Enter</kbd>・<kbd>Ctrl</kbd>+<kbd>J</kbd> | dispatch の入力で改行                                                    |
 | <kbd>Ctrl</kbd>+<kbd>Y</kbd>                               | 消した入力を戻す（v2.1.323 以降）                                             |
-| <kbd>Ctrl</kbd>+<kbd>T</kbd>                               | 固定と解除。固定するとアイドルでもプロセスを止めない                          |
+| <kbd>Ctrl</kbd>+<kbd>T</kbd>                               | 固定と解除。固定するとアイドルでもプロセスを止めない（メモリ不足のときを除く）                          |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd>・<kbd>Ctrl</kbd>+<kbd>R</kbd> | 名前で検索・名前の変更                                                        |
 | <kbd>Ctrl</kbd>+<kbd>G</kbd>                               | dispatch の入力を `$VISUAL`・`$EDITOR` で編集                                 |
 | <kbd>Ctrl</kbd>+<kbd>X</kbd>                               | 停止。2 秒以内にもう一度で一覧から削除                                        |
@@ -148,7 +148,7 @@ backgrounded · 7c5dcf5d · flaky-test-fix
 | `claude stop\|kill <id>`                     | 停止。会話は残り、`claude attach <id>` で再び開ける                                   |
 | `claude respawn <id>\|--all`                 | 再起動して現在のバイナリに載せ替える。`<id>` は停止済みにも使え、`--all` は動作中のセッションが対象 |
 | `claude rm <id>`                             | 一覧から外し、安全なら worktree を削除。終了済みにも使える。会話は `claude --resume` で開ける |
-| `--discard-unpushed <commit>@<worktree-id>`  | `rm` 用。未 push のコミットも捨てる（v2.1.260 以降）                                  |
+| `--discard-unpushed <commit>@<worktree-id>`  | `rm` 用。未 push のコミットと未コミットの変更も捨てる（v2.1.260 以降）                                  |
 | `--force-remove-worktree <worktree-id>`      | `rm` 用。git かフックが消せなかった worktree を消す。branch は残す（v2.1.268 以降）   |
 | `claude daemon status`・`logs`・`stop --any` | supervisor の状態・ログの追跡・停止（`claude --help` には載らない）。`--keep-workers` でセッションを残す |
 
@@ -165,13 +165,13 @@ ID は `~/.claude/jobs/` 配下のディレクトリ名です。セッション�
 | 状況                                                  | プロセスの扱い                                                                                                                                                                    |
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 作業中・ダイアログ待ち・attach 中                     | 動き続ける。実行中のサブエージェント・workflow・monitor・MCP タスクと、`/loop` などの保留中のスケジュールも作業中に数える                                                                           |
-| 終了済みか次のメッセージ待ちで、1 時間以上 attach なし | supervisor が止めることがある。agent view を開いている間は、多くの場合 4 時間まで残る（v2.1.341 以降）。会話はディスクに残り、attach か返信で再開する。<kbd>Ctrl</kbd>+<kbd>T</kbd> で固定すると止めない                                                             |
+| 終了済みか次のメッセージ待ちで、1 時間以上 attach なし | supervisor が止めることがある。agent view を開いている間は、多くの場合 4 時間まで残る（v2.1.341 以降）。会話はディスクに残り、attach か返信で再開する。<kbd>Ctrl</kbd>+<kbd>T</kbd> で固定すると止めない（メモリ不足のときは止めることがある）                                                             |
 | supervisor 稼働中の予期しない終了                     | 再起動することがある。<kbd>←</kbd>・`/background` で送ったセッションを外から終了させた場合は stopped                                                                                        |
-| 自動更新                                              | supervisor が新しい版で再起動し、アイドルのセッションを移す。作業中・入力待ち・attach 中は中断しない                                                                              |
+| 自動更新                                              | supervisor が新しい版で再起動し、アイドルのセッションを移す                                                                              |
 | supervisor 自体の停止                                 | macOS・Linux では、約 1 分以内に新しい supervisor が接続しないとセッションが止まる。`claude agents` で起動する                                                                    |
-| マシンの停止                                          | スリープでは止まらない。シャットダウンで止まり、最後の進捗から 48 時間以内なら failed、超えると stopped（`ended while the background service was off`）。返信か attach で再開する |
+| マシンの停止                                          | スリープでは止まらない。シャットダウンで止まり、入力待ちだったものは Needs input のまま。他は最後の進捗から 48 時間以内なら failed、超えると stopped（`ended while the background service was off`）。返信か attach で再開する |
 
-- 背景のシェルコマンドと背景サブエージェントは次のプロセスへ引き継がれます。workflow は Claude が再起動したときだけ続きます。monitor と、サブエージェントが始めたシェルコマンドは止まります。`CLAUDE_CODE_DISABLE_BG_EXIT_HANDOFF=1` で引き継ぎを止めます。
+- 背景のシェルコマンドと背景サブエージェントは次のプロセスへ引き継がれます。workflow は Claude が再起動したときだけ続きます。monitor と、サブエージェントが始めたシェルコマンドは止まります。`CLAUDE_CODE_DISABLE_BG_EXIT_HANDOFF=1` でシェルコマンドの引き継ぎを止めます。
 - 状態は `~/.claude/daemon.log`、`~/.claude/daemon/roster.json`、`~/.claude/jobs/<id>/state.json` にあります。`~/.claude/jobs/<id>/tmp/`（`$CLAUDE_JOB_DIR/tmp`）への Write・Edit は確認なしです。
 
 * `CLAUDE_CONFIG_DIR` を変えると、別の supervisor が別のセッション群を持ちます。

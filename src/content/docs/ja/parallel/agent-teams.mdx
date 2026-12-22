@@ -25,7 +25,7 @@ lead となるメインセッションが複数のチームメイト（別の Cl
 ```
 
 - `settings.json` の `env` かシェルで設定します。
-- 無効のままなら、起動時にチームを作らず、チーム用ディレクトリも書かず、Claude はチームメイトを起動も提案もしません。
+- 無効のままなら、Claude はチームメイトを起動しません。
 - チームメイトの起動には対話セッションが必要です。`-p` と Agent SDK では起動せず、名前付きのサブエージェントは通常のサブエージェントとして動きます。
 - 実機では、変数を付けた `-p` の init にツール・エージェント・コマンドの変化はありませんでした。`Agent` ツールの `name` 引数は、変数の有無にかかわらず定義に含まれます。
 - 2.1.32 の追加時の表記は research preview でした。
@@ -54,7 +54,7 @@ lead となるメインセッションが複数のチームメイト（別の Cl
 - 割り当ては lead が行うか、チームメイトが終わり次第、未割り当てで blocked でないタスクを自分で取ります。blocked のタスクは、あなたか lead が割り当てられます。
 - Task ツールのないエージェントは、メッセージだけで協調します。
 
-* メッセージは自動で届き、lead がポーリングする必要はありません。1 通の宛先は 1 人で、全員へはそれぞれ送ります。
+* メッセージは自動で届きます。1 通の宛先は 1 人で、全員へはそれぞれ送ります。
 * チームメイトが止まると、最終回答（API エラーならその内容）つきで lead に通知します。
 * チームメイトは CLAUDE.md・MCP・Skill を通常のセッションと同じく読み、lead の起動プロンプトを受け取ります。lead の会話履歴は渡りません。lead の `--setting-sources` の制限も引き継ぎます。
 
@@ -71,7 +71,7 @@ lead となるメインセッションが複数のチームメイト（別の Cl
 | `"in-process"`（既定） | 全員がメインの端末内で動く。どの端末でも使える                                        |
 | `"auto"`               | tmux の中か、`it2` がある・tmux が入った iTerm2 なら分割ペイン。それ以外は in-process |
 | `"tmux"`               | 分割ペイン。tmux か iTerm2 かを端末から判定                                           |
-| `"iterm2"`             | `it2` CLI で iTerm2 の分割ペイン。`it2` がなければインストール方法つきのエラー        |
+| `"iterm2"`             | `it2` CLI で iTerm2 の分割ペイン。`it2` を設定した iTerm2 の中でだけチームメイトが起動する        |
 
 - どの設定ファイルにも書けます（旧版が `~/.claude.json` に残した値も読む）。
 - `claude --teammate-mode auto` はそのセッションだけ上書きします。このフラグは Experimental で `--help` に出ませんが、値は検証されます。
@@ -81,7 +81,7 @@ lead となるメインセッションが複数のチームメイト（別の Cl
 * lead の終了後に tmux の外のチームメイトが残った場合は、lead の終了を確かめてから `tmux -L claude-swarm-<lead-pid> kill-session -t claude-swarm` で消します。`<lead-pid>` は `claude-swarm-` で始まる socket の名前で分かります。
 * in-process のパネル: <kbd>↑</kbd>/<kbd>↓</kbd> で選び、<kbd>Enter</kbd> でトランスクリプトを開いて直接送信、<kbd>x</kbd> で停止、<kbd>Ctrl</kbd>+<kbd>T</kbd> でタスクリストを開閉します。表示中の <kbd>Esc</kbd> はそのチームメイトのターンを中断します。
 * 全員がアイドルになると行は 30 秒後に隠れ、次のターンで戻ります。アイドルが 4 人以上なら、4 人目以降を 1 行にまとめます（5 人なら `2 idle agents`）。
-* 表示中の入力と Skill はチームメイトへ、組み込みコマンドは lead へ届きます（`/model`・`/fast` は実行されず、`/compact`・`/clear`・`/rewind` は確認が出る）。チームメイトのモデルと fast mode は起動時に固定です。
+* 表示中の入力と Skill はチームメイトへ、組み込みコマンドは lead へ届きます（`/model`・`/fast` は実行されず、`/compact`・`/clear`・`/rewind` は確認が出る）。
 
 ```text title="実測 2.1.354" frame="terminal"
 $ claude -p --teammate-mode bogus "x"
@@ -149,11 +149,11 @@ claude --settings '{"permissions":{"allow":["Bash(npm *)"]}}'
 
 ### エージェント間のメッセージ
 
-- 受け手には「別の Claude セッションからのメッセージ」と伝わります。チームメイトはあなたの代わりに承認できず、拒否された操作を他のチームメイトに回して迂回することもできません。
-- auto mode の分類器は、転送された承認を信用せず、各メッセージを配送前に審査します。止めたメッセージは届きません。
+- チームメイトが `SendMessage` で送ったメッセージは、あなたの代わりに権限確認へ答えられません。
+- auto mode の分類器は、転送された承認を信用せず、`SendMessage` のメッセージを配送前に審査します。止めたメッセージは届きません。`SendMessage` に一致する allow ルールがあるか、`PreToolUse` フックが `"allow"` を返すと、審査を通らないことがあります。Code Mode では、メッセージごとではなく、Claude が書いたコードを実行前に 1 回審査します。
 
 <div class="src">
-  出典: [agent-teams#permissions](https://code.claude.com/docs/en/agent-teams#permissions) · [#have-teammates-plan-before-implementing](https://code.claude.com/docs/en/agent-teams#have-teammates-plan-before-implementing) · [#messages-between-agents](https://code.claude.com/docs/en/agent-teams#messages-between-agents) · changelog 2.1.336（リファレンス未掲載）
+  出典: [agent-teams#permissions](https://code.claude.com/docs/en/agent-teams#permissions) · [#have-teammates-plan-before-implementing](https://code.claude.com/docs/en/agent-teams#have-teammates-plan-before-implementing) · [#messages-between-agents](https://code.claude.com/docs/en/agent-teams#messages-between-agents) · [permission-modes#how-the-classifier-evaluates-actions](https://code.claude.com/docs/en/permission-modes#how-the-classifier-evaluates-actions) · changelog 2.1.336（リファレンス未掲載）
 </div>
 
 <span id="ch39-limits" />
