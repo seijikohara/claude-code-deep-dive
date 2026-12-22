@@ -17,8 +17,9 @@ GitHub Actions（`anthropics/claude-code-action@v1`）と GitLab CI/CD から Cl
 
 - github.com のリポジトリ専用です。リモートが gitlab.com や bitbucket.org なら、案内を出して終了します。
 - 管理者権限と `gh auth login` 済みの GitHub CLI が要ります。アプリを入れ、シークレット `ANTHROPIC_API_KEY` か `CLAUDE_CODE_OAUTH_TOKEN` を保存します。
-- 選んだワークフロー（`claude.yml`、任意で `claude-code-review.yml`）をブランチに push し、PR 作成画面を開きます。再実行で **Update workflow file with latest version** を選べます。
-- クラウドプロバイダは対象外です（後述）。
+- 選んだワークフロー（`claude.yml`、任意で `claude-code-review.yml`）をブランチに push し、PR 作成画面を開きます。変更の前に **Yes, make these changes** で確認し、<kbd>Esc</kbd> で途中でやめられます。
+- ワークフローが既にあるリポジトリで再実行すると、更新するかを尋ねます。**Skip workflow update (configure secrets only)** を選ぶと、シークレットだけを設定します。
+- クラウドプロバイダは対象外です。[クラウドプロバイダ（OIDC）で動かす](#ch46-cloud) の手順で設定します。
 
 ### 手動セットアップ
 
@@ -38,11 +39,12 @@ GitHub Actions（`anthropics/claude-code-action@v1`）と GitLab CI/CD から Cl
 ### GitHub App の権限
 
 - 1 つのアプリを各機能で共有し、部分的な承認はできません。
-- 読み書き: Actions・Checks・Contents・Discussions・Issues・Pull requests・Repository hooks・Workflows。読み取り: Administration・Members・Merge queues・Metadata・Statuses。
-- Action 自体が使うのは Contents・Issues・Pull requests だけです。この 3 つだけのカスタムアプリも使えますが、Code Review と auto-fix には公式アプリが必要です。
+- 読み書き: Actions・Checks・Contents・Discussions・Issues・Pull requests・Repository creation・Repository hooks・Workflows。
+- 読み取り: Administration・Dependabot alerts・Members・Merge queues・Metadata・Statuses。
+- Action 自体が使うのは Contents・Issues・Pull requests だけです。この 3 つだけのカスタムアプリも使えますが、Code Review・PR Steward・Claude Approvals・auto-fix には公式アプリが必要です。
 
 <div class="src">
-  出典: [github-actions#setup](https://code.claude.com/docs/en/github-actions#setup) · [#set-up-for-an-organization](https://code.claude.com/docs/en/github-actions#set-up-for-an-organization) · [#github-app-permissions](https://code.claude.com/docs/en/github-actions#github-app-permissions) · changelog 2.1.259
+  出典: [github-actions#setup](https://code.claude.com/docs/en/github-actions#setup) · [#set-up-for-an-organization](https://code.claude.com/docs/en/github-actions#set-up-for-an-organization) · [#github-app-permissions](https://code.claude.com/docs/en/github-actions#github-app-permissions) · changelog 2.1.259・2.1.327
 </div>
 
 <span id="ch46-inputs" />
@@ -60,14 +62,16 @@ GitHub Actions（`anthropics/claude-code-action@v1`）と GitLab CI/CD から Cl
 | `plugins`                                    | 実行前に入れるプラグイン（`plugin-name@marketplace-name`） |
 | `settings`                                   | 設定の JSON 文字列かファイルパス                           |
 | `trigger_phrase`                             | 反応する語。既定は `@claude`                               |
+| `display_report`                             | `"true"` で実行結果をジョブの要約に表示                    |
 | `use_bedrock` / `use_vertex` / `use_foundry` | Claude API の代わりにクラウドプロバイダを使う              |
 
 docs の表は「よく使う入力」だけです。全入力はアクションのリポジトリの `docs/usage.md` にあります。
 
 - **対話モード**（`prompt` なし）: issue・PR のコメント、PR レビュー、新しい issue の本文・タイトルのトリガー語に反応し、経過をコメントで返します。
 - **自動化モード**（`prompt` あり）: 任意のイベントで動き、結果は既定でワークフローのログに出ます。
-- 起動者の検査: issue・PR では書き込み権限が要ります（例外は `allowed_non_write_users`）。bot は `allowed_bots` になければ拒否され、cron の実行も対象です。
-- `claude_args` は任意の CLI 引数を受けます。例: `claude_args: "--max-turns 5 --model claude-sonnet-5 --mcp-config /path/to/config.json"`。`--model` がなければ Claude Code の既定モデルです。
+- 起動者の検査: issue・PR では書き込み権限が要ります。例外は `allowed_non_write_users` で、`github_token` も渡した場合だけ効きます。bot は `allowed_bots` になければ拒否します。cron の実行は書き込み権限の検査を省き、bot の検査は受けます。
+- `claude_args` は任意の CLI 引数を受けます。例: `claude_args: "--max-turns 5 --model claude-sonnet-5 --mcp-config /path/to/config.json"`。`--model` がなければ、Action が入れる Claude Code の版の既定モデルです。
+- 読み取り専用の Bash コマンドでも、`$` や括弧などのシェル構文を含むと許可が必要です（v2.1.347 以降）。`--allowedTools` に `Bash` のルールを足します。
 
 ### `@beta` から `@v1` へ
 
@@ -81,7 +85,7 @@ docs の表は「よく使う入力」だけです。全入力はアクション
 </Steps>
 
 <div class="src">
-  出典: [github-actions#action-parameters](https://code.claude.com/docs/en/github-actions#action-parameters) · [#interactive-and-automation-modes](https://code.claude.com/docs/en/github-actions#interactive-and-automation-modes) · [#pass-cli-arguments](https://code.claude.com/docs/en/github-actions#pass-cli-arguments) · [#upgrade-from-beta](https://code.claude.com/docs/en/github-actions#upgrade-from-beta)
+  出典: [github-actions#action-parameters](https://code.claude.com/docs/en/github-actions#action-parameters) · [#interactive-and-automation-modes](https://code.claude.com/docs/en/github-actions#interactive-and-automation-modes) · [#pass-cli-arguments](https://code.claude.com/docs/en/github-actions#pass-cli-arguments) · [#upgrade-from-beta](https://code.claude.com/docs/en/github-actions#upgrade-from-beta) · changelog 2.1.347
 </div>
 
 <span id="ch46-workflow-mention" />
@@ -146,7 +150,7 @@ jobs:
           claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment"'
 ```
 
-- `--comment` で PR にコメントします。Action は `claude_args` の `--allowedTools` にこのツール名があるときだけ、インラインコメント用の MCP サーバーを起動します。draft・クローズ済みの PR は飛ばします。
+- `--comment` で PR にコメントします。Action は `claude_args` の `--allowedTools` にこのツール名があるときだけ、インラインコメント用の MCP サーバーを起動します。draft・クローズ済み・些細な変更の PR と、Claude のコメントが既にある PR は飛ばします。
 
 ### 毎日 09\:00 UTC にレポートを作る（`steps` の抜粋。トリガーは `cron: "0 9 * * *"`）
 
@@ -177,8 +181,8 @@ jobs:
 2. **クラウド側の信頼を設定する**
 
    - AWS: OIDC プロバイダ `https://token.actions.githubusercontent.com`、audience `sts.amazonaws.com`。ロールの信頼条件を `repo:your-org/your-repo:*` などに絞る
-   - Google Cloud: IAM Credentials・STS・`aiplatform.googleapis.com` を有効化。WIF プールと `roles/aiplatform.user` のサービスアカウント
-   - Azure: フェデレーション資格情報付きの Entra アプリに `Azure AI User` ロール
+   - Google Cloud: IAM・Resource Manager・Service Account Credentials・STS・Agent Platform の API を有効化。WIF プールと、`aiplatform.endpoints.predict` だけを持つカスタムロールのサービスアカウント
+   - Azure: フェデレーション資格情報付きの Entra アプリに `Foundry User` ロール
 
 3. **シークレット**: `AWS_ROLE_TO_ASSUME`、`GCP_WORKLOAD_IDENTITY_PROVIDER`・`GCP_SERVICE_ACCOUNT`、`AZURE_CLIENT_ID`・`AZURE_TENANT_ID`・`AZURE_SUBSCRIPTION_ID`、カスタムアプリなら `APP_ID`・`APP_PRIVATE_KEY`
 
@@ -220,14 +224,14 @@ Bedrock の例の後半です。モデル ID の `us.` はクロスリージョ�
 ### GitLab CI/CD <Badge text="Beta" variant="note" size="small" class="badge beta" />
 
 - GitLab が保守する統合で、サポートは GitLab の issue で受けます。`.gitlab-ci.yml` のジョブで `claude -p` を動かし、変更は MR で戻します。
-- マスクした CI/CD 変数 `ANTHROPIC_API_KEY` を置き、ジョブ内で `curl -fsSL https://claude.ai/install.sh | bash` で入れます。GitLab API には `CI_JOB_TOKEN` か、`api` スコープのトークンを `GITLAB_ACCESS_TOKEN` として使います。
+- マスクした CI/CD 変数 `ANTHROPIC_API_KEY` を置き、ジョブ内で `curl -fsSL https://claude.ai/install.sh | bash` で入れて、`export PATH="$HOME/.local/bin:$PATH"` を実行します。GitLab API には `CI_JOB_TOKEN` か、`api` スコープのトークンを `GITLAB_ACCESS_TOKEN` として使います。
 - `@claude` のコメントで起動するには、自前の webhook リスナーからパイプラインのトリガー API を `AI_FLOW_INPUT`・`AI_FLOW_CONTEXT`・`AI_FLOW_EVENT` 付きで呼びます。
 - Bedrock は `id_tokens` の `GITLAB_OIDC_TOKEN` で、Agent Platform は WIF で認証します。`--max-turns` とジョブの `timeout: 30m` で費用を抑えます。
 
 ```yaml title=".gitlab-ci.yml"
     - >
       claude
-      -p "${AI_FLOW_INPUT:-'Review this MR and implement the requested changes'}"
+      -p "Task: ${AI_FLOW_INPUT:-'Review this MR and implement the requested changes'}"
       --permission-mode acceptEdits
       --allowedTools "Bash Read Edit Write mcp__gitlab"
       --debug
@@ -238,6 +242,7 @@ docs の `.gitlab-ci.yml` の例の `script` 末尾です。
 ### GitHub Enterprise Server
 
 - Team と Enterprise のプランで使えます。Owner か Primary Owner が **Organization settings > Git providers** から一度だけ接続します（表示名は 20 文字まで）。
+- Code Review は **Organization settings > Claude Ship** で有効にします。PR Steward は使えます。Claude Approvals は使えません。
 - 対応: クラウドセッション・Code Review・テレポート・プラグインのマーケットプレイス・GitHub Actions（手動設定のみ）・Claude Security（Enterprise 向け public beta）。
 - 非対応: contribution metrics、GitHub MCP サーバー（`gh auth login --hostname github.example.com` で代える）。
 - ホスト型のセッションと Code Review のため、GHES を Anthropic の送信元 IP から届くようにします。

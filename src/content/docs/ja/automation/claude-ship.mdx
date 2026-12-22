@@ -1,0 +1,487 @@
+---
+title: "Claude Ship"
+description: "Claude Ship は、GitHub の PR で働くエージェントの集まりです。問題を探す Code Review、修正を push する PR Steward、承認のポリシーを適用する Claude Approvals からなります。この章では、各エージェントの設定と制限、手元のセッションで PR を仕上げる /ship と /steward、精度を測る /eval-builder、課金と管理を扱います。"
+sidebar:
+  order: 48
+---
+
+import { Badge, Steps } from "@astrojs/starlight/components";
+
+Claude Ship は、GitHub の PR で働くエージェントの集まりです。問題を探す Code Review、修正を push する PR Steward、承認のポリシーを適用する Claude Approvals からなります。この章では、各エージェントの設定と制限、手元のセッションで PR を仕上げる `/ship` と `/steward`、精度を測る `/eval-builder`、課金と管理を扱います。
+
+<span id="ship-overview" />
+
+## Claude Ship の構成
+
+| エージェント                                                                      | 役割                                                       | 状態 | GitHub に残すもの                                    |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------- | ---- | ---------------------------------------------------- |
+| [Code Review](/claude-code-deep-dive/ja/automation/code-review/#ch47-managed) | 変更を周囲のコードと合わせて読み、問題を探す               | GA   | インラインコメント・check run「Claude Code Review」  |
+| [PR Steward](#ship-pr-steward)                                                    | 失敗した check・コンフリクト・レビューコメントに対応する   | Beta | コミット・返信・ラベル `claude-pr-steward-watching` |
+| [Claude Approvals](#ship-approvals)                                               | ポリシーファイルに従い、あと何人の承認が必要かを判定する   | Beta | check「Claude Approvals」・コメント・承認レビュー    |
+
+エージェントは Claude GitHub App としてクラウドで動き、組織に課金します。`/ship` と `/steward` は手元のセッションで動き、自分の利用量に数えます。
+
+| 目的                                             | 手段                                                                                |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| レビューだけを受ける                             | [`/code-review`](/claude-code-deep-dive/ja/automation/code-review/#ch47-local) |
+| 書き終えた変更を PR にして、マージまで面倒を見る | `/ship`                                                                             |
+| 開いている PR の修正だけを続ける                 | `/steward`                                                                          |
+| クラウドセッションから自分の PR を直す           | auto-fix（`/autofix-pr`）                                                           |
+| リポジトリ全体の PR を組織として扱う             | Claude Ship の各エージェント                                                        |
+
+<div class="src">
+  出典: [claude-ship](https://code.claude.com/docs/en/claude-ship) · [ship-command#when-to-use-%2Fship-and-%2Fsteward](https://code.claude.com/docs/en/ship-command#when-to-use-%2Fship-and-%2Fsteward) · [pr-steward#how-pr-steward-differs-from-auto-fix-and-%2Fsteward](https://code.claude.com/docs/en/pr-steward#how-pr-steward-differs-from-auto-fix-and-%2Fsteward)
+</div>
+
+<span id="ship-command" />
+
+## `/ship` と `/steward`: 手元のセッションで PR を仕上げる
+
+`/ship` は、変更のコミットと push、PR の作成、レビュー、マージまでの監視（watch）を続けて行います。`/steward` はレビューを省き、自分の開いている PR の監視から始めます。どちらも利用者が入力した行だけで始まり、`claude -p` では動きません。
+
+<Steps>
+
+1. **コミットと push**: 未コミットの変更（新規ファイルを含む）をコミットし、push して PR を開く。既定ブランチでは新しいブランチを作る。実行の直前に `(esc to cancel)` で終わる行が出て、数秒以内の <kbd>Esc</kbd> で取り消せる
+2. **レビュー**: `/code-review` を実行する。effort の既定は `high`
+3. **監視**: 指摘・check・コメントに対応する。最長 7 日
+4. **マージ**: 利用者が行う
+
+</Steps>
+
+### 要件
+
+| 項目           | 条件                                                                                                                              |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code    | GitHub は v2.1.333 以降。GitLab・Bitbucket・Azure DevOps は v2.1.348 以降                                                         |
+| git            | 2.38 以降。Windows の監視には Git for Windows と v2.1.339 以降                                                                    |
+| サインイン     | GitHub は `gh` 2.63 以降で `gh auth login`。他のホストは git の credential helper に保存したトークン（GitLab は `api` スコープ） |
+| 権限モード     | 無人で動かすなら auto mode。plan・`bypassPermissions`・バックグラウンドセッションでは監視を始めない                               |
+| feature flag   | 取得できるセッション                                                                                                              |
+
+セルフホストの GitLab と Bitbucket Data Center には、`/ship https://git.example.com/team/app` のようにリポジトリの URL を渡して接続します。GitHub 以外のホストでは、API キー・クラウドプロバイダ・Claude apps gateway・HIPAA 構成のセッションは push と返信を行わず、限定した監視だけを行います。
+
+### 引数
+
+書式は `/ship [level] [pr] [+bot]` と `/steward [pr] [+bot]` です。effort のレベルは先頭に書きます。
+
+| 入力                                 | コマンド            | 動作                                                                    |
+| ------------------------------------ | ------------------- | ----------------------------------------------------------------------- |
+| `low`・`medium`・`high`・`xhigh`・`max` | `/ship`             | レビューの effort                                                       |
+| `41`、PR の URL                      | `/ship`・`/steward` | GitHub の PR を対象にする。監視できるのは自分の PR だけ                 |
+| `+botname`                           | `/ship`・`/steward` | レビュー bot のコメントにも対応する                                     |
+| `origin/develop`                     | `/ship`・`/steward` | GitLab・Bitbucket・Azure DevOps で、比較の基点を指定する                |
+| リポジトリの URL                     | `/ship`・`/steward` | セルフホストのサーバーに接続する                                        |
+| `stop`                               | `/ship`・`/steward` | 監視を終える                                                            |
+| `terms`                              | `/ship`・`/steward` | 監視中に Claude ができることと制限を表示する                            |
+
+### コミットしない場合
+
+- 公開リポジトリでは、変更をコミットしません。既定ブランチ以外にあるコミットの push と PR の作成は行います。
+- `.env` のように秘密情報を示すファイル名があると、コミットも push もしません。ファイルの中身は検査しません。
+- 他人の PR が開いているブランチには、コミットも push もしません。
+- VS Code と Desktop では、**Allow**・**Deny** のカードで確認します。**Allow, and don't ask again** はリポジトリ用の `Ship` 許可ルールを保存します（v2.1.347 以降）。
+
+<div class="src">
+  出典: [ship-command](https://code.claude.com/docs/en/ship-command) · [#arguments-for-%2Fship-and-%2Fsteward](https://code.claude.com/docs/en/ship-command#arguments-for-%2Fship-and-%2Fsteward) · [#what-%2Fship-commits-and-pushes](https://code.claude.com/docs/en/ship-command#what-%2Fship-commits-and-pushes) · [ship-command-troubleshooting](https://code.claude.com/docs/en/ship-command-troubleshooting) · changelog 2.1.333・2.1.347・2.1.348
+</div>
+
+<span id="ship-watch" />
+
+## 監視中の動作と制限
+
+監視は、セッションを開いたまま、PR のブランチを checkout した状態で続きます。Claude は利用者のサインインを使うため、コミットと返信は利用者の名前で残ります。auto mode では、次の操作を確認なしで行います。
+
+- 問題と判断した指摘の修正と、レビューを要約した 1 件のコメント
+- ブランチへの push と、ベースブランチの取り込み
+- 失敗した check の調査と再実行
+- レビューコメントへの返信、スレッドの解決、GitHub でのレビューの再依頼
+
+GitHub で対応するコメントは、自分、書き込み権限のある人、github.com の Claude の bot のものです。他の bot は `/steward +my-lint-bot` で足します。
+
+### Claude Code が止める操作
+
+利用者のメッセージなしに Claude が動く間は、次を止めます。
+
+- PR のマージ・承認・自動マージの有効化・force push を行う `gh`・`git` コマンド
+- 短い許可リストにない `gh`・`git` コマンド
+- コネクタ・`WebFetch`・`WebSearch` などの、監視に不要なツール
+- `git stash`・`git reset`・`git checkout`・`git add -A`・`git commit -a`
+
+:::caution[注意]
+監視はマージの防止を保証しません。自動マージが有効な PR は、条件がそろうとホストがマージします。端末で利用者がメッセージを送ると、返答の間は制限が外れます。ベースブランチや自分のブランチに書き込める人は、監視を通じて手元のコンピュータでプログラムを実行できます。
+:::
+
+### GitHub 以外のホストで使う `CodeHost` ツール
+
+GitLab・Bitbucket・Azure DevOps の監視中だけ、Claude は `CodeHost` ツールを使えます（v2.1.348 以降）。コメントの投稿、スレッドの解決、GitLab と Azure DevOps の失敗した check の再実行を、利用者の名前で行います。限定した監視では使えません。
+
+### 監視が終わる条件
+
+- PR のマージ・クローズ、PR Steward のラベルの付与、7 日の経過
+- 端末での <kbd>Esc</kbd>・<kbd>Ctrl</kbd>+<kbd>C</kbd>、`/ship stop`
+- 別のブランチの checkout、git の設定の変更（`git push -u` を含む）
+- セッションの終了、別の監視やタスク付きの `/loop` の開始、`/clear`・`/resume`・`/branch`、plan mode への切り替え
+
+端末の `/tasks` では、監視は `/steward --tend` で始まる定期タスクとして出ます。
+
+### 指示と無効化
+
+check の扱いやテストの実行方法は、`.claude/skills/steward/SKILL.md` に書きます。PR Steward も同じファイルを読みます。
+
+組織で両方のコマンドを止めるには、managed settings に次を書くか、`CLAUDE_CODE_DISABLE_SHIP=1` を設定します（v2.1.331 以降）。`ship-local` は `/ship` の実体の skill です。
+
+```json title="managed-settings.json"
+{
+  "skillOverrides": {
+    "ship-local": "off",
+    "steward": "off"
+  }
+}
+```
+
+- `Bash(git push *)` の deny ルールがあると、`/ship` は push を利用者に任せ、監視は始まりません。
+- `/ship` を使えるセッションでは、`ship`・`ship-local`・`steward` という名前の自作の skill とコマンドを読み込みません。
+
+<div class="src">
+  出典: [ship-command#what-claude-does-during-a-watch](https://code.claude.com/docs/en/ship-command#what-claude-does-during-a-watch) · [#what-claude-code-blocks-during-a-watch](https://code.claude.com/docs/en/ship-command#what-claude-code-blocks-during-a-watch) · [#what-ends-a-watch](https://code.claude.com/docs/en/ship-command#what-ends-a-watch) · [#turn-off-%2Fship-and-%2Fsteward-for-your-organization](https://code.claude.com/docs/en/ship-command#turn-off-%2Fship-and-%2Fsteward-for-your-organization) · [ship-command-troubleshooting#a-custom-%2Fship-or-%2Fsteward-command-stopped-loading](https://code.claude.com/docs/en/ship-command-troubleshooting#a-custom-%2Fship-or-%2Fsteward-command-stopped-loading) · [tools-reference](https://code.claude.com/docs/en/tools-reference)（`CodeHost`） · [env-vars](https://code.claude.com/docs/en/env-vars)
+</div>
+
+<span id="ship-pr-steward" />
+
+## PR Steward: PR の修正を続けるエージェント <Badge text="Beta" variant="note" size="small" class="badge beta" />
+
+PR Steward は、github.com か GitHub Enterprise Server（ポート 443）の PR を監視し、確認なしで修正を push して返信します。コミットの作者は `Claude <noreply@anthropic.com>` です。
+
+| 対象                   | 動作                                                                                         |
+| ---------------------- | -------------------------------------------------------------------------------------------- |
+| 失敗した check         | 原因が PR の触れたコードにあれば直す                                                         |
+| コンフリクト           | ベースブランチを取り込んで解消する                                                           |
+| 人のレビューコメント   | 小さく具体的な変更を行い、返信する。大きな依頼や設計の議論には、返信だけのことがある         |
+| レビュー bot の指摘    | Code Review の **Important**。他の bot では lint とバグ                                      |
+| Claude Approvals       | コミットで直せる待ち（未解決の指摘など）に対応する。人の承認待ちには触れない                 |
+
+### 有効化
+
+**Organization settings > Claude Ship** で設定します。Owner か Claude Ship 管理者の権限、usage credits、GitHub コネクタ、Claude GitHub App が必要です。
+
+<Steps>
+
+1. ブランチの ruleset でレビューを必須にし、Claude GitHub App を bypass list に入れない
+2. リポジトリを追加する。追加すると Code Review が始まることがある
+3. **Runs for** で対象の作者を選び、**Steward** スイッチを入れる
+4. **Organization settings > Usage** の **PR Steward** の行に月の上限を設定する。設定するまで固有の上限はない
+5. リポジトリの **Edit** で **Steward** を **Manual (@claude steward)** にし、**Steward spend cap** を設定する
+6. PR に `@claude steward` とコメントして試す
+
+</Steps>
+
+| リポジトリの設定               | 開始する時点                                                                         |
+| ------------------------------ | ------------------------------------------------------------------------------------ |
+| **Manual (@claude steward)**   | 書き込み権限のある人がコメントするか、ラベル `claude-pr-steward-watching` を付けた時 |
+| **On**                         | PR の作成・再オープン・レビュー可能への変更と、未対応の PR への次の push             |
+| **On (including drafts)**      | **On** に加えて draft の PR                                                          |
+| **Off**                        | 開始しない                                                                           |
+
+fork の PR と、書き込み権限のない人の PR は対象外です。有効にできるリポジトリは 256 個までです。
+
+### コメントと個人の設定
+
+| 操作                                                             | 動作                                             |
+| ---------------------------------------------------------------- | ------------------------------------------------ |
+| `@claude steward`・`@claude watch`・`@claude babysit`            | 開始する                                         |
+| `@claude stop`（コメント全体をコマンドだけにする）               | 停止する                                         |
+| `@claude steward stop`・`@claude unwatch`、ラベルを外す          | 停止する                                         |
+| `@claude only fix the lint failures.` のような自分の PR への指示 | 作業の範囲を変える                               |
+| PR の説明に `<!-- claude-pr-steward-disable -->`                 | 最初から開始しない                               |
+
+claude.ai の **Settings > Code** では、自分が開く PR での動きを **Off**・**Only when tagged**・**Act on its own**・**Customize** から選べます。指示は 1,000 文字まで書けます。リポジトリの `.claude/skills/steward/SKILL.md` と個人の設定が食い違うと、リポジトリのファイルが優先します。
+
+### bot の PR
+
+既定ブランチの `.claude/skills/steward/SKILL.md` に bot を書くと、github.com の **On** のリポジトリで、bot の PR にも対応します。開始は、PR の作成や push から 24 時間以内に check が失敗した時です。
+
+```markdown title=".claude/skills/steward/SKILL.md"
+---
+name: steward
+description: House rules for PR Steward in this repository
+user-invocable: false
+disable-model-invocation: true
+steward:
+  bot_authors: ["bot:renovate"]
+  max_usd_per_pr: 10
+---
+```
+
+- `bot_authors` は 20 個までです。`claude[bot]` を含めると、一覧全体を拒否します。
+- `max_usd_per_pr` は 5〜50 で、既定は $10 です。
+- 自動マージが有効な PR では自動で開始しません。`allow_auto_merge: true` で開始しますが、修正が誰にも読まれずにマージされることがあります。
+
+### 権限の境界
+
+- セッションはクラウドの auto mode で動き、許可の要求はすべて拒否します。指示ファイルは既定ブランチから読みます。
+- Anthropic のサービスは、PR の承認、ブランチ保護・ruleset・status・check run の変更、ブランチの削除、タグの push を拒否します。
+- マージ、自動マージの有効化、force push、他のブランチへの push、レビューの却下は、GitHub のブランチルールで制限します。
+- セルフホスト環境でも動かせます（[pr-steward-setup](https://code.claude.com/docs/en/pr-steward-setup#run-pr-steward-in-a-self-hosted-environment)）。
+
+:::caution[注意]
+PR Steward はマージや承認をしない設計です。マージを確実に止めるのは、GitHub のブランチルールです。
+:::
+
+<div class="src">
+  出典: [pr-steward](https://code.claude.com/docs/en/pr-steward) · [pr-steward-setup](https://code.claude.com/docs/en/pr-steward-setup)（例は転記） · [pr-steward-pull-requests](https://code.claude.com/docs/en/pr-steward-pull-requests) · [pr-steward-security](https://code.claude.com/docs/en/pr-steward-security)
+</div>
+
+<span id="ship-approvals" />
+
+## Claude Approvals: 承認のポリシー <Badge text="Beta" variant="note" size="small" class="badge beta" />
+
+Claude Approvals は、ポリシーファイルに従って PR に必要な承認を判定し、結果を check「Claude Approvals」で示します。github.com（GitHub Enterprise Cloud を含む）で動き、GitHub Enterprise Server では動きません。CI の結果は読まないため、CI は別の必須 check にします。
+
+ポリシーは、既定ブランチの `.claude/approvals.yml` に書きます。次は docs の最初のポリシーです。
+
+```yaml title=".claude/approvals.yml"
+version: 1
+mode: observe
+rules:
+  - purpose: "A change takes two people. When Claude's review passes, one is enough and Claude approves."
+    paths: ["**"]
+    verdict: { claude: comments, seats: 2 }
+    override:
+      - { if: "claude/code_review = pass", verdict: { claude: approves, seats: 1 } }
+  - purpose: "A change in a .claude folder takes two people."
+    paths: ["**/.claude/**"]
+    nested: inherit
+    verdict: { claude: comments, seats: 2 }
+```
+
+### ファイル全体のキー
+
+| キー      | 値                                 | 既定         | 内容                                                       |
+| --------- | ---------------------------------- | ------------ | ---------------------------------------------------------- |
+| `version` | `1`                                | 必須         | 書式の版                                                   |
+| `rules`   | ルールの一覧                       | 必須         | 順序は結果に影響しない                                     |
+| `mode`    | `enforce`・`observe`               | `enforce`    | `observe` は判定を表示するだけで、止めも承認もしない       |
+| `nested`  | `overwrite`・`inherit`・`bypass`   | `overwrite`  | サブディレクトリのポリシーファイルとの関係                 |
+| `run`     | `sequential`・`parallel`           | `sequential` | classifier を順に動かすか、同時に動かすか                  |
+| `locals`  | 名前と値の対応                     | なし         | 使い回す値。ルールの `use` で取り込む                      |
+
+### ルールのキー
+
+| キー       | 内容                                                                                                          |
+| ---------- | ------------------------------------------------------------------------------------------------------------- |
+| `purpose`  | ルールの理由（必須、1 行）                                                                                    |
+| `paths`    | 対象のファイルのパターン（必須）                                                                              |
+| `verdict`  | `claude`（`approves`・`comments`・`blocks`）、`seats`（必要な人数 0〜16 か、人の集合の一覧）、`max_age`       |
+| `if`       | 条件が真の間だけルールを適用する。PR の事実か classifier の答えを読む                                         |
+| `override` | 条件付きの別の verdict。上から読み、最初に真になったものを使う                                                |
+| `advisory` | 判定に影響させずに動かす classifier                                                                           |
+| `reuse`    | 差分を変える push の後も有効とする承認と答え                                                                  |
+| `findings` | classifier の指摘を閉じられる人                                                                               |
+
+### 判定の規則
+
+- 適用されるルールのうち、最も厳しい verdict を採ります。順序は `blocks`・`comments`・`approves` です。
+- PR の作者は 1 人分に数えられるため、`seats: 1` は作者だけで満たせます。作者を除くには `seats: [{ count: 1, from: [humans, "!pr/authors"] }]` と書きます。
+- 差分が変わる push の後、以前の承認は `reuse` がなければ無効になります。
+- ポリシーファイル、`.claude/classifiers/`、ルートの `REVIEW.md`、`CODEOWNERS`、`.gitmodules`、`.gitattributes` などは保護ファイルです。ルールの対象なら、変更には 1 人以上の人の承認を求めます。作者も数えます。
+- サブディレクトリの `.claude/approvals.yml` は、`nested: inherit` のルールを除いてルートのルールを置き換えます。
+- 組織全体のルールは、`claude-config` リポジトリの `.claude/approvals.yml` に `"org:*/src/**"` のようなパターンで書きます。
+
+### 対象外にする組織
+
+ZDR・HIPAA 構成・CMEK の組織は使えません。FERPA か Access Transparency の設定がある組織は開始できません。
+
+<div class="src">
+  出典: [approvals](https://code.claude.com/docs/en/approvals) · [approvals-policy](https://code.claude.com/docs/en/approvals-policy)（ポリシーは転記） · [#how-rules-combine-into-one-verdict](https://code.claude.com/docs/en/approvals-policy#how-rules-combine-into-one-verdict) · [#protected-files](https://code.claude.com/docs/en/approvals-policy#protected-files) · [#organization-policy](https://code.claude.com/docs/en/approvals-policy#organization-policy)
+</div>
+
+<span id="ship-approvals-enforce" />
+
+## Claude Approvals の観察と強制 <Badge text="Beta" variant="note" size="small" class="badge beta" />
+
+| `mode`    | check                                                                | Claude の承認            | 課金 |
+| --------- | -------------------------------------------------------------------- | ------------------------ | ---- |
+| `observe` | 通常は neutral（合格扱い）。タイトルは `(observe mode)` で始まる     | しない                   | あり |
+| `enforce` | 必須 check にするとマージを止める                                    | ポリシーが許す場合に行う | あり |
+
+<Steps>
+
+1. `mode: observe` のポリシーを単独の PR でマージし、別の PR で check のタイトルを確かめる
+2. `mode: observe` の行を削除してマージする
+3. マージの 5 分後、開いている PR に `@claude approvals rerun` とコメントする
+4. GitHub で **Claude Approvals** を必須 check にする。source には Claude の app（ID `1236702`）を選ぶ
+
+</Steps>
+
+### GitHub 側の設定
+
+- GitHub の必須の承認数は 1 以下にし、人数は `seats` で決めます。Claude の承認レビューは、GitHub の承認 1 件に数えられます。
+- **Dismiss stale pull request approvals when new commits are pushed** を有効にします。
+- merge queue が作るコミットは再評価せず、`Stamped for merge queue` で通します。Claude GitHub App の **Merge queues** 権限が必要です。
+- `claude[bot]` が開いた PR を Claude に承認させるには、別の app `claude-approvals` を追加します。
+
+:::caution[注意]
+次の場合は、人のレビューなしでマージされることがあります。
+
+- check を必須にしていない、または `observe` のままである
+- `seats` が `0` か `1` である
+- どのルールも対象にしないファイルだけを変更した
+- `if` や `override` が classifier の答えに頼る。PR の作者の文章は答えを誘導できる
+
+:::
+
+### PR のコメント
+
+| コメント                                | 動作                                                   |
+| --------------------------------------- | ------------------------------------------------------ |
+| `@claude approvals rerun`               | 最新のコミットを再評価する。classifier の実行は課金対象 |
+| `@claude approvals rerun <classifier>`  | 1 つの classifier を再実行する                         |
+| `@claude approve`                       | 最新のコミットへの自分の承認として数える               |
+| `@claude approvals resolve <ids>`       | `findings` で認められた人が指摘を閉じる                |
+
+コメントには書き込み権限が必要です。fork の PR では、変更を読んだ上で最新のコミットの SHA を `rerun` に付けます。
+
+<div class="src">
+  出典: [approvals-setup](https://code.claude.com/docs/en/approvals-setup) · [#switch-from-observe-mode-to-enforcement](https://code.claude.com/docs/en/approvals-setup#switch-from-observe-mode-to-enforcement) · [approvals-github-rules](https://code.claude.com/docs/en/approvals-github-rules) · [approvals-pull-requests#comment-commands-for-approvals](https://code.claude.com/docs/en/approvals-pull-requests#comment-commands-for-approvals)
+</div>
+
+<span id="ship-classifiers" />
+
+## classifier: ポリシーが読むモデルの判定 <Badge text="Beta" variant="note" size="small" class="badge beta" />
+
+classifier は、PR についての質問にモデルが答える仕組みです。ルールの条件で答えを読みます。
+
+| classifier           | 答え                                      | 用途                                                                               |
+| -------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------- |
+| `claude/code_review` | `pass`・`fail`                            | Code Review に未解決の Important がないか。`.severity` で `none`・`minimal`・`high` |
+| `claude/diff`        | `trivial`・`same_intent`・`different`     | 以前の承認からの変化の大きさ。`reuse` の条件で読む                                 |
+| `repo/<name>`        | `outputs` で定義                          | リポジトリの自作 classifier。組織で共有するものは `org/<name>`                     |
+
+自作の classifier は、既定ブランチの `.claude/classifiers/<name>/def.yml` に書きます。
+
+```yaml title=".claude/classifiers/change_risk/def.yml"
+version: 1
+description: "How risky is this change to ship?"
+model: opus
+prompt: |
+  Rate how risky this change is to ship.
+  high: it touches sign-in, billing or a data migration.
+  medium: it changes behavior a user can see.
+  low: anything else.
+  When two ratings fit, pick the higher.
+outputs:
+  risk: { type: ordinal, values: [low, medium, high] }
+```
+
+| キー      | 内容                                                                                                                                 |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `model`   | `opus`・`sonnet` などの系列名か、モデル ID。auto mode に対応するモデルだけを使える                                                   |
+| `prompt`  | 質問。長い場合は同じフォルダの `prompt.md` に書く                                                                                    |
+| `outputs` | `criteria`（語の一覧）・`ordinal`（小さい順の語）・`numeric`（`min` と `max`）                                                       |
+| `inputs`  | ルールから渡す値。`repo/change_risk(rigor=thorough)` のように書く                                                                    |
+| `tools`   | `findings`・`comment`・`code`・`labels`・`reviewers`。書いたものだけを許す                                                           |
+| `budget`  | `time`（秒。既定 600、最大 3600）と `cost`（ドル。既定・最大とも 10）                                                                |
+
+- 最初は `advisory` に置いて答えを確かめ、その後で `override` の条件に移します。
+- 答えが出ないと、条件は `error` か `incomplete` を読みます。厳しい verdict をルール本体に置き、`override` で緩めます。作者は答えを `error` や `incomplete` にできるためです。
+- 実行は読み取り専用のクラウドセッションです。セルフホスト環境を必須にした組織では `error` になります。
+
+<div class="src">
+  出典: [approvals-classifiers](https://code.claude.com/docs/en/approvals-classifiers)（例は転記） · [#classifier-definition-file-keys](https://code.claude.com/docs/en/approvals-classifiers#classifier-definition-file-keys) · [#what-a-rule-sees-when-a-classifier-run-gives-no-answer](https://code.claude.com/docs/en/approvals-classifiers#what-a-rule-sees-when-a-classifier-run-gives-no-answer)
+</div>
+
+<span id="ship-claude-approvals-command" />
+
+## `/claude-approvals`: ポリシーを書かせる
+
+`/claude-approvals` の後に依頼を書くと、Claude がポリシーファイルや classifier を作成・変更・説明します。v2.1.331 以降で、feature flag を取得できるセッションが必要です。
+
+<div class="src">
+  出典: [approvals-setup#plan-your-first-policy](https://code.claude.com/docs/en/approvals-setup#plan-your-first-policy) · [commands](https://code.claude.com/docs/en/commands)
+</div>
+
+<span id="ship-eval-builder" />
+
+## `/eval-builder`: レビューの精度を過去の PR で測る <Badge text="Beta" variant="note" size="small" class="badge beta" />
+
+`/eval-builder` は、バグを入れた過去の PR と問題のない PR を集め、`/code-review` が既知のバグを見つけるかを測ります。`REVIEW.md` の変更がマージ前に効くかも確かめられます。
+
+### 要件
+
+- Claude のサブスクリプション（API キーは不可。HIPAA を有効にした組織は不可）
+- テレメトリを有効にしたセッション
+- バグ修正か revert の履歴を含む、完全な clone
+- Opus 5 以外のモデル。Windows では Git Bash
+
+### 手順
+
+<Steps>
+
+1. リポジトリのルートで `/eval-builder` を実行し、Claude が挙げた PR を確かめて `.claude/code-review/eval/` に保存する
+2. 実行を承認する。既定では、各 PR を effort `high` で 3 回レビューする
+3. **Recall**（既知のバグを捉えた数）と **Noise**（問題のない PR へのコメント数の平均）を読む
+4. バグを入れた PR を 20 件以上と、同じ数の問題のない PR まで増やす
+5. ルートの `REVIEW.md` を変えて再実行し、差が偶然を超えるかを確かめる
+
+</Steps>
+
+- 20 件に達すると、約 3 分の 1 を最終確認用に取り分け、合計の点だけを表示します。
+- `/eval-builder classifier change_risk` で、自作の classifier も測れます。`outputs` は `criteria` か `ordinal` に限ります。
+- 測定の対象は `/code-review` です。GitHub の Code Review とは結果が異なることがあります。
+- 実行は利用量に数えます。実行の前に、レビューの回数と費用の上限を表示します。
+
+:::danger[食い違い]
+追加された版が、公式の資料で異なります。
+
+- docs の要件: 「Claude Code v2.1.346 or later」
+- changelog 2.1.347: 「Added `/eval-builder` (beta on paid Claude plans) to test `/code-review` on your past pull requests and see if a `REVIEW.md` change helps」
+
+:::
+
+<div class="src">
+  出典: [eval-builder](https://code.claude.com/docs/en/eval-builder) · changelog 2.1.347
+</div>
+
+<span id="ship-admin" />
+
+## プラン・課金・管理
+
+### 使える組織
+
+Claude Ship は Team・Enterprise のプランで使えます。ZDR・HIPAA 構成・CMEK の組織では使えません。`/ship` と `/steward` はプランの条件とは別に、セッションの要件で決まります。
+
+### 課金
+
+| 対象              | 課金                                                                    | 上限の設定場所                                                                 |
+| ----------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Code Review       | usage credits（トークン量）                                             | **Usage** の **Claude Code Review** の行。リポジトリごとの上限（changelog 2.1.354） |
+| PR Steward        | usage credits（トークン量）                                             | **Usage** の **PR Steward** の行、リポジトリの **Steward spend cap**           |
+| Claude Approvals  | usage credits（ポリシーが起動したレビューと classifier。`observe` も対象） | **Usage** の Approvals の行、classifier の `budget`                            |
+| `/ship`・`/steward`・`/eval-builder` | 自分のプランの利用量か API の課金                     | なし                                                                           |
+
+:::caution[注意]
+usage credits を無効にしても、有効なエージェントは動き続け、課金も続きます。課金を止めるには、エージェントを無効にします。
+:::
+
+### 管理者
+
+- 設定は **Organization settings > Claude Ship**（`claude.ai/admin-settings/claude-ship`）に集まっています。
+- Enterprise では、Owner が **Claude Ship Admin** 権限を委譲できます。権限を付けたロールをグループに割り当て、メンバーのロールを **Custom** に変えます。委譲された人は、usage credits の追加と組織の上限の変更はできません。
+- 導入は、1 つのリポジトリで Code Review、PR Steward（**Manual**）、Claude Approvals（`observe`）の順に行います。
+- ポリシーファイルをマージできる人は、誰でも Claude Approvals を有効にできます。組織全体で止めるには、**Approve** の行で **Block globally** を選びます。
+
+### 無効化の順序
+
+<Steps>
+
+1. Claude Approvals: GitHub の必須 check から外し、無効にする。残った Claude の承認レビューを却下する
+2. PR Steward: ラベル `claude-pr-steward-watching` を外し、**Steward** スイッチを切る
+3. Code Review: 無効にする
+
+</Steps>
+
+Claude Approvals を先に止めるのは、ポリシーが、無効にした Code Review のレビューも起動するためです。GitHub App の削除は、すべてを無効にした後に行います。
+
+<div class="src">
+  出典: [claude-ship#plans-and-billing](https://code.claude.com/docs/en/claude-ship#plans-and-billing) · [#delegate-claude-ship-administration](https://code.claude.com/docs/en/claude-ship#delegate-claude-ship-administration) · [#turn-off-claude-ship](https://code.claude.com/docs/en/claude-ship#turn-off-claude-ship) · [approvals-setup#turn-off-approvals](https://code.claude.com/docs/en/approvals-setup#turn-off-approvals) · [code-review-costs](https://code.claude.com/docs/en/code-review-costs) · [feature-availability](https://code.claude.com/docs/en/feature-availability) · changelog 2.1.354
+</div>

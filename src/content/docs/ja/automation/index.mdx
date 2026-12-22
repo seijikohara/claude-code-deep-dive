@@ -1,6 +1,6 @@
 ---
 title: "自動化"
-description: "ヘッドレス実行（-p）、Agent SDK、CI/CD、コードレビューを扱います。"
+description: "ヘッドレス実行（-p）、Agent SDK、CI/CD、コードレビュー、Claude Ship を扱います。"
 sidebar:
   label: 概要
   order: 0
@@ -8,7 +8,7 @@ sidebar:
 
 import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
-ヘッドレス実行（`-p`）、Agent SDK、CI/CD、コードレビューを扱います。
+ヘッドレス実行（`-p`）、Agent SDK、CI/CD、コードレビュー、Claude Ship を扱います。
 
 <CardGrid>
   <LinkCard
@@ -29,6 +29,11 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
   <LinkCard
     title="コードレビュー"
     href="/claude-code-deep-dive/ja/automation/code-review/"
-    description="Claude Code のレビュー機能は 4 層です。"
+    description="/code-review、ultrareview、Code Review、Claude Security プラグインの書式、課金、制限です。"
+  />
+  <LinkCard
+    title="Claude Ship"
+    href="/claude-code-deep-dive/ja/automation/claude-ship/"
+    description="/ship と、GitHub の PR を直す PR Steward、承認を担う Claude Approvals です。"
   />
 </CardGrid>
