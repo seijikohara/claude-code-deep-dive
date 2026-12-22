@@ -18,7 +18,7 @@ Claude Code は、自分で書く CLAUDE.md と Claude が書く auto memory の
 | 書く人   | 自分                                                         | Claude                                                      |
 | 中身     | 指示と規則                                                   | 学んだことやパターン                                        |
 | スコープ | プロジェクト、ユーザー、組織                                 | リポジトリ単位。worktree 間で共有                           |
-| 読み込み | 毎セッション                                                 | 毎セッション（先頭 200 行または 25KB）                      |
+| 読み込み | 毎セッション                                                 | auto memory が on のセッション（先頭 200 行または 25KB）    |
 | 用途     | コーディング規約、ワークフロー、プロジェクトのアーキテクチャ | 好み、Claude への訂正、コードから導けないプロジェクトの文脈 |
 
 - どちらも強制される設定ではなく、文脈として扱われます。Claude の判断に関係なく止めたい操作は、`PreToolUse` フックで止めます（[Hooks](/claude-code-deep-dive/ja/extensions/hooks/)）。
@@ -34,9 +34,9 @@ CLAUDE.md に追記する目安（docs）:
 複数手順の作業や、コードの一部にだけ効く内容は、Skill か `paths` 付きの rule に移します。
 
 :::danger[食い違い]
-**memory ページ**: この節の表の用途に「project architecture」を、CLAUDE.md に書く事実に「project layout」を挙げています。
+**memory ページ**: CLAUDE.md の用途に「Coding standards, workflows, project architecture」を、書く事実に「build commands, conventions, project layout」を挙げています。
 
-**best-practices ページ**: 「アーキテクチャとファイル構成を CLAUDE.md に書く」を不要になった助言としています（[やめてよい習慣](/claude-code-deep-dive/ja/guide/stop-doing/)）。memory ページ自身も、`/doctor` はディレクトリ構成やアーキテクチャ概要を削ると書いています。
+**best-practices ページ**: やめてよいことに「Describe your architecture and file layout in `CLAUDE.md`」を挙げ、理由を「Claude reads the repo itself. Only write down what isn't in there.」としています（[やめてよい習慣](/claude-code-deep-dive/ja/guide/stop-doing/)）。memory ページ自身も、`/doctor` はディレクトリ構成やアーキテクチャ概要を削ると書いています。
 :::
 
 <div class="src">
@@ -50,12 +50,12 @@ CLAUDE.md に追記する目安（docs）:
 | スコープ       | 場所                                                                                                                                                | 共有範囲                 |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
 | Managed policy | macOS `/Library/Application Support/ClaudeCode/CLAUDE.md`、Linux・WSL `/etc/claude-code/CLAUDE.md`、Windows `C:\Program Files\ClaudeCode\CLAUDE.md` | 組織の全ユーザー         |
-| User           | `~/.claude/CLAUDE.md`                                                                                                                               | 自分（全プロジェクト）   |
+| User           | `~/.claude/CLAUDE.md`。`CLAUDE_CONFIG_DIR` を設定したら、そのディレクトリの `CLAUDE.md`                                                             | 自分（全プロジェクト）   |
 | Project        | `./CLAUDE.md` または `./.claude/CLAUDE.md`                                                                                                          | チーム（git）            |
 | Local          | `./CLAUDE.local.md`（`.gitignore` に追加）                                                                                                          | 自分（このプロジェクト） |
 
 - 表の上から順に読み、後に読んだものほど文脈の後ろに来ます。
-- 作業ディレクトリと全祖先の `CLAUDE.md`・`CLAUDE.local.md` を起動時に読み、ファイルシステムのルート側から作業ディレクトリへ並べます。各ディレクトリでは `CLAUDE.local.md` が `CLAUDE.md` の後です。
+- 作業ディレクトリと全祖先の `CLAUDE.md`・`CLAUDE.local.md` を起動時に読み、上位から作業ディレクトリへ並べます。ファイルシステムのルート（`/CLAUDE.md`）は読みません。各ディレクトリでは `CLAUDE.local.md` が `CLAUDE.md` の後です。
 - 互いに上書きせず、すべて連結します。矛盾する指示は Claude がどちらかを任意に選ぶことがあります。
 
 ```text title="実測 2.1.321" frame="terminal"
@@ -83,27 +83,41 @@ $ cd mono/pkg && claude -p "/context all"
   出典: [memory#choose-where-to-put-claude-md-files](https://code.claude.com/docs/en/memory#choose-where-to-put-claude-md-files) · [#how-claude-md-files-load](https://code.claude.com/docs/en/memory#how-claude-md-files-load) · [agent-sdk/claude-code-features](https://code.claude.com/docs/en/agent-sdk/claude-code-features#claude-md-load-locations) · [env-vars](https://code.claude.com/docs/en/env-vars) · [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · 実機確認 2.1.321
 </div>
 
+<span id="ch09-config-dir" />
+
+## `CLAUDE_CONFIG_DIR` を設定したときのユーザー指示
+
+`CLAUDE_CONFIG_DIR` を設定すると、`~/.claude/CLAUDE.md` と `~/.claude/rules/` は読まれません（2.1.347 から）。`~/.claude/CLAUDE.md no longer loads` などの警告が出たら、次の 2 つで元の指示を残します。
+
+- 設定したディレクトリの `CLAUDE.md` に `@~/.claude/CLAUDE.md` と書く
+- 設定したディレクトリの `rules` を、`~/.claude/rules` への symlink にする
+
+<div class="src">
+  出典: [memory#choose-where-to-put-claude-md-files](https://code.claude.com/docs/en/memory#choose-where-to-put-claude-md-files) · [errors](https://code.claude.com/docs/en/errors) · [changelog 2.1.347](https://code.claude.com/docs/en/changelog)
+</div>
+
 <span id="ch09-on-demand" />
 
 ## サブディレクトリのオンデマンド読み込みとサイズ上限
 
-- 作業ディレクトリより下の `CLAUDE.md`・`CLAUDE.local.md` は起動時に読みません。Claude がそのサブディレクトリのファイルを読む・書く・編集したときに読みます。
+- 作業ディレクトリより下の `CLAUDE.md`・`CLAUDE.local.md`・`.claude/rules/` は起動時に読みません。Claude がそのサブディレクトリのファイルを読む・書く・編集したときに読みます。
 - 単一ファイルへの `cat`・`head` など、読み取りとみなす Bash コマンドも対象です。Bash での読み取りは 2.1.293、Write・Edit は 2.1.288 で修正されました。
 - 読み込むとターミナルに `Loaded` 行とパスが出ます。起動時のファイルではないため、`/context all` の Memory files には出ません。試すときはシェルでファイルを作り、Claude にそのディレクトリのファイルを読ませます。
 - ブロック単位の HTML コメント（`<!-- maintainer notes -->`）は、注入前に取り除かれます。コードブロック内のコメントと、Read ツールで開いたときの表示は残ります（2.1.72）。
 - `/compact` の後、ルートの CLAUDE.md はディスクから読み直して再注入されます。サブディレクトリの分と `paths` 付き rule は、必要時にまた読みます（[コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/#ch06-survives)）。
+- 対話セッションの `Instruction file not loaded` は、存在するファイルを読まなかった通知です。括弧の中に、`Read` の deny ルール、作業ディレクトリ外の読み取り禁止、解決できないリンクなどの理由が出ます。
 
 | 対象                                                                                    | 上限                                                                                   | 超えたとき                                                                                          |
 | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| 起動時に読む CLAUDE.md                                                                  | 推奨 200 行未満。上限 4 MiB                                                            | 推奨の長さを超えると起動時と `/status` で警告（しきい値はウィンドウで変わる）。4 MiB 超えは読まない |
-| 起動時のファイルの合計                                                                  | 合計の上限（値は記載なし）                                                             | 警告。CLAUDE.md・rule・import を各 1 ファイルと数える                                               |
+| 起動時に読む CLAUDE.md・rule・import                                                    | 推奨 200 行未満。上限 4 MiB                                                            | 200K ウィンドウでは 1 ファイル 40,000 文字から `/status` で警告。4 MiB 超えは読まない               |
+| 起動時のファイルの合計                                                                  | 合計の上限（値は記載なし）                                                             | 各ファイルが上の値より小さくても警告                                                                |
 | サブディレクトリの CLAUDE.md とその import、サブディレクトリの rules、`paths` 付き rule | 200K ウィンドウ: 40,000 文字。1M: Opus 4.6・Sonnet 4.6 は 200,000、以降は 150,000 文字 | 先頭だけ渡し、残りは Read で読むよう注記する（2.1.309 から）                                        |
 
 - 文字数は `wc -m path/to/CLAUDE.md` で確かめます。`/doctor` は、commit 済みの CLAUDE.md からコードで導ける内容を削る案を出します。
-- `/doctor prompt-audit [path]`（v2.1.283 以降）は、古いモデル向けの指示、存在しないファイルへの参照、矛盾を報告し、頼むまで変更しません。`/claude-api` Skill が無効だと使えません。
+- `/doctor prompt-audit [path]`（v2.1.283 以降）は、古いモデル向けの指示、存在しないファイルへの参照、矛盾を報告し、頼むまで変更しません。対象は CLAUDE.md・CLAUDE.local.md・AGENTS.md と、`.claude/`・`~/.claude/` の rules・skills・commands・サブエージェント・output style です。2.1.354 からは保存済みのメモリも調べます。`/claude-api` Skill が無効だと使えません。
 
 <div class="src">
-  出典: [memory#how-claude-md-files-load](https://code.claude.com/docs/en/memory#how-claude-md-files-load) · [#my-claude-md-is-too-large](https://code.claude.com/docs/en/memory#my-claude-md-is-too-large) · [#claude-ignores-the-end-of-my-subdirectory-claude-md](https://code.claude.com/docs/en/memory#claude-ignores-the-end-of-my-subdirectory-claude-md) · [#audit-your-instruction-files](https://code.claude.com/docs/en/memory#audit-your-instruction-files) · [changelog 2.1.72, 2.1.169, 2.1.288, 2.1.293, 2.1.309](https://code.claude.com/docs/en/changelog)
+  出典: [memory#how-claude-md-files-load](https://code.claude.com/docs/en/memory#how-claude-md-files-load) · [#my-claude-md-is-too-large](https://code.claude.com/docs/en/memory#my-claude-md-is-too-large) · [#claude-ignores-the-end-of-my-subdirectory-claude-md](https://code.claude.com/docs/en/memory#claude-ignores-the-end-of-my-subdirectory-claude-md) · [#audit-your-instruction-files](https://code.claude.com/docs/en/memory#audit-your-instruction-files) · [errors#instruction-file-not-loaded](https://code.claude.com/docs/en/errors#instruction-file-not-loaded) · [changelog 2.1.72, 2.1.288, 2.1.293, 2.1.309, 2.1.354](https://code.claude.com/docs/en/changelog)
 </div>
 
 <span id="ch09-imports" />
@@ -120,6 +134,7 @@ $ cd mono/pkg && claude -p "/context all"
 | `` `@README` ``（コードスパン）                      | 取り込まない。フェンスのコードブロック内も同じ                 |
 
 - 取り込んだファイルからさらに取り込めます。深さは最大 4 ホップです。
+- Windows のパスは `@C:/Users/me/docs/api-conventions.md` のようにスラッシュで書きます。バックスラッシュで区切ると読まれません。
 - 取り込み先は取り込む側と一緒に読まれます。整理には役立ちますが、コンテキストは減りません。
 
 * **外部インポート**: プロジェクトのメモリファイルから作業ディレクトリの外を指す import は、プロジェクトごとに初回だけ承認ダイアログが出ます。拒否すると無効のままで、ダイアログも再表示されません。
@@ -155,7 +170,7 @@ $ cd mono/pkg && claude -p "/context all"
 
 - `.claude/rules/` 配下の `.md` を再帰的に探します。`frontend/` などのサブディレクトリに分けられます。
 - `paths` の無い rule は、`.claude/CLAUDE.md` と同じ優先度で起動時に読みます。
-- `paths` 付きの rule は、Claude が一致するファイルに Read・Write・Edit を使ったときと、単一ファイルの `cat`・`head` などで読んだときに読みます。プロジェクトへの symlink 経由のパスでも一致します。
+- `paths` 付きの rule は、Claude が一致するファイルに Read・Write・Edit を使ったときと、単一ファイルの `cat`・`head` などで読んだときに読みます。プロジェクトへの symlink 経由のパスでも一致します。`sed -i` などのシェルコマンドでの変更では読まれないため、その場合にも効かせる指示は `paths` の無い rule に書きます。
 - パターンの基準は、プロジェクトの rule では `.claude` を含むディレクトリ、`~/.claude/rules/` ではセッションの主作業ディレクトリです。
 
 ```markdown
@@ -188,7 +203,7 @@ paths:
 - **frontmatter**: rule で読むのは `paths` だけです。他のフィールドはエラーなしで無視し、frontmatter は読み込む前に取り除きます。`paths` は YAML のリストでもカンマ区切りの文字列でも書けます。
 - YAML が解析できないと frontmatter を無視し、`paths` の無い rule として起動時に読みます。解析エラーは `claude --debug` で見えます。
 - **ブレース展開**: `src/*.{ts,tsx}` は 2 パターン、`{a,b}/{c,d}/*.{ts,tsx}` は 8 パターンに展開します。1 つの rule の `paths` 全体で 1,000 パターン・4 MiB の予算を共有し、ブレースの無いパターンは数えません。予算を超えるパターンは展開せずに使うため、括弧が文字どおり残って何にも一致しません。
-- **`[`**: 括弧式として読めない `photos [2024/**` は無効で何にも一致しません（同じ rule の他のパターンは有効）。文字の `[` は `photos \[2024/**` と書きます。
+- **`[`**: 括弧式として読めない `photos [2024/**` は無効で何にも一致しません（同じ rule の他のパターンは有効）。文字の `[` は、単一引用符の中でエスケープして `'photos \[2024/**'` と書きます。
 
 * **ユーザー rule**: `~/.claude/rules/` は全プロジェクトに効き、プロジェクトの rule より先に読みます。どちらも上書きはしないため、矛盾すると Claude はどちらにも従いえます。
 * `--setting-sources` から `project` を外すと、プロジェクトの rule は読みません。2.1.211 より前は、オンデマンドの rule だけは読まれていました。
@@ -227,7 +242,7 @@ $ cd mono/pkg && claude -p "Use the Read tool on src/a.ts, then reply with only 
 - 行の順は `/context all` の並び（[スコープの実測](/claude-code-deep-dive/ja/fundamentals/memory/#ch09-scopes)）と一致せず、同じ実行を 2 回すると順番も変わりました。docs はこのフックを非同期で動くと記載しています。順序は `/context all` で確かめます。
 
 * `load_reason` は `session_start`・`nested_traversal`・`path_glob_match`・`include`・`compact` のいずれかで、matcher はこの値に一致させます（例: `"matcher": "path_glob_match|nested_traversal"`）。
-* 読み込みを止める・変える制御はありません。`AGENTS.md` を直接読んだときは発火しません。入力フィールドの一覧は [Hooks](/claude-code-deep-dive/ja/extensions/hooks/)、`compact` の実測は [コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/#ch06-hook-order) です。
+* 読み込みを止める・変える制御はありません。`AGENTS.md` を直接読んだときも発火します（v2.1.346 以降）。入力フィールドの一覧は [Hooks](/claude-code-deep-dive/ja/extensions/hooks/)、`compact` の実測は [コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/#ch06-hook-order) です。
 
 <div class="src">
   出典: [hooks#instructionsloaded](https://code.claude.com/docs/en/hooks#instructionsloaded) · [memory#claude-isn’t-following-my-claude-md](https://code.claude.com/docs/en/memory#claude-isn’t-following-my-claude-md) · 実機確認 2.1.321
@@ -252,7 +267,7 @@ $ cd mono/pkg && claude -p "Use the Read tool on src/a.ts, then reply with only 
 | `claude-md-or-agents-md`（既定） | CLAUDE.md 系。無ければ AGENTS.md                                          |
 | `claude-md-and-agents-md`        | 両方。各ディレクトリで CLAUDE.md 系が先。二重には読まない                 |
 | `claude-md`                      | CLAUDE.md 系だけ                                                          |
-| `managed-only`                   | 起動時は managed の CLAUDE.md と auto memory だけ（オンデマンド分は読む） |
+| `managed-only`                   | 起動時は managed の CLAUDE.md と auto memory だけ。サブディレクトリの CLAUDE.md・rules と `paths` 付き rule は必要時に読む |
 
 ```json
 {
@@ -264,7 +279,7 @@ $ cd mono/pkg && claude -p "Use the Read tool on src/a.ts, then reply with only 
 }
 ```
 
-`/config` でも変えられます。設定ファイルは `~/.claude/settings.json`・`--settings`・managed だけが有効です。2.1.285 より前の ID は `agents-md@builtin` です（2.1.285 以降は両方読む）。
+`/config` の **Project instructions** でも変えられます。変更は次のメッセージから効きます。設定ファイルは `~/.claude/settings.json`・`--settings`・managed だけが有効です。2.1.285 より前の ID は `agents-md@builtin` です（2.1.285 以降は両方読む）。
 
 <div class="src">
   出典: [memory#agents-md](https://code.claude.com/docs/en/memory#agents-md) · [#when-claude-code-reads-agents-md](https://code.claude.com/docs/en/memory#when-claude-code-reads-agents-md) · [#choose-which-instruction-files-load](https://code.claude.com/docs/en/memory#choose-which-instruction-files-load) · [changelog 2.1.277](https://code.claude.com/docs/en/changelog)
@@ -276,13 +291,14 @@ $ cd mono/pkg && claude -p "Use the Read tool on src/a.ts, then reply with only 
 
 |                                            | `CLAUDE.md`  | 設定経由で読む `AGENTS.md`                 |
 | ------------------------------------------ | ------------ | ------------------------------------------ |
-| `InstructionsLoaded`                       | 発火する     | 発火しない（import・symlink 経由なら発火） |
+
 | `--add-dir` と追加ディレクトリ用の環境変数 | 読む         | 読まない                                   |
 | 作業ディレクトリ外への `@path`             | 承認を求める | 承認済みのときだけ、確認なしで読む         |
 
 - 直接読めないセッション: v2.1.277 より前、`/plugin` で組み込みプラグインを無効にした場合、v2.1.276 以前から更新した直後の一部。2.1.281 より前は Bedrock やテレメトリ無効の場合も。
 - その場合は隣の CLAUDE.md で import します（すぐ下の CLAUDE.md の例）。`ln -s AGENTS.md CLAUDE.md` でも読めますが、Edit・Write は symlink 越しに書かず、Windows では symlink がテキストとして checkout されることがあります。
-- `/init` は `.cursor/rules/`・`.github/copilot-instructions.md` などを取り込み、`/import` は AGENTS.md などを CLAUDE.md へ 1 回だけ複写します。
+- `/init` は `.cursor/rules/`・`.cursorrules`・`.github/copilot-instructions.md` を取り込みます。`CLAUDE_CODE_NEW_INIT=1` を設定すると、`AGENTS.md`・`.devin/rules/`・`.windsurf/rules/`・`.clinerules` なども対象です。
+- `/import` は、AGENTS.md などの複写を対応する CLAUDE.md の末尾に 1 回だけ追記します。
 
 ```markdown title="CLAUDE.md"
 @AGENTS.md
@@ -308,8 +324,17 @@ localonly/（CLAUDE.local.md と AGENTS.md）
 
 最後の例のとおり、`CLAUDE.local.md` を足すだけで AGENTS.md は読まれなくなります。両方読むには `claude-md-and-agents-md` を選びます。
 
+AGENTS.md を直接読めるセッションでは、以前の回避策を次のように片付けます。
+
+| 以前の回避策                                  | 対応                                                                       |
+| --------------------------------------------- | -------------------------------------------------------------------------- |
+| `@AGENTS.md` を書いた CLAUDE.md               | 残してよい。ほかに内容が無ければ削除できる                                 |
+| 文章で AGENTS.md を読むよう頼む CLAUDE.md     | 削除するか、文を `@AGENTS.md` に置き換える                                 |
+| AGENTS.md への symlink にした CLAUDE.md       | そのままでも削除してもよい。内容は 1 回だけ読まれる                        |
+| AGENTS.md を出力する `SessionStart` フック    | 削除する。残すと内容が 2 重に入る                                          |
+
 <div class="src">
-  出典: [memory#where-agents-md-differs-from-claude-md](https://code.claude.com/docs/en/memory#where-agents-md-differs-from-claude-md) · [#when-agents-md-support-is-unavailable](https://code.claude.com/docs/en/memory#when-agents-md-support-is-unavailable) · [#share-one-file-with-other-coding-tools](https://code.claude.com/docs/en/memory#share-one-file-with-other-coding-tools) · [#migrate-instructions-from-other-tools](https://code.claude.com/docs/en/memory#migrate-instructions-from-other-tools) · 実機確認 2.1.321
+  出典: [memory#where-agents-md-differs-from-claude-md](https://code.claude.com/docs/en/memory#where-agents-md-differs-from-claude-md) · [#when-agents-md-support-is-unavailable](https://code.claude.com/docs/en/memory#when-agents-md-support-is-unavailable) · [#remove-an-earlier-agents-md-workaround](https://code.claude.com/docs/en/memory#remove-an-earlier-agents-md-workaround) · [#share-one-file-with-other-coding-tools](https://code.claude.com/docs/en/memory#share-one-file-with-other-coding-tools) · [#migrate-instructions-from-other-tools](https://code.claude.com/docs/en/memory#migrate-instructions-from-other-tools) · 実機確認 2.1.321
 </div>
 
 <span id="ch09-add-dir-excludes" />
@@ -331,7 +356,7 @@ $ CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1 \
 | Local | ../../shared/CLAUDE.local.md | 24 |
 ```
 
-- `CLAUDE.md`・`.claude/CLAUDE.md`・`.claude/rules/*.md`・`CLAUDE.local.md` を読みます。環境変数なしでは 1 行も出ず、`project` だけでは Local が消えました。
+- `CLAUDE.md`・`.claude/CLAUDE.md`・`.claude/rules/*.md`・`CLAUDE.local.md` を読みます。`paths` 付きの rule は読みません。環境変数なしでは 1 行も出ず、`project` だけでは Local が消えました。
 - `--add-dir <directories...>` は複数の値を取るため、`claude -p --add-dir ../../shared "/context all"` はプロンプトもディレクトリとみなし、`Error: Input must be provided …` で終了しました（exit 1）。
 
 ```json
@@ -418,13 +443,15 @@ Claude は作業しながら 4 種類のメモを残し、種類を frontmatter 
 
 - `<project>` は git リポジトリから決まり、同じリポジトリの worktree とサブディレクトリで共有します。git の外ではプロジェクトのルートです。マシン間では共有しません。
 - 起動時に読むのは `MEMORY.md` の先頭 200 行または 25KB の早い方だけです。トピックファイルは、Claude が必要なときに通常のファイルツールで読みます。
-- 上限に近づくと短くするよう促し、超えると書き込みは成功させてエラーを返します（2.1.210 から）。frontmatter と HTML コメントは計測しません。
+- 上限に近づくと短くするよう促し、超えると書き込みは成功させてエラーを返します（2.1.210 から）。`MEMORY.md` が上限を超えていると、起動時の警告と `/status` の行でも知らせます（2.1.354）。frontmatter とブロック単位の HTML コメントは計測しません。
+- `MEMORY.md` は、厳密に従う指示としては Claude に渡されません（2.1.348）。必ず守らせたい規則は CLAUDE.md に書きます。「commit したら必ず push する」のように覚えさせた許可は、毎回確認せずに実行できます（2.1.345）。
+- メモリのファイルは `cleanupPeriodDays` の削除対象になりません。
 - エラー例（docs）: `Error: this write left the memory index at MEMORY.md at 214 lines, over its 200-line read limit. … Rewrite it to under 140 lines now: …`
 - 書き込み時に frontmatter の `modified` へ ISO 8601 の時刻を記録します。`Saved 2 memories`・`Recalled 2 memories` の表示は、ここへの読み書きです。
 - メイン会話の auto memory は、fork 以外のサブエージェントに渡りません（自前のメモリは `memory` フィールド、[サブエージェント](/claude-code-deep-dive/ja/parallel/subagents/)）。
 
 <div class="src">
-  出典: [memory#auto-memory](https://code.claude.com/docs/en/memory#auto-memory) · [#storage-location](https://code.claude.com/docs/en/memory#storage-location) · [#how-it-works](https://code.claude.com/docs/en/memory#how-it-works) · [errors#memory-index-is-over-its-read-limit](https://code.claude.com/docs/en/errors#memory-index-is-over-its-read-limit) · [changelog 2.1.210](https://code.claude.com/docs/en/changelog)
+  出典: [memory#auto-memory](https://code.claude.com/docs/en/memory#auto-memory) · [#storage-location](https://code.claude.com/docs/en/memory#storage-location) · [#how-it-works](https://code.claude.com/docs/en/memory#how-it-works) · [errors#memory-index-is-over-its-read-limit](https://code.claude.com/docs/en/errors#memory-index-is-over-its-read-limit) · [changelog 2.1.210, 2.1.345, 2.1.348, 2.1.354](https://code.claude.com/docs/en/changelog)
 </div>
 
 <span id="ch09-memory-command" />
@@ -435,13 +462,13 @@ Claude は作業しながら 4 種類のメモを残し、種類を frontmatter 
 | --------------------------------- | -------------------------------------------------------------------- |
 | `/memory` のトグル                | `autoMemoryEnabled` を `~/.claude/settings.json` に保存              |
 | `"autoMemoryEnabled": false`      | 読み書きしない。プロジェクト設定に書けばそのプロジェクトだけ         |
-| `CLAUDE_CODE_DISABLE_AUTO_MEMORY` | `1` で無効。`0` なら `--bare` や `autoMemoryEnabled: false` でも有効 |
+| `CLAUDE_CODE_DISABLE_AUTO_MEMORY` | `1` で無効。`0` なら `autoMemoryEnabled: false` でも有効              |
 | `autoMemoryDirectory`             | 保存先を変える。絶対パスか `~/` 始まり                               |
 | `CLAUDE_CODE_PROJECT_DIR_NAME`    | `CLAUDE_CONFIG_DIR` と併用で `<project>` 名を固定（v2.1.234 以降）   |
 
 - ローカルのセッションでは既定で有効です。self-hosted 環境では Claude Tag を除き既定で無効です。
 - 背景セッションと、Claude が Bash で起動した `claude` では、トグルで有効に戻せません（`off · can't be turned on here; use a session started outside Claude Code`）。
-- プロジェクト・ローカル設定の `autoMemoryDirectory` は、フックと同じ workspace trust の規則に従います。
+- プロジェクト・ローカル設定の `autoMemoryDirectory` は、フックと同じ workspace trust の規則に従います。`permissions.blockReadsOutsideWorkingDirectories` が on だと、リポジトリの設定が選んだ保存先は読み書きしません。
 
 * `/memory` は、user・project スコープの CLAUDE.md・CLAUDE.local.md などの一覧を出します。未作成のファイルも並び、選ぶと作成して開きます。auto memory のトグルと、フォルダを開く項目もあります。
 * GUI エディタは別ウィンドウで開き、Vim などは終了まで端末を占有します。
@@ -449,7 +476,7 @@ Claude は作業しながら 4 種類のメモを残し、種類を frontmatter 
 * 読んだ AGENTS.md も一覧に出ます（2.1.280 以降）。
 * メモを素早く足す `#` ショートカットは 2.0.70 で削除されました <Badge text="Removed" variant="danger" size="small" class="badge removed" />。CLAUDE.md の編集は Claude に頼みます。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p "/memory" --setting-sources project,local
 /memory isn't available in this environment.
 ```
@@ -457,5 +484,5 @@ $ claude -p "/memory" --setting-sources project,local
 `-p` の init の `slash_commands` にも `memory` は含まれません。
 
 <div class="src">
-  出典: [memory#enable-or-disable-auto-memory](https://code.claude.com/docs/en/memory#enable-or-disable-auto-memory) · [#storage-location](https://code.claude.com/docs/en/memory#storage-location) · [#view-and-edit-with-/memory](https://code.claude.com/docs/en/memory#view-and-edit-with-%2Fmemory) · [#my-agents-md-isn’t-loading](https://code.claude.com/docs/en/memory#my-agents-md-isn’t-loading) · [env-vars](https://code.claude.com/docs/en/env-vars) · [changelog 2.0.70](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.321
+  出典: [memory#enable-or-disable-auto-memory](https://code.claude.com/docs/en/memory#enable-or-disable-auto-memory) · [#storage-location](https://code.claude.com/docs/en/memory#storage-location) · [#view-and-edit-with-/memory](https://code.claude.com/docs/en/memory#view-and-edit-with-%2Fmemory) · [#my-agents-md-isn’t-loading](https://code.claude.com/docs/en/memory#my-agents-md-isn’t-loading) · [env-vars](https://code.claude.com/docs/en/env-vars) · [changelog 2.0.70](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354
 </div>

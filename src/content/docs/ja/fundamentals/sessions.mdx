@@ -21,7 +21,7 @@ import { Badge } from "@astrojs/starlight/components";
 
 | 用途                       | 手段                                                                                |
 | -------------------------- | ----------------------------------------------------------------------------------- |
-| 人が読む                   | `/export [filename]`。引数なしはクリップボードかファイルを選ぶメニュー              |
+| 人が読む                   | `/export [filename]`。引数なしはクリップボードかファイルを選ぶメニュー。指定するファイルは既存でないこと（v2.1.327 以降） |
 | 1 回の実行を構造化して取る | `claude -p --output-format json` または `stream-json`                               |
 | 既存セッションに質問する   | `claude -p --resume <session-id>`                                                   |
 | イベントに反応する         | フックとステータスラインが受け取る `transcript_path`。SessionEnd フックで保存できる |
@@ -52,10 +52,13 @@ claude -p --resume <session-id> --output-format json \
 | `claude --from-pr <number>`         | その PR に紐づくセッションに絞ったピッカー。PR・MR の URL も可 |
 | `/resume`（`/continue`）            | セッション内から別のセッションへ切り替える                     |
 
-- `--continue` は `-p`・SDK のセッションと、最初のプロンプトが `/loop` のセッションを飛ばします。`claude -p --continue` はそれらも含めます。
+- `--continue` とピッカーは、`-p`・SDK のセッションと、最初のプロンプトが `/loop` のセッションを除きます。`claude -p --continue` は除かずに探します。どのセッションも、ID を指定すれば再開できます。
+- `--continue` は、終わった背景セッションも開きます（v2.1.257 以降）。直近の会話が背景で実行中なら、`Your most recent conversation is running in the background` と ID を出して終了します。
+- 別のセッションの中から始めた対話セッションは、自分で開いたターミナルのピッカーと `--continue` には出ません。出すには、起動時に `CLAUDE_CODE_FORCE_SESSION_PERSISTENCE=1` を設定します。
+- `CLAUDE_CODE_RESUME_HINT_COMMAND` は、終了時に表示する再開コマンドの名前を、ラッパーの名前に置き換えます（v2.1.323 以降）。
 - ID での検索は、現在のプロジェクトとその worktree、次に他のすべてのプロジェクトの順です。他のプロジェクトでは一致が 1 つのときだけ解決します（v2.1.223 以降）。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p --resume <session-id> "/context"   # 存在しない ID
 No conversation found with session ID: <session-id>
                                                 → exit 1
@@ -73,10 +76,55 @@ Error: Invalid session ID. Must be a valid UUID. → exit 1
 `-p` では、一致しない名前はピッカーを開かずにエラーで終了する。ID は伏せ字にした
 
 - 名前が一意でないとき、`claude --resume <name>` は名前を検索語にしたピッカーを開き、`/resume <name>` はエラーにします。
-- <Badge text="Preview" variant="tip" size="small" class="badge preview" /> 実行中の背景セッションを再開すると、`claude attach` でそのセッションに接続します（[Agent View とバックグラウンド](/claude-code-deep-dive/ja/parallel/agent-view/)）。
+- 別の worktree のセッションは、その場で再開します。無関係なプロジェクトのセッションをピッカーで選ぶと、`cd` と再開のコマンドをクリップボードにコピーします。`/cd` で移動したセッションは、移動先のディレクトリのピッカーに出ます。
 
 <div class="src">
-  出典: [sessions#resume-a-session](https://code.claude.com/docs/en/sessions#resume-a-session) · [#resume-by-session-id-or-name](https://code.claude.com/docs/en/sessions#resume-by-session-id-or-name) · [cli-reference](https://code.claude.com/docs/en/cli-reference) · [commands](https://code.claude.com/docs/en/commands) · 実機確認 2.1.321
+  出典: [sessions#resume-a-session](https://code.claude.com/docs/en/sessions#resume-a-session) · [#resume-by-session-id-or-name](https://code.claude.com/docs/en/sessions#resume-by-session-id-or-name) · [cli-reference](https://code.claude.com/docs/en/cli-reference) · [#where-the-session-picker-looks](https://code.claude.com/docs/en/sessions#where-the-session-picker-looks) · [commands](https://code.claude.com/docs/en/commands) · [env-vars](https://code.claude.com/docs/en/env-vars) · 実機確認 2.1.354
+</div>
+
+<span id="ch07-resume-background" />
+
+## 実行中の背景セッションを再開する <Badge text="Preview" variant="tip" size="small" class="badge preview" />
+
+再開する会話が、まだ実行中の背景セッションのものなら、Claude Code は実行中のセッション自体を開きます（v2.1.285 以降）。
+
+| 再開の方法                              | 動作                                                                                                                                                     |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| シェルで `claude --resume <session>`    | 同じターミナルで `claude attach` を実行する。プロンプトを付けると、次のターンとして先に送る。ターミナルで打った `claude -p --resume` も同じ動きになる    |
+| セッション内の `/resume`                | 現在の会話を背景に移し、ターミナルを実行中のセッションに接続する。空のプロンプトで <kbd>←</kbd> を押すと agent view に戻る                               |
+
+次のどれかに当てはまると、何も送らずに終了コード 1 で終わり、開くためのコマンドを示します。
+
+- 入出力がパイプかリダイレクトである
+- `--model`・`--settings`・`--permission-mode` など、セッションを設定するフラグがある
+- `--output-format json`・`--json-schema` など、出力を読むフラグがある
+- `--max-turns`・`--max-budget-usd` など、実行を制限するフラグがある
+- agent view が off である
+
+コピーで続けるには `--fork-session` を付けます。自分のフラグで元の会話を続けるには、`claude stop <id>` で止めてから再開します。背景セッションの操作は [Agent View とバックグラウンド](/claude-code-deep-dive/ja/parallel/agent-view/) にあります。
+
+<div class="src">
+  出典: [sessions#resume-a-running-background-session](https://code.claude.com/docs/en/sessions#resume-a-running-background-session)
+</div>
+
+<span id="ch07-resume-account" />
+
+## 別のアカウントや別の画面で続けるときの確認
+
+会話を始めたときと違うアカウントで続けると、履歴が別のアカウントから送られます。Claude Code は、続ける前に確認するか停止します。
+
+| 場面                              | 動作                                                                                                                                     |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| ターミナル                        | 会話が別のアカウントのものだと知らせるダイアログを出す。「再び確認しない」選択肢もある（2.1.339）                                        |
+| VS Code と背景セッション          | 別のアカウントや組織で続ける前に確認する（2.1.347、段階的な提供）                                                                       |
+| `claude -p --resume`・`--continue` | `This session was started with` で始まるメッセージを出して停止する（2.1.341、段階的な提供）。続けるには `--allow-account-switch` を付ける |
+
+`CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1` は確認を止めます。
+
+同じセッションを 2 つのターミナルや 2 つの `claude -p` で同時に再開すると、両方が 1 つのトランスクリプトに書きます。後で再開したとき、片方のメッセージが欠けることがあります。両方を残すには、それぞれに `--fork-session` を付けます。2.1.354 からは、会話が Desktop や別のターミナルで開いたままなら、ターミナルでの再開時に通知が出ます。
+
+<div class="src">
+  出典: [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · [sessions#branch-a-session](https://code.claude.com/docs/en/sessions#branch-a-session) · [changelog 2.1.339, 2.1.341, 2.1.347, 2.1.348, 2.1.354](https://code.claude.com/docs/en/changelog)
 </div>
 
 <span id="ch07-resume-restore" />
@@ -85,7 +133,7 @@ Error: Invalid session ID. Must be a valid UUID. → exit 1
 
 ### 復元される
 
-- **会話履歴**: 圧縮済みなら `Conversation compacted` の行から開きます。最後の要約、要約されなかったメッセージ、その後のメッセージだけを読み込みます。
+- **会話履歴**: メッセージ、ツール呼び出し、結果を戻します。圧縮済みなら、最後の要約、要約されなかったメッセージ、その後のメッセージで続けます。
 - **モデル**: 使っていたモデルで続けます（例外は [モデル選択](/claude-code-deep-dive/ja/fundamentals/models/)）。
 - **エージェント**: `--agent` か `agent` 設定で始めたセッションは、そのエージェントのツール制限とモデルを保ちます。元のディレクトリ（信頼済みの場合）、次に再開したディレクトリの順に定義を探し、見つからなければ既定のツールで警告付きで再開します。
 - **権限モード**: 経路によります（次の節）。
@@ -94,17 +142,21 @@ Error: Invalid session ID. Must be a valid UUID. → exit 1
 
 ### 復元されない
 
-- 中断したツール呼び出しは再実行されません。
-- 前のプロセスと一緒に終わった背景サブエージェント・背景 Bash・workflow は「完了しなかった」という注記になります。注記からターンは始まりません。
-- 起動フラグの `--mcp-config`、`--settings`、`--plugin-dir`、`--fallback-model`、`--add-dir`、セッション中の `/add-dir` は再指定が必要です。`settings.json` などの設定ファイルは起動時に読み直します。
+- 前のプロセスと一緒に終わった背景サブエージェント・背景 Bash・workflow は「完了しなかった」という注記になります。
+- 起動フラグの `--mcp-config`、`--settings`、`--plugin-dir`、`--fallback-model`、`--add-dir`、`--tools`、`--allowedTools`、`--disallowedTools` と、セッション中の `/add-dir` は再指定が必要です。`settings.json` などの設定ファイルは起動時に読み直します。
 - `--system-prompt`・`--append-system-prompt` を変えても、記録済みのプロンプトを圧縮まで使い続けます（`--system-prompt-snapshot off` で毎回作り直す）。
 
 ### "Resume this conversation?" ダイアログ
 
 Pro・Max・Ultra で、長い中断の後や別モデルで長い会話を再開すると出ます。見積もりは、保存済みの会話だけで 5 時間の利用上限の何割を使うかです。消費は **Resume** を選んだ時点ではなく、最初のメッセージを送った時点です。
 
+- **Resume**: 保存済みの会話で続けます。
+- **Start a new conversation**: 保存済みの会話が要らない作業に移ります。元の会話は、後から `/resume` で開けます。
+
+**Resume from summary** を含む別のダイアログが出たときは、その選択肢で背景の要約から続けると、使用量を抑えられます。**Don't ask again** を選ぶと、"Resume this conversation?" も出なくなります。
+
 <div class="src">
-  出典: [sessions#what-a-resumed-session-restores](https://code.claude.com/docs/en/sessions#what-a-resumed-session-restores) · [sessions](https://code.claude.com/docs/en/sessions) · [cli-reference#system-prompt-flags-in-resumed-conversations](https://code.claude.com/docs/en/cli-reference#system-prompt-flags-in-resumed-conversations)
+  出典: [sessions#what-a-resumed-session-restores](https://code.claude.com/docs/en/sessions#what-a-resumed-session-restores) · [#the-resume-this-conversation-dialog](https://code.claude.com/docs/en/sessions#the-resume-this-conversation-dialog) · [errors](https://code.claude.com/docs/en/errors) · [cli-reference#system-prompt-flags-in-resumed-conversations](https://code.claude.com/docs/en/cli-reference#system-prompt-flags-in-resumed-conversations)
 </div>
 
 <span id="ch07-resume-mode" />
@@ -116,9 +168,10 @@ Pro・Max・Ultra で、長い中断の後や別モデルで長い会話を再�
 | ターミナル: `--continue`、`--resume <id>`、一意な名前（`-p` なし） | 終了時のモードを復元する（この節の別の表の例外あり）。`--permission-mode` か `--dangerously-skip-permissions` で上書きできる                                  |
 | `claude -p --resume` / `--continue`                                | 新しい `-p` 実行と同じモード。plan だけ条件付きで復元                                                                                                         |
 | 起動時のピッカー                                                   | 同じコマンドラインで新規に始めたときのモード。plan だけは復元（`--permission-mode`・`--dangerously-skip-permissions`・`--fork-session` を付けると復元しない） |
-| セッション内の `/resume`                                           | 現在のモードを引き継ぐ。plan で終わった会話は plan。この実行中に一度開いた会話は現在のモード                                                                  |
+| セッション内の `/resume`                                           | 現在のモードを引き継ぐ。plan で終わった会話は、起動フラグがあっても plan。この実行中に一度開いた会話は現在のモード                                            |
+| VS Code のチャットパネル                                           | plan で終わった会話は plan（v2.1.246 以降、例外あり）                                                                                                        |
 
-deny ルールで `ExitPlanMode` が消えていると、plan は復元しません。開始時のモードの決まり方は [パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/)。
+deny ルールで `ExitPlanMode` が消えているか、`permissions.denyInsteadOfPrompting` が on だと、plan は復元しません。開始時のモードの決まり方は [パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/)。
 
 | 終了時（ターミナル） | 再開後                                                                                                                |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -132,6 +185,7 @@ deny ルールで `ExitPlanMode` が消えていると、plan は復元しませ
 - `--permission-prompt-tool` を渡し、`--permission-prompts none` を渡さない
 - `--permission-mode`・`--dangerously-skip-permissions`・`--fork-session` を渡さない
 - channels 経由の実行ではなく、`ExitPlanMode` が deny されていない
+- `permissions.denyInsteadOfPrompting` が on ではない
 
 <div class="src">
   出典: [sessions#permission-mode-on-resume](https://code.claude.com/docs/en/sessions#permission-mode-on-resume) · [#resume-in-plan-mode-with-p](https://code.claude.com/docs/en/sessions#resume-in-plan-mode-with-p)
@@ -144,31 +198,31 @@ deny ルールで `ExitPlanMode` が消えていると、plan は復元しませ
 | キー                                                        | 動作                                                     |
 | ----------------------------------------------------------- | -------------------------------------------------------- |
 | <kbd>↑</kbd>/<kbd>↓</kbd>、<kbd>k</kbd>/<kbd>j</kbd>        | 移動                                                     |
-| <kbd>→</kbd>/<kbd>←</kbd>                                   | グループの展開・折りたたみ                               |
-| <kbd>Enter</kbd>、<kbd>1</kbd>〜<kbd>9</kbd>                | 選択中、またはその位置のセッションを再開                 |
+| <kbd>Enter</kbd>                                            | 選択中のセッションを再開                                 |
 | <kbd>Space</kbd>（<kbd>Ctrl</kbd>+<kbd>V</kbd>）            | 内容のプレビュー                                         |
 | <kbd>Ctrl</kbd>+<kbd>R</kbd>                                | 名前の変更                                               |
 | <kbd>/</kbd> か文字入力                                     | 検索。PR・MR の URL を貼るとそれを作ったセッションを探す |
 | <kbd>Ctrl</kbd>+<kbd>A</kbd> / <kbd>Ctrl</kbd>+<kbd>W</kbd> | 全プロジェクト / リポジトリの全 worktree へ広げる        |
 | <kbd>Ctrl</kbd>+<kbd>B</kbd>                                | 現在の git ブランチに絞る                                |
+| <kbd>Esc</kbd>                                              | ピッカーか検索を終える                                   |
 
-既定の表示範囲は現在の worktree（背景セッションは `bg` 印）と、`/add-dir` でこのディレクトリを加えたセッションです。`/branch` や `--fork-session` の分岐は別の行に出ます。同じセッションの項目が複数あると 1 行にまとまり、<kbd>→</kbd> で展開します。
+既定の表示範囲は現在の worktree（背景セッションは `bg` 印）と、`/add-dir` でこのディレクトリを加えたセッションです。`/branch` や `--fork-session` の分岐は別の行に出ます。各行の見出しは、付けた名前、生成タイトル、会話の要約、プロンプトのうち、最初に見つかったものです。
 
 - 名前の付け方: 起動時 `claude -n auth-refactor`、実行中 `/rename auth-refactor`、ピッカーの <kbd>Ctrl</kbd>+<kbd>R</kbd>、plan の承認、claude.ai（Remote Control、v2.1.221 以降）、Desktop。
 - `/rename` は引数なしなら履歴から名前を生成します。`-p` でも使えます。制御文字と不可視文字は空白に置き換え、200 文字で切ります（v2.1.221 以降）。
-- 名前のないセッションにも既定の表示名（例: `my-app-3f`）が付きますが、実行中の一覧用で、再開には使えません。
-- 生成タイトルは最初のプロンプトを small/fast モデルが要約したもので、再開に使えます。シェルから直接起動した `claude -p` には付きません。
+- 名前のないセッションにも既定の表示名（例: `my-app-3f`）が付きますが、実行中の一覧用で、再開には使えません。名前を付けるか生成タイトルができると、表示名は置き換わります（2.1.341）。Remote Control が on なら、claude.ai と同じ名前が一覧に出ます（v2.1.349 以降）。
+- 生成タイトルは最初のプロンプトを small/fast モデルが要約したもので、再開に使えます。シェルから直接起動した `claude -p` には付きません。`CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1` で止まります。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p --output-format json "/rename lab-ctx-name"
 "result": "Session renamed to: lab-ctx-name"
 $ claude -p -n lab-start-name --output-format json "/rename"
-"result": "Could not generate a name: no conversation
-context yet. Usage: /rename <name>"
+"result": "Couldn't generate a name: no conversation yet.
+Usage: /rename <name>"
 ```
 
 <div class="src">
-  出典: [sessions#use-the-session-picker](https://code.claude.com/docs/en/sessions#use-the-session-picker) · [#name-your-sessions](https://code.claude.com/docs/en/sessions#name-your-sessions) · [commands](https://code.claude.com/docs/en/commands) · 実機確認 2.1.321
+  出典: [sessions#use-the-session-picker](https://code.claude.com/docs/en/sessions#use-the-session-picker) · [#name-your-sessions](https://code.claude.com/docs/en/sessions#name-your-sessions) · [commands](https://code.claude.com/docs/en/commands) · [changelog 2.1.341](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354
 </div>
 
 <span id="ch07-branch" />
@@ -183,11 +237,11 @@ context yet. Usage: /rename <name>"
 | `/subtask <task>`                                                        | 会話全体を引き継ぐ背景の fork サブエージェントに作業を渡す                                                          | 結果はこの会話に返る。agent view が off だと使えない（[サブエージェント](/claude-code-deep-dive/ja/parallel/subagents/)）                                                                   |
 
 - `/fork` は 2.1.77 で `/branch` に改名され、2.1.212 で背景セッションへのコピーとして再定義されました。それまで `/fork` が起動していた会話内のサブエージェントは `/subtask` になりました。
-- 分岐で始まったセッションでは、SessionStart の source が `fork` です。フォークせずに同じセッションを 2 つのターミナルで再開すると、両方のメッセージが 1 つのトランスクリプトに混ざります。
+- 分岐で始まったセッションでは、SessionStart の source が `fork` です。
 - <span class="undocumented">`--fork-session` を `--resume`・`--continue` なしで渡しても、エラーにならず新規セッションとして動きました。 <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" /></span>
 
 <div class="src">
-  出典: [sessions#branch-a-session](https://code.claude.com/docs/en/sessions#branch-a-session) · [commands](https://code.claude.com/docs/en/commands) · [cli-reference](https://code.claude.com/docs/en/cli-reference) · [hooks#sessionstart](https://code.claude.com/docs/en/hooks#sessionstart) · [changelog 2.0.73, 2.1.77, 2.1.212, 2.1.221](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.321
+  出典: [sessions#branch-a-session](https://code.claude.com/docs/en/sessions#branch-a-session) · [commands](https://code.claude.com/docs/en/commands) · [cli-reference](https://code.claude.com/docs/en/cli-reference) · [hooks#sessionstart](https://code.claude.com/docs/en/hooks#sessionstart) · [changelog 2.0.73, 2.1.77, 2.1.212, 2.1.221](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354
 </div>
 
 <span id="ch07-retention" />
@@ -198,7 +252,7 @@ context yet. Usage: /rename <name>"
 | -------------------------------- | ---------------------------------------------------------------------------------------------- |
 | 保存場所を移す                   | `CLAUDE_CONFIG_DIR`（環境変数）                                                                |
 | 30 日の保持期間を変える          | `cleanupPeriodDays`（整数、最小 `1`）                                                          |
-| Desktop・Cowork の期限           | `desktopSessionCleanupPeriodDays`（user・managed・`--settings`、v2.1.248 以降）                |
+| Desktop・Cowork の期限           | `desktopSessionCleanupPeriodDays`（user・managed・`--settings`、v2.1.248 以降）。最小と既定は `0` で期限なし。`cleanupPeriodDays` と両方の期限を過ぎると消える |
 | `-p`・SDK のファイル肥大を抑える | `CLAUDE_CODE_TRANSCRIPT_LOCAL_GC=1`                                                            |
 | どのモードでも書かない           | `CLAUDE_CODE_SKIP_PROMPT_HISTORY=1`                                                            |
 | 1 回の `-p` だけ書かない         | `--no-session-persistence`。TypeScript SDK は `persistSession: false`（Python SDK に相当なし） |
@@ -212,6 +266,8 @@ context yet. Usage: /rename <name>"
 - `CLAUDE_CODE_SKIP_PROMPT_HISTORY` を付けたセッションは、`--resume`・`--continue`・<kbd>↑</kbd> の履歴に出ません。
 - <Badge text="Preview" variant="tip" size="small" class="badge preview" /> 背景セッションを `claude rm <id>` で消しても、トランスクリプトは残ります。ディレクトリ全体の一覧は [.claude ディレクトリ](/claude-code-deep-dive/ja/fundamentals/claude-dir/)。
 
+- `-p` がトランスクリプトを保存できないときは警告が出ます（2.1.340）。
+
 * 削除はセッション開始後の背景 sweep で、通知なしに行います。期限切れのセッションは `/resume` に出なくなります。
 * `cleanupPeriodDays: 0` は 2.1.89 から検証エラーです（以前は永続化を黙って止めていた）。長く残すなら `3650` などを設定します。
 * `--bare` の `-p` では sweep を走らせません。期間を安全に決められないときは sweep を止めます。原因が設定ファイルの読み込み・解析の失敗などなら `/status` に警告を出します。
@@ -219,7 +275,7 @@ context yet. Usage: /rename <name>"
 * すぐ消すなら `claude purge [path]`（`--dry-run`、`-y`、`-i`、`--all`）。トランスクリプト、auto memory、`tasks/`・`debug/`・`file-history/`、`history.jsonl` の該当行、`~/.claude.json` の項目を消します。2.1.288 より前は `claude project purge` でした。
 
 <div class="src">
-  出典: [sessions#where-transcripts-are-stored](https://code.claude.com/docs/en/sessions#where-transcripts-are-stored) · [settings-reference#cleanupperioddays](https://code.claude.com/docs/en/settings-reference#cleanupperioddays) · [claude-directory](https://code.claude.com/docs/en/claude-directory#cleaned-up-automatically) · [env-vars](https://code.claude.com/docs/en/env-vars) · [agent-sdk/sessions](https://code.claude.com/docs/en/agent-sdk/sessions) · [changelog 2.1.89, 2.1.288](https://code.claude.com/docs/en/changelog)
+  出典: [sessions#where-transcripts-are-stored](https://code.claude.com/docs/en/sessions#where-transcripts-are-stored) · [settings-reference#cleanupperioddays](https://code.claude.com/docs/en/settings-reference#cleanupperioddays) · [claude-directory](https://code.claude.com/docs/en/claude-directory#cleaned-up-automatically) · [env-vars](https://code.claude.com/docs/en/env-vars) · [agent-sdk/sessions](https://code.claude.com/docs/en/agent-sdk/sessions) · [changelog 2.1.89, 2.1.288, 2.1.340](https://code.claude.com/docs/en/changelog)
 </div>
 
 <span id="ch07-headless" />
@@ -229,14 +285,15 @@ context yet. Usage: /rename <name>"
 | コマンド                                                                                     | `-p` での結果                                  |
 | -------------------------------------------------------------------------------------------- | ---------------------------------------------- |
 | `/context`、`/autocompact`                                                                   | モデルを呼ばずに結果を返す                     |
-| `/compact`、`/clear`                                                                         | 実行される。新規セッションでは結果が空         |
+| `/clear`                                                                                     | 実行される。結果は空                           |
+| `/compact`                                                                                   | 実行される。新規セッションでは `Error: No messages to compact` |
 | `/rename <name>`                                                                             | `Session renamed to: …`                        |
-| `/goal`、`/goal clear`                                                                       | 状態の表示と解除（右）                         |
-| `/rewind` `/checkpoint` `/undo` `/branch` `/fork` `/subtask` `/resume` `/continue` `/export` | `/<name> isn't available in this environment.` |
+| `/goal`、`/goal clear`                                                                       | 状態の表示と解除                               |
+| `/rewind` `/checkpoint` `/undo` `/branch` `/fork` `/subtask` `/resume` `/continue` `/export` `/cd` `/memory` `/btw` | `/<name> isn't available in this environment.` |
 
 この表示は「このセッションでは使えない組み込みコマンド」を意味し、対話専用である証明にはなりません（[スラッシュコマンド完全ガイド](/claude-code-deep-dive/ja/operation/commands/)）。`-p` では代わりに `--resume`・`--continue`・`--fork-session`、`--output-format json`、SDK の `rewindFiles()` を使います（[ヘッドレス実行](/claude-code-deep-dive/ja/automation/headless/)）。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p --output-format json "/rewind"
 "result": "/rewind isn't available in this environment."
 $ claude -p --output-format json "/branch"
@@ -254,7 +311,7 @@ $ claude -p --output-format json "/context"
 safe mode の init の `slash_commands` にも `clear`・`compact`・`context`・`autocompact`・`goal`・`rename`・`recap` はあり、`rewind`・`branch`・`fork`・`resume`・`export` は無い
 
 <div class="src">
-  出典: [agent-sdk/skills](https://code.claude.com/docs/en/agent-sdk/skills) · [commands](https://code.claude.com/docs/en/commands) · 実機確認 2.1.321
+  出典: [agent-sdk/skills](https://code.claude.com/docs/en/agent-sdk/skills) · [commands](https://code.claude.com/docs/en/commands) · 実機確認 2.1.354
 </div>
 
 <span id="ch07-goal" />
@@ -267,20 +324,20 @@ safe mode の init の `slash_commands` にも `clear`・`compact`・`context`�
 /goal clear   # 早めに解除
 ```
 
-- 条件を設定すると、条件そのものを指示としてすぐにターンが始まります。実行中は `◎ /goal active` が表示され、<kbd>Ctrl</kbd>+<kbd>O</kbd> で評価の理由を読めます。
+- 条件を設定すると、条件そのものを指示としてすぐにターンが始まります。実行中は `◎ /goal active` と経過時間が表示されます。トランスクリプトには評価のたびに判定が出て、<kbd>Ctrl</kbd>+<kbd>O</kbd> で理由を読めます。
 - 引数なしは条件・経過時間・評価したターン数・トークン量・直近の理由を表示します。`clear` の別名は `stop`・`off`・`reset`・`none`・`cancel`。
-- 1 セッションに 1 つです。新しい `/goal` は置き換え、`/clear` は消します。条件は 4,000 文字まで。
-- 良い条件は、測れる終了状態、証明の方法（例: `npm test` が exit 0）、変えてはいけないものを含みます。評価モデルはコマンドもファイルも見ません。上限も条件に書きます（例: `or stop after 20 turns`）。
+- 1 セッションに 1 つです。新しい `/goal` は置き換え、`/clear` は消します。条件は 8,000 文字までです（2.1.354）。
+- 良い条件は、測れる終了状態、証明の方法（例: `npm test` が exit 0）、変えてはいけないものを含みます。評価モデルはコマンドもファイルも見ません。上限も条件に書きます（例: `or stop after 20 turns`）。上限で終わると `Goal ended by its own stop rule` と出ます。続けるには、新しい上限で goal を設定し直します。
 - 権限モードは変わりません。無人で回すには auto mode と組み合わせます。
 
 ```bash
-claude -p \
+claude -p --permission-mode auto \
   "/goal CHANGELOG.md has an entry for every PR merged this week"
 ```
 
 `-p` は 1 回の起動でループを完了まで回します。途中経過は `--output-format stream-json --verbose` で見ます。<kbd>Ctrl</kbd>+<kbd>C</kbd> で中断できます。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p "/goal the file done.txt exists … or stop
   after 4 turns"
 Goal set: the file done.txt exists in the current directory
@@ -290,11 +347,24 @@ done.txt, or stop after 4 turns
 
 Claude が done.txt を作って cat で示し、評価 1 回で達成した
 
+```text title="実測 2.1.354" frame="terminal"
+$ claude -p "/goal <8,500 文字の条件>"
+Goal condition is limited to 8000 characters (got 8500)
+```
+
+:::danger[食い違い]
+条件の長さの上限
+
+- **goal ページ**: 「The condition can be up to 4,000 characters.」
+- **changelog 2.1.354**: 「it takes up to 8,000 characters, up from 4,000」
+- **実測 2.1.354**: 4,500 文字の条件を受け付け、8,500 文字の条件を拒否した
+  :::
+
 - 再開ではどの経路でも有効な goal を戻します（ピッカーは v2.1.239 以降）。達成済み・解除済みは戻りません。
 - フックと同じワークスペース信頼が必要です。`disableAllHooks: true` や managed の `allowManagedHooksOnly` では使えず、理由を表示します。
 
 <div class="src">
-  出典: [goal#set-a-goal](https://code.claude.com/docs/en/goal#set-a-goal) · [#run-non-interactively](https://code.claude.com/docs/en/goal#run-non-interactively) · [#requirements](https://code.claude.com/docs/en/goal#requirements) · 実機確認 2.1.321
+  出典: [goal#set-a-goal](https://code.claude.com/docs/en/goal#set-a-goal) · [#run-non-interactively](https://code.claude.com/docs/en/goal#run-non-interactively) · [#requirements](https://code.claude.com/docs/en/goal#requirements) · [#when-a-goal-ends-at-a-limit-in-its-condition](https://code.claude.com/docs/en/goal#when-a-goal-ends-at-a-limit-in-its-condition) · [changelog 2.1.354](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354
 </div>
 
 <span id="ch07-goal-internals" />
@@ -306,14 +376,14 @@ Claude が done.txt を作って cat で示し、評価 1 回で達成した
 | 判定            | 動作                                  |
 | --------------- | ------------------------------------- |
 | **Not yet met** | 理由を指針に次のターンへ              |
-| **Met**         | goal を消し、達成エントリを記録       |
+| **Met**         | goal を消し、達成したか、条件に書いた上限で終わったかを記録 |
 | **Impossible**  | goal を消し、失敗エントリと理由を記録 |
 
 - 数ターン続けてツールを使わずに評価へ答えるだけになると、警告を出して止まります。goal は残ります。
-- 直すまで治らないエラー（自前の認証の失敗、クレジット切れ、自動圧縮で解消できない context overflow、使えないモデル）は goal を消し、`Goal cleared after an unrecoverable error` で始まる警告を出します。
+- 直すまで治らないエラー（自前の認証の失敗、ログインを更新できないほどのディスク不足、クレジット切れ、自動圧縮で解消できない context overflow、使えないモデル）は goal を消し、`Goal cleared after an unrecoverable error` で始まる警告を出します。原因を直してから goal を設定し直します。
 - それ以外のエラーでは goal を残します。v2.1.269 以降の対話セッションでは、一時的なエラーは `Goal still active` で 3 回まで再試行し、rate limit・利用上限・フックが終えたターンは `Goal paused` で止まります。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 （トランスクリプトの isMeta ユーザーメッセージ）
 A session-scoped Stop hook is now active with condition:
 "the file done.txt exists … or stop after 4 turns". Briefly
@@ -322,19 +392,18 @@ working toward it — … The hook will block stopping until
 the condition holds. It auto-clears once the condition is
 met — …
 
-（評価後の attachment）
-{"type": "goal_status", "met": true, "condition": "…",
- "reason": "…", "iterations": 1, "durationMs": 11881,
- "tokens": 695}
+（設定時の attachment）
+{"type": "goal_status", "met": false, "sentinel": true,
+ "condition": "…"}
 ```
 
 <span class="undocumented">指示文と `goal_status` はドキュメントに記載がない <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" /></span>
 
-- 背景作業の実行中は評価を飛ばします。30 分で確認を入れ、以降 1 時間、その後 2 時間ごとです。間隔は `CLAUDE_CODE_GOAL_CHECKIN_MINUTES`（既定 30、最大 10080、`0` で確認と自動再試行を止める）。アイドル中の自発的な確認は対話セッションだけで、プロンプトの間に 3 回までです。
+- 背景作業の実行中は評価を飛ばします。最初の確認は 30 分後、次はその 1 時間後、以降は 2 時間ごとです。間隔は `CLAUDE_CODE_GOAL_CHECKIN_MINUTES`（既定 30、最大 10080、`0` で確認と自動再試行を止める）。アイドル中の自発的な確認は対話セッションだけで、プロンプトの間に 3 回までです。
 - 評価モデルは `ANTHROPIC_DEFAULT_HAIKU_MODEL` で変わります（`haiku` エイリアスとタイトル生成にも効く）。
 
 <div class="src">
-  出典: [goal#how-evaluation-works](https://code.claude.com/docs/en/goal#how-evaluation-works) · [#background-work-defers-evaluation](https://code.claude.com/docs/en/goal#background-work-defers-evaluation) · [#evaluation-model-and-cost](https://code.claude.com/docs/en/goal#evaluation-model-and-cost) · [changelog 2.1.246, 2.1.269](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.321
+  出典: [goal#how-evaluation-works](https://code.claude.com/docs/en/goal#how-evaluation-works) · [#background-work-defers-evaluation](https://code.claude.com/docs/en/goal#background-work-defers-evaluation) · [#evaluation-model-and-cost](https://code.claude.com/docs/en/goal#evaluation-model-and-cost) · [changelog 2.1.246, 2.1.269](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354
 </div>
 
 <span id="ch07-goal-compare" />
@@ -344,7 +413,7 @@ met — …
 | 手段        | 次のターンが始まる時                                                     | 止まる時                                                  | 置き場所と判定                                                                     |
 | ----------- | ------------------------------------------------------------------------ | --------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | `/goal`     | 前のターンの終了時。対話セッションではアイドル時の確認や自動再試行の時刻 | モデルが達成か不可能と判定、直すべきエラー、`/goal clear` | 現在のセッションだけ。small fast モデルが判定                                      |
-| `/loop`     | 指定した間隔が経過したとき                                               | ユーザーが止めるか、Claude が完了と判断                   | セッション内の予定タスク（[スケジュール実行](/claude-code-deep-dive/ja/parallel/scheduling/)） |
+| `/loop`     | 指定した間隔が経過したとき                                               | ユーザーが止めるか、ループが自分で終わる                  | セッション内の予定タスク（[スケジュール実行](/claude-code-deep-dive/ja/parallel/scheduling/)） |
 | Stop フック | 前のターンの終了時                                                       | 自分のスクリプトかプロンプトが決める                      | 設定ファイル。そのスコープの全セッションに効く                                     |
 
 - `/goal` と Stop フックはどちらも毎ターン後に発火します。決定的な検査ならスクリプトの Stop フック、モデルに判定させるなら `type: "prompt"` の Stop フックか `/goal` です。

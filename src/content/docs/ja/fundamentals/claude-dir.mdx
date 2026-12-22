@@ -1,11 +1,11 @@
 ---
 title: ".claude ディレクトリ"
-description: "Claude Code は、プロジェクトの .claude/ とホームの ~/.claude/ から指示・設定・拡張を読み、~/.claude/ に作業中のデータを書きます。この章では、自分で書くファイルの置き場所、自動で掃除されるデータと残るデータ、プロジェクト単位で消す claude purge を扱います。"
+description: "Claude Code は、プロジェクトの .claude/ とホームの ~/.claude/ から指示・設定・拡張を読み、~/.claude/ に作業中のデータを書きます。この章では、自分で書くファイルの置き場所、自動で掃除されるデータと残るデータ、セッションの scratchpad、プロジェクト単位で消す claude purge を扱います。"
 sidebar:
   order: 10
 ---
 
-Claude Code は、プロジェクトの `.claude/` とホームの `~/.claude/` から指示・設定・拡張を読み、`~/.claude/` に作業中のデータを書きます。この章では、自分で書くファイルの置き場所、自動で掃除されるデータと残るデータ、プロジェクト単位で消す `claude purge` を扱います。
+Claude Code は、プロジェクトの `.claude/` とホームの `~/.claude/` から指示・設定・拡張を読み、`~/.claude/` に作業中のデータを書きます。この章では、自分で書くファイルの置き場所、自動で掃除されるデータと残るデータ、セッションの scratchpad、プロジェクト単位で消す `claude purge` を扱います。
 
 <span id="ch10-files" />
 
@@ -28,6 +28,8 @@ Claude Code は、プロジェクトの `.claude/` とホームの `~/.claude/` 
 | プロジェクトだけ              | 役割                                                      |
 | ----------------------------- | --------------------------------------------------------- |
 | `.claude/settings.local.json` | 個人の上書き。Claude Code が保存するときに gitignore する |
+| `CLAUDE.local.md`（ルート）   | そのプロジェクトだけの個人の指示。自分で作り、`.gitignore` に入れる |
+| `AGENTS.md`                   | AI エージェント向けの指示。`CLAUDE.md` の代わりに読まれることがある |
 | `.mcp.json`（ルート）         | チームで共有する MCP サーバー                             |
 | `.worktreeinclude`（ルート）  | worktree にコピーする gitignore 済みファイル              |
 
@@ -40,36 +42,92 @@ Claude Code は、プロジェクトの `.claude/` とホームの `~/.claude/` 
 
 `~/.claude.json` は、無ければセッション開始時や `claude auth status` などで作られます（`--version`・`--help` では作られない）。
 
+指示や定義のファイルは、先頭の YAML frontmatter で動作を指定します。使える項目はファイルの種類ごとに違います。
+
+| ファイル                 | frontmatter の項目                                                                                                                                                                                                                                                                                  | 章 |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -- |
+| `skills/<name>/SKILL.md` | `name`、`description`、`when_to_use`、`argument-hint`、`arguments`、`disable-model-invocation`、`user-invocable`、`allowed-tools`、`disallowed-tools`、`model`、`effort`、`context`、`agent`、`background`、`hooks`、`paths`、`shell`、`metadata`、`license`、`compatibility`                        | [Skills](/claude-code-deep-dive/ja/extensions/skills/) |
+| `commands/*.md`          | Skill の項目から `name` と `paths` を除いたもの                                                                                                                                                                                                                                                     | [Skills](/claude-code-deep-dive/ja/extensions/skills/) |
+| `agents/*.md`            | `name`、`description`、`tools`、`disallowedTools`、`model`、`permissionMode`、`maxTurns`、`autoCompactWindow`、`skills`、`mcpServers`、`hooks`、`memory`、`background`、`effort`、`isolation`、`color`、`initialPrompt`、`omitClaudeMd`、`experimental`                                              | [サブエージェント](/claude-code-deep-dive/ja/parallel/subagents/) |
+| `output-styles/*.md`     | `name`、`description`、`keep-coding-instructions`、`force-for-plugin`                                                                                                                                                                                                                               | [出力スタイル](/claude-code-deep-dive/ja/operation/output-styles/) |
+| `rules/*.md`             | `paths`                                                                                                                                                                                                                                                                                             | [メモリ](/claude-code-deep-dive/ja/fundamentals/memory/) |
+
+プロジェクトやプラグインの Skill・コマンド・エージェントは、frontmatter が 64KB を超えると読み込まれません。`/status` にファイル名が出ます（2.1.340）。
+
 <div class="src">
-  出典: [claude-directory](https://code.claude.com/docs/en/claude-directory)（File reference / What's not shown）
+  出典: [claude-directory#file-reference](https://code.claude.com/docs/en/claude-directory#file-reference) · [#directory-locations](https://code.claude.com/docs/en/claude-directory#directory-locations) · [#frontmatter-fields-by-file](https://code.claude.com/docs/en/claude-directory#frontmatter-fields-by-file) · [changelog 2.1.340](https://code.claude.com/docs/en/changelog)
 </div>
 
 <span id="ch10-app-data" />
 
 ## `~/.claude` のアプリデータ: 掃除されるものと残るもの
 
+Claude Code が作業中に書くファイルは平文です。ツールを通った内容（ファイルの中身、コマンドの出力、貼り付けたテキスト）は、ディスク上のトランスクリプトに書かれます。
+
 | `cleanupPeriodDays` 経過で削除                         | 中身                                                     |
 | ------------------------------------------------------ | -------------------------------------------------------- |
-| `projects/<project>/<session>.jsonl`                   | トランスクリプトと、退避された旧版                       |
-| `<session>/subagents/`・`tool-results/`・`mcp-tasks/`  | サブエージェント、大きな出力、MCP タスク                 |
+| `projects/<project>/<session>.jsonl`                   | トランスクリプト。メッセージ、ツール呼び出しと結果に加え、モデルに送ったシステムプロンプト・ツール定義・パラメーターも含む |
+| `<session>.orphaned-….jsonl`・`<session>.jsonl.superseded-…` | 上書きや削除をせずに退避した、同じセッションの旧版。セッションピッカーには出ない |
+| `<session>/subagents/`・`tool-results/`・`mcp-tasks/`  | サブエージェント、大きな出力と長すぎるメッセージ、MCP タスク |
+| `projects/<project>.<hash>/connector-downloads/`       | Claude がコネクターから保存したファイル                  |
 | `file-history/<session>/`                              | 編集前スナップショット（直近 100 チェックポイント分）    |
 | `plans/`・`debug/`・`paste-cache/`                     | 計画、デバッグログ、大きな貼り付け                       |
+| `child-logs/`                                          | `claude remote-control` のセッションごとのログ。`CLAUDE_CONFIG_DIR` を設定しても `~/.claude` に残る |
 | `uploads/`・`dev-mods/`・`tasks/`                      | Remote Control の添付、Claude が書いた mod、タスクリスト |
-| `session-env/`・`shell-snapshots/`                     | セッションの環境情報、シェルのスナップショット           |
-| `backups/`                                             | `~/.claude.json` の旧版（新しい 5 つ）                   |
-| `feedback-bundles/`・`feedback/drafts/`・`usage-data/` | フィードバック、`/insights` のレポート                   |
-| `skills/.trash/`・`plugins/.trash/`                    | claude.ai の同期で外れたもの                             |
-| `image-cache/`・`todos/`・`statsig/`・`logs/`          | 旧版のディレクトリ                                       |
+| `session-env/`・`shell-snapshots/`                     | セッションの環境情報、シェルのスナップショット（正常終了時に消える） |
+| `backups/`                                             | `~/.claude.json` の旧版（新しい 5 つと、解析できなかった版） |
+| `feedback-bundles/`・`usage-data/`                     | `/feedback` の書き出し、`/insights` のレポート           |
+| `feedback/drafts/`                                     | 削除された機能（Claude が下書きするフィードバック）の残り。`cleanupPeriodDays` と 30 日の短い方で消える |
+| `skills/.trash/`・`plugins/.trash/`                    | claude.ai の同期で外れたもの。条件により期限より早く消える |
+| `plugins/installed_plugins.set-aside.…`・`….unreadable.…` | `installed_plugins.json` を書き換える前に取った控え    |
+| `plugins/data/.set-aside/`                             | 組織が置き換えたマーケットプレイスのプラグインのデータ   |
+| `plugins/mcpb/`                                        | プラグインが宣言した MCP バンドルの展開先                |
+| `image-cache/`・`todos/`・`statsig/`・`logs/`          | 旧版のディレクトリ。貼り付けた画像は、2.1.275 以降は一時ディレクトリの `images/` に置く |
 
-- **保持期間**: この節の表の対象は `cleanupPeriodDays`（既定 30 日、最小 1）を過ぎると消えます（[セッション](/claude-code-deep-dive/ja/fundamentals/sessions/#ch07-retention)）。
-- **独自の規則**: `sessions/` は実行中のセッションごとに 1 ファイルで、終了時に消えます。Desktop・Cowork のトランスクリプトは期限なしで残り、`desktopSessionCleanupPeriodDays` で期限を付けます。
+- **保持期間**: この節の表の対象は `cleanupPeriodDays`（既定 30 日、最小 1）を過ぎると消えます（[セッション](/claude-code-deep-dive/ja/fundamentals/sessions/#ch07-retention)）。サブエージェントやバックグラウンドセッションが残した worktree の自動削除にも、同じ期限を使います。
+- **独自の規則**: `sessions/` は実行中のセッションごとの小さなファイルで、終了時に消えます。`seed-admin/` は ultrareview やクラウドへのアップロードで使う一時的な git ディレクトリで、アップロードの終了時に中身が消えます。
+- **Desktop と Cowork**: トランスクリプトは期限なしで残り、`desktopSessionCleanupPeriodDays` で期限を付けます。managed settings が `cleanupPeriodDays` を設定した場合や、HIPAA 構成が適用される場合は、`cleanupPeriodDays` で消えます。
 - **auto memory**: `projects/<project>/memory/` は sweep の対象外です。保持期間中ずっと空のときだけディレクトリを消します（2.1.228 より前は中のフォルダを消すことがあった）。
-- **削除するまで残る**: `history.jsonl`（<kbd>↑</kbd>・<kbd>Ctrl</kbd>+<kbd>R</kbd>・`!` 補完）、`stats-cache.json`（`/usage`）、`remote-settings.json`、`cache/changelog.md`、`policy-limits.json`
+- **sweep が動かないとき**: `claude -p --bare` では動きません。保持期間を安全に決められないときは停止し、設定ファイルのエラーが原因なら `/status` に警告が出ます。
+
+| 削除するまで残る | 中身 |
+| ---------------- | ---- |
+| `history.jsonl` | 入力したプロンプト。<kbd>↑</kbd>・<kbd>Ctrl</kbd>+<kbd>R</kbd>・`!` 補完に使う。HIPAA 構成では `cleanupPeriodDays` より古い行が消える |
+| `stats-cache.json` | `/usage` の集計 |
+| `remote-settings.json`・`policy-limits.json` | 組織の設定とポリシーの控え。ログアウトで消える |
+| `remote-settings-consent.json` | 承認済みのサーバー管理設定のハッシュ |
+| `cache/changelog.md` | `/release-notes` が表示する changelog の控え |
+
 - **残しておく状態**: `.credentials.json`、`agent-memory/`、`jobs/`、`daemon/`。`~/.claude.json`・`settings.json`・`plugins/` も消しません。
-- **平文**: どれも暗号化されません。ツールが読んだ `.env` の値もトランスクリプトに残ります。
+
+トランスクリプトと履歴は暗号化されず、OS のファイル権限だけが守ります。ツールが読んだ `.env` の値や、コマンドが出力した認証情報も残ります。残る量は次の方法で減らせます。
+
+- `cleanupPeriodDays` を短くし、Desktop と Cowork には `desktopSessionCleanupPeriodDays` を設定する
+- `CLAUDE_CODE_SKIP_PROMPT_HISTORY` でトランスクリプトとプロンプト履歴を書かない。`-p` では `--no-session-persistence`、TypeScript の Agent SDK では `persistSession: false` も使える
+- 認証情報のファイルの読み取りを、権限ルールで拒否する
 
 <div class="src">
   出典: [claude-directory#cleaned-up-automatically](https://code.claude.com/docs/en/claude-directory#cleaned-up-automatically) · [#kept-until-you-delete-them](https://code.claude.com/docs/en/claude-directory#kept-until-you-delete-them) · [#state-files-to-keep](https://code.claude.com/docs/en/claude-directory#state-files-to-keep) · [#plaintext-storage](https://code.claude.com/docs/en/claude-directory#plaintext-storage)
+</div>
+
+<span id="ch10-scratchpad" />
+
+## セッションの scratchpad
+
+scratchpad は、Claude が中間結果・補助スクリプト・下書きを置く、セッションごとのディレクトリです。Claude は `/tmp` の代わりに scratchpad を使い、中のファイルを確認なしで作成・編集・読み取りできます。正確なパスは Claude に聞くと分かります。
+
+| 項目       | 内容                                                                                                                                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 場所       | Claude Code の一時ディレクトリの中。macOS は `/private/tmp/claude-<uid>/`、Linux は `/tmp/claude-<uid>/`（`$TMPDIR` があればその下）、Windows は `%TEMP%\claude\` |
+| 移動       | `CLAUDE_CODE_TMPDIR` で一時ディレクトリごと移す                                                                                                                    |
+| フック     | 入力の `scratchpad_dir` でパスを受け取る                                                                                                                           |
+| 削除       | トランスクリプトの削除と同時に sweep が消す。OS が再起動などで消すこともある。`claude purge` は触らない                                                            |
+| 使える条件 | claude.ai アカウントでログインし、Anthropic API を使い、`enableArtifact` が `false` でない                                                                          |
+
+残したいファイルは、プロジェクトへ移すよう Claude に頼みます。
+
+<div class="src">
+  出典: [claude-directory#session-scratchpad-directory](https://code.claude.com/docs/en/claude-directory#session-scratchpad-directory)
 </div>
 
 <span id="ch10-purge" />
@@ -97,7 +155,7 @@ Purge plan for …/work/my-repo:
   dir:    …/.claude/projects/-home-user-work-my-repo
            project transcripts (.jsonl) and memory/
   config: projects["…/work/my-repo"]
-           project entry in ~/.claude.json (trust, …)
+           project entry in ~/.claude.json (trust, history, MCP servers)
   filter: …/.claude/history.jsonl
            12 prompt(s) typed in this project
 
@@ -106,11 +164,14 @@ backups/ may still contain this project entry …
 Dry run: 3 item(s) would be deleted.
 ```
 
-削除時の確認: `Delete 3 item(s) for …/work/my-repo? This cannot be undone. [y/N]`
+削除時の確認: `Delete 3 item(s) for …/work/my-repo from this computer? This can't be undone. [y/N]`
 
+- 消せない項目があると `Couldn't delete` と項目ごとの理由を出し、終了コード 1 を返します。原因を直してから、同じコマンドを再実行します。2.1.339 より前の版で失敗した場合は、一覧に出た `projects/`・`tasks/`・`debug/`・`file-history/` 配下のパスも手で消します。
+
+- 名前の似た別プロジェクトと共有しているメモリなどは残し、一覧で知らせます（2.1.353）。
 - 手で `~/.claude/projects/` を消すと、過去セッションの resume・rewind と全プロジェクトの auto memory を失います。
 - `/heapdump` の `.heapsnapshot` は会話全体と認証情報を含み、sweep も purge も消しません。
 
 <div class="src">
-  出典: [claude-directory#clear-local-data](https://code.claude.com/docs/en/claude-directory#clear-local-data) · [changelog 2.1.288](https://code.claude.com/docs/en/changelog)
+  出典: [claude-directory#clear-local-data](https://code.claude.com/docs/en/claude-directory#clear-local-data) · [#finish-a-failed-claude-purge](https://code.claude.com/docs/en/claude-directory#finish-a-failed-claude-purge) · [changelog 2.1.288, 2.1.353](https://code.claude.com/docs/en/changelog)
 </div>

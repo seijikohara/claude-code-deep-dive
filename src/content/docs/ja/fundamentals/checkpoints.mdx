@@ -1,11 +1,11 @@
 ---
 title: "チェックポイント"
-description: "Claude がファイル編集ツールで変えたファイルを、プロンプトごとに自動で退避する仕組みです。この章では、スナップショットの単位と保持期間、/rewind メニューの各操作、巻き戻せない変更、Agent SDK からの利用を扱います。"
+description: "Claude がファイル編集ツールで変えたファイルを、プロンプトごとに自動で退避する仕組みです。この章では、スナップショットの単位と保持期間、/rewind メニューの各操作、VS Code での巻き戻し、巻き戻せない変更、Agent SDK からの利用を扱います。"
 sidebar:
   order: 8
 ---
 
-Claude がファイル編集ツールで変えたファイルを、プロンプトごとに自動で退避する仕組みです。この章では、スナップショットの単位と保持期間、`/rewind` メニューの各操作、巻き戻せない変更、Agent SDK からの利用を扱います。
+Claude がファイル編集ツールで変えたファイルを、プロンプトごとに自動で退避する仕組みです。この章では、スナップショットの単位と保持期間、`/rewind` メニューの各操作、VS Code での巻き戻し、巻き戻せない変更、Agent SDK からの利用を扱います。
 
 <span id="ch08-mechanism" />
 
@@ -23,9 +23,9 @@ Claude がファイル編集ツールで変えたファイルを、プロンプ�
 | 保存先           | `~/.claude/file-history/<session>/`                                                                                                                 |
 | 削除             | retention sweep が削除する。既定ではセッションが最後にスナップショットを保存してから約 30 日後（`cleanupPeriodDays`）                               |
 | 削除後の巻き戻し | `No files were restored` で失敗し得る。長く残すには `cleanupPeriodDays` を延ばす                                                                    |
-| 設定で無効化     | `"fileCheckpointingEnabled": false`。`/config` の **Rewind code (checkpoints)** 行と同じキー                                                        |
-| 環境変数で無効化 | `CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING=1`。設定と環境変数は、どちらかが off にすると他方で戻せない                                                 |
-| `-p` と SDK      | `fileCheckpointingEnabled` を無視する。SDK は `enableFileCheckpointing`、素の `-p` は `CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING=true` で有効にする |
+| 設定で無効化     | `"fileCheckpointingEnabled": false`。`/config` の **Rewind code (checkpoints)** 行と同じキー。効くのは対話ターミナルのセッション                    |
+| 環境変数で無効化 | `CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING=1`。設定と環境変数は、どちらかが off にすると他方で戻せない。VS Code 拡張のチャットパネルと Desktop の Code タブは、環境変数だけで止まる（ユーザー設定の `env` に書く） |
+| `-p` と SDK      | 既定で無効。`fileCheckpointingEnabled` を無視する。例外として、managed settings の `false` は従う（2.1.331 以降）。SDK は `enableFileCheckpointing`、素の `-p` は `CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING=true` で有効にする |
 
 <div class="src">
   出典: [checkpointing#how-checkpoints-work](https://code.claude.com/docs/en/checkpointing#how-checkpoints-work) · [claude-directory#cleaned-up-automatically](https://code.claude.com/docs/en/claude-directory#cleaned-up-automatically) · [settings-reference#filecheckpointingenabled](https://code.claude.com/docs/en/settings-reference#filecheckpointingenabled) · [how-claude-code-works](https://code.claude.com/docs/en/how-claude-code-works#undo-changes-with-checkpoints) · [agent-sdk/file-checkpointing](https://code.claude.com/docs/en/agent-sdk/file-checkpointing)
@@ -35,7 +35,7 @@ Claude がファイル編集ツールで変えたファイルを、プロンプ�
 
 ## `/rewind` メニュー
 
-開き方: `/rewind`（エイリアス `/checkpoint`、`/undo`）、または入力欄が空のときに <kbd>Esc</kbd> を 2 回。入力中の文字があると、<kbd>Esc</kbd> 2 回は文字を消して入力履歴に退避します（<kbd>↑</kbd> で戻せる）。一覧から送信済みのプロンプトを選び、操作を選びます。
+開き方: `/rewind`（エイリアス `/checkpoint`、`/undo`）、または入力欄が空のときに <kbd>Esc</kbd> を 2 回。入力中の文字があると、<kbd>Esc</kbd> 2 回は文字を消して入力履歴に退避します（<kbd>↑</kbd> で戻せる）。vim モードでは、NORMAL モードで <kbd>Esc</kbd> を 2 回押します。一覧から送信済みのプロンプトを選び、操作を選びます。
 
 | 操作                              | 効果                                                         |
 | --------------------------------- | ------------------------------------------------------------ |
@@ -47,15 +47,37 @@ Claude がファイル編集ツールで変えたファイルを、プロンプ�
 | **Never mind**                    | 何もせず一覧へ戻る                                           |
 
 - コードを戻す 2 つの操作は、選んだチェックポイントに追跡済みの変更があるときだけ表示されます。
+- 各プロンプトの下には、Claude が編集済みのファイルへの変更数が出ます。シェルコマンドなど、変更の手段は問いません。
 - Restore conversation と Summarize from here の後は、選んだプロンプトが入力欄に戻ります。Summarize up to here の後は入力欄が空のままです。
 - 要約した箇所には **Summarized conversation** の印が付きます。元のメッセージはトランスクリプトに残り、ディスク上のファイルは変わりません。
 - 要約の方針は、矢印キーで Summarize を選び **add context (optional)** 行に入力して <kbd>Enter</kbd>。数字キーで選ぶと指示なしで即実行します。
 - 同じプロセスで `/clear` を実行していると、先頭に `/resume <session-id> (previous session)` が出ます。`/clear` 前の会話へ戻れます。
-- 巻き戻した直後に終了すると、消したメッセージが戻ることがあります。終了前に次のプロンプトを 1 つ送ります。
+- 巻き戻した直後に終了すると、消したメッセージが戻ることがあります。Claude Code が巻き戻し後の会話を保存するのは、次のプロンプトを送ったときだからです。戻った場合は、同じプロンプトを選んで **Restore conversation** をやり直し、終了前にプロンプトを 1 つ送ります。
+- 再開や `/branch` より前のプロンプトを選んでも、現在の権限モードを保ちます。plan モードで送ったプロンプトを選んだときは、plan モードに入ります（2.1.354）。
 - `DISABLE_COMPACT` を設定すると、Summarize の 2 つは表示されません（2.1.311）。キャッシュへの影響は [コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/#ch06-cache-breakers)。
 
 <div class="src">
-  出典: [checkpointing#rewind-and-summarize](https://code.claude.com/docs/en/checkpointing#rewind-and-summarize) · [commands](https://code.claude.com/docs/en/commands) · [prompt-caching#rewinding-the-conversation](https://code.claude.com/docs/en/prompt-caching#rewinding-the-conversation) · [changelog 2.1.108, 2.1.141, 2.1.191, 2.1.311](https://code.claude.com/docs/en/changelog)
+  出典: [checkpointing#rewind-and-summarize](https://code.claude.com/docs/en/checkpointing#rewind-and-summarize) · [commands](https://code.claude.com/docs/en/commands) · [prompt-caching#rewinding-the-conversation](https://code.claude.com/docs/en/prompt-caching#rewinding-the-conversation) · [changelog 2.1.108, 2.1.141, 2.1.191, 2.1.311, 2.1.354](https://code.claude.com/docs/en/changelog)
+</div>
+
+<span id="ch08-vscode" />
+
+## VS Code で巻き戻す
+
+VS Code 拡張では、チャットパネルのメッセージにカーソルを合わせ、巻き戻しボタンを押して操作を選びます。
+
+| 操作                             | 会話                                             | ファイルの変更             |
+| -------------------------------- | ------------------------------------------------ | -------------------------- |
+| **Rewind code to here**          | 全体を残す                                       | メッセージより前の状態へ戻す |
+| **Fork session from here**       | メッセージの位置から新しい分岐を作る             | 残す                       |
+| **Fork session and rewind code** | メッセージの位置から新しい分岐を作る             | メッセージより前の状態へ戻す |
+| **Rewind session to here**       | メッセージより前で終わるコピーにセッションを置き換える | 残す                       |
+
+- **Rewind session to here** は 2.1.339 以降で、**New Look** 設定が on のときに出ます。後ろのメッセージは、**Archived sessions** にある元のセッションで読めます。
+- 戻せる範囲の制限は、ターミナルの `/rewind` と同じです。
+
+<div class="src">
+  出典: [checkpointing#rewind-in-vs-code](https://code.claude.com/docs/en/checkpointing#rewind-in-vs-code) · [vs-code-settings#turn-the-new-look-on-or-off](https://code.claude.com/docs/en/vs-code-settings#turn-the-new-look-on-or-off)
 </div>
 
 <span id="ch08-limits" />
@@ -65,10 +87,11 @@ Claude がファイル編集ツールで変えたファイルを、プロンプ�
 | 変更の種類                   | 巻き戻しの扱い                                                                                                                                                                                            |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Bash による変更              | Claude がファイル編集ツールで一度編集したファイルなら、その後の Bash の変更も戻る。Bash だけが触ったファイルは追跡されない。`sed -i` も 2.1.309 からほかの Bash 編集と同じ扱い                            |
-| サブエージェント             | 原則として記録されない。例外は前景で動く `context: fork` の Skill（`background: false`）。それ以外（背景の fork Skill、背景の `/code-review --fix` を含む）は、会話で Claude が編集済みのファイルだけ戻る |
-| 外部の変更                   | エディタでの手動編集や並行する別セッションの編集は、同じファイルに当たらない限り記録されない                                                                                                              |
+| サブエージェント             | 原則として記録されない。例外は前景で動く `context: fork` の Skill（`background: false` を指定した場合と、設定によらず前景で動く一部の状況）。それ以外（背景の fork Skill、背景の `/code-review --fix` を含む）は、会話で Claude が編集済みのファイルだけ戻る |
+| 外部の変更                   | Claude がファイル編集ツールで触ったファイルは、チェックポイント以降にユーザーや別セッションが加えた変更も失われ得る。戻す前にコミットするかコピーする。Claude が触っていないファイルはそのまま残る        |
 | ターン途中に送ったメッセージ | **No code restore** と表示され、自身のチェックポイントを持たない。ターンを開始したプロンプトから戻す                                                                                                      |
 | symlink・ハードリンク        | スキップして `Restored the code, but skipped N files` と警告する（2.1.216）。`/debug` を有効にすると `~/.claude/debug/<session-id>.txt` にパスが出る                                                      |
+| サンドボックス有効時の一部   | macOS・Linux・WSL でサンドボックスが on のとき、一部のファイルを変えずにスキップとして報告する（2.1.326）                                                                                                 |
 | リモートの副作用             | DB・API・デプロイは対象外                                                                                                                                                                                 |
 
 ### Agent SDK とヘッドレス
@@ -83,8 +106,8 @@ CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING=true \
   claude -p --resume <session-id> --rewind-files <checkpoint-uuid>
 ```
 
-`--rewind-files` は `claude --help` に載りません。成功すると `Files rewound to state at message <checkpoint-uuid>` を出力し、プロンプトを送らずに終了します。
+`--rewind-files` は `claude --help` に載りません。成功すると `Files rewound to state at message <checkpoint-uuid>` を出力し、プロンプトを送らずに終了します。使えるバックアップがなく、何も戻せなかったときは終了コード 1 を返します。
 
 <div class="src">
-  出典: [checkpointing#limitations](https://code.claude.com/docs/en/checkpointing#limitations) · [agent-sdk/file-checkpointing](https://code.claude.com/docs/en/agent-sdk/file-checkpointing) · [changelog 2.1.216, 2.1.309](https://code.claude.com/docs/en/changelog)
+  出典: [checkpointing#limitations](https://code.claude.com/docs/en/checkpointing#limitations) · [agent-sdk/file-checkpointing](https://code.claude.com/docs/en/agent-sdk/file-checkpointing) · [changelog 2.1.216, 2.1.309, 2.1.326, 2.1.347](https://code.claude.com/docs/en/changelog)
 </div>

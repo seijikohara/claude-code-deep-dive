@@ -4,19 +4,18 @@ sidebar:
   order: 1
 ---
 
-import { Badge } from "@astrojs/starlight/components";
 
 <span id="ch00-year" />
 
-## 2.1.x の 1 年: 2.1.0 → 2.1.321、260 リリース
+## 2.1.x の 1 年: 2.1.0 → 2.1.354、288 リリース
 
-2.1.0（2026-01-07）から 2.1.321（2026-11-09）まで 260 リリースです。版番号は連番ではなく、欠番があります。各月の大きな追加だけを版付きで並べます。詳細は [タイムライン](/claude-code-deep-dive/ja/summary/timeline/) と [直近 25 リリース](/claude-code-deep-dive/ja/summary/recent/) にあります。
+2.1.0（2026-01-07）から 2.1.354（2026-12-21）まで 288 リリースです。版番号は連番ではなく、欠番があります。各月の大きな追加だけを版付きで並べます。詳細は [タイムライン](/claude-code-deep-dive/ja/summary/timeline/) と [直近 25 リリース](/claude-code-deep-dive/ja/summary/recent/) にあります。
 
 | 月    | 主な追加（版）                                                                                                                        |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | 1 月  | Skill のホットリロードと `context: fork`（2.1.0） · スラッシュコマンドと Skill の統合（2.1.3） · キーバインドのカスタマイズ（2.1.18） |
 | 2 月  | Opus 4.6 と Agent Teams（2.1.32） · fast mode（2.1.36） · `--worktree`（2.1.49） · HTTP フック（2.1.63）                              |
-| 3 月  | `/loop`（2.1.71） · MCP elicitation と `/effort`（2.1.76） · `--channels`（2.1.80） · auto mode（2.1.83〜2.1.85、What's New W13）     |
+| 3 月  | `/loop`（2.1.71） · MCP elicitation と `/effort`（2.1.76） · `--channels`（2.1.80） · auto mode（2.1.83〜2.1.85）                     |
 | 4 月  | Monitor ツール（2.1.98） · Opus 4.7・`xhigh`・`/ultrareview`（2.1.111） · ネイティブバイナリ（2.1.113） · `/usage` に統合（2.1.118）  |
 | 5 月  | Agent view と `/goal`（2.1.139） · `/code-review`（2.1.147） · Opus 4.8 と Dynamic workflows（2.1.154）                               |
 | 6 月  | `--safe-mode` と `/cd`（2.1.169） · Fable 5（2.1.170） · `Tool(param:value)` 権限ルール（2.1.178） · Sonnet 5（2.1.197）              |
@@ -24,29 +23,30 @@ import { Badge } from "@astrojs/starlight/components";
 | 8 月  | セッション間メッセージングとセルフホスト環境（2.1.224） · fork の既定有効化（2.1.232） · `--restricted`（2.1.248）                    |
 | 9 月  | Fable 5.1（2.1.257） · `claude plugin eval`（2.1.269） · AGENTS.md（2.1.277） · Opus 5.5（2.1.280） · Sonnet 5.5（2.1.284）           |
 | 10 月 | Mods（2.1.287） · Haiku 5.5（2.1.293） · フックの `onFailure: "block"`（2.1.295） · アイドル圧縮（2.1.299）                           |
-| 11 月 | ターミナルの MCP tasks（2.1.319） · Fable 5.2（2.1.321）                                                                              |
+| 11 月 | ターミナルの MCP tasks（2.1.319） · Fable 5.2（2.1.321） · Code Mode（2.1.323） · グラフを描く組み込み Mod の easel（2.1.330）        |
+| 12 月 | auto-compact の自動設定を約 40 万トークンに変更（2.1.334） · `Interrupt` フック（2.1.335） · `/eval-builder`（2.1.347） · MCP サーバーの Skill の GA（2.1.353） · Opus 5.6 と Sonnet 5.6（2.1.354） |
 
 <div class="src">
-  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.0〜2.1.321 · [whats-new/2026-w13](https://code.claude.com/docs/en/whats-new/2026-w13)
+  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.0〜2.1.354
 </div>
 
 <span id="ch00-baseline" />
 
-## 実機で見る 2.1.321
+## 実機で見る 2.1.354
 
-| 項目                 | 2.1.321 の値                                                                                                                                               | 補足（詳細の章）                                                                                                                                                                 |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| バージョン           | `2.1.321 (Claude Code)`                                                                                                                                    | 2026-11-09 リリース                                                                                                                                                              |
-| 既定モデル           | `claude-opus-5-5`（Anthropic API・サブスクリプションの場合）                                                                                               | Foundry では Sonnet 4.5。組織の既定モデルがあればそちらが優先（[モデル選択](/claude-code-deep-dive/ja/fundamentals/models/)）                                                           |
-| 組み込みツール       | init 24 / docs 46（現行 45＋削除済み `TaskOutput`）                                                                                                        | ツール名は `Agent`（旧名 `Task`。`-p` の init は `Task` と表示）（[組み込みツール](/claude-code-deep-dive/ja/settings/tools/)）                                                            |
-| スラッシュコマンド   | `-p` の init: 55（コマンド 36＋Skill 19）                                                                                                                  | 公式一覧の現行コマンド名は 116（組み込み 95＋バンドル 21）。init はその `-p` セッションで実行できる正式名だけを列挙する（[スラッシュコマンド完全ガイド](/claude-code-deep-dive/ja/operation/commands/)） |
-| 組み込みエージェント | init 5: `claude`、`Explore`、`general-purpose`、`Plan`、<span class="undocumented">`web-fetch`</span> <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" /> | docs は 6 種（`statusline-setup`、`claude-code-guide` を含む）（[サブエージェント](/claude-code-deep-dive/ja/parallel/subagents/)）                                                          |
-| 権限モード           | init: `default`（表示名は Manual）                                                                                                                         | `-p` と SDK は `default` で始まる。対話ターミナルと VS Code は 2.1.284 以降 auto で始まる（[パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/)）                        |
+| 項目                 | 2.1.354 の値 | 補足（詳細の章） |
+| -------------------- | ------------ | ---------------- |
+| バージョン           | `2.1.354 (Claude Code)` | 2026-12-21 リリース |
+| 既定モデル           | `claude-opus-5-6`（Anthropic API と、Enterprise 以外のサブスクリプションの場合） | Enterprise は組織が Opus 5.6 を許可するまで Opus 5.5。Foundry は Sonnet 5.6。組織の既定モデルがあればそちらが優先（[モデル選択](/claude-code-deep-dive/ja/fundamentals/models/)） |
+| 組み込みツール       | init 26（MCP ツール 1 つを含む） / docs 60（現行 58＋削除済み 2: `SendFeedback`、`TaskOutput`） | ツール名は `Agent`（旧名 `Task`。`-p` の init は `Task` と表示）（[組み込みツール](/claude-code-deep-dive/ja/settings/tools/)） |
+| スラッシュコマンド   | `-p` の init: 54（コマンド 34＋Skill 20） | 公式一覧の現行コマンド名は 125（組み込み 98＋バンドル Skill 26＋ワークフロー 1）。init はその `-p` セッションで実行できる正式名だけを列挙する（[スラッシュコマンド完全ガイド](/claude-code-deep-dive/ja/operation/commands/)） |
+| 組み込みエージェント | init 5: `claude`、`Explore`、`general-purpose`、`Plan`、`web-fetch` | docs は 7 種（`statusline-setup`、`claude-code-guide` を含む）（[サブエージェント](/claude-code-deep-dive/ja/parallel/subagents/)） |
+| 権限モード           | init: `default`（表示名は Manual） | `-p` と SDK は `default` で始まる。対話ターミナルと VS Code は 2.1.284 以降 auto で始まる（[パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/)） |
 
 init の値は、ユーザー設定を読まない `--safe-mode --setting-sources project` の `-p` 実行（stream-json の `system/init` イベント）から取りました。このときモデルは `--model haiku` で指定したため、既定モデルは docs と `--model default` の解決結果で確認しています。init の読み方は [ヘッドレス実行](/claude-code-deep-dive/ja/automation/headless/) にあります。
 
 <div class="src">
-  出典: [model-config](https://code.claude.com/docs/en/model-config) · [tools-reference](https://code.claude.com/docs/en/tools-reference) · [commands](https://code.claude.com/docs/en/commands) · [sub-agents](https://code.claude.com/docs/en/sub-agents) · [permission-modes](https://code.claude.com/docs/en/permission-modes) · changelog 2.1.284 · 実機確認 2.1.321
+  出典: [model-config](https://code.claude.com/docs/en/model-config) · [tools-reference](https://code.claude.com/docs/en/tools-reference) · [commands](https://code.claude.com/docs/en/commands) · [sub-agents](https://code.claude.com/docs/en/sub-agents) · [permission-modes](https://code.claude.com/docs/en/permission-modes) · changelog 2.1.284, 2.1.354 · 実機確認 2.1.354
 </div>
 
 <span id="ch00-extend" />
@@ -56,6 +56,7 @@ init の値は、ユーザー設定を読まない `--safe-mode --setting-source
 | 拡張      | 読み込むタイミング                         | コンテキストに入るもの                                                                                                                | コンテキストの消費                                                            | 章                                                    |
 | --------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------- |
 | CLAUDE.md | セッション開始時                           | 開始時に読み込む各ファイルの全文                                                                                                      | 毎リクエスト                                                                  | [メモリ](/claude-code-deep-dive/ja/fundamentals/memory/) |
+| 出力スタイル | 開始時と切り替え時 | 選んだスタイルの指示全文。Default は無し | 毎リクエスト | [出力スタイル](/claude-code-deep-dive/ja/operation/output-styles/) |
 | Skills    | 開始時と使用時                             | 開始時は名前と説明、使うときに全文                                                                                                    | 低い（説明は毎リクエスト）。`disable-model-invocation: true` なら呼ぶまでゼロ | [Skills](/claude-code-deep-dive/ja/extensions/skills/)  |
 | Hooks     | イベント発生時                             | なし（会話の外で実行）                                                                                                                | ゼロ。フックが出力を返したときだけ入る                                        | [Hooks](/claude-code-deep-dive/ja/extensions/hooks/)   |
 | MCP       | セッション開始時                           | ツール名とサーバーの instructions。完全なスキーマは必要になってから                                                                   | ツールを使うまで低い（tool search が既定で有効）                              | [MCP](/claude-code-deep-dive/ja/extensions/mcp/)     |
@@ -63,8 +64,15 @@ init の値は、ユーザー設定を読まない `--safe-mode --setting-source
 | Plugins   | ページに記載なし                           | Skill・フック・サブエージェント・MCP サーバーをまとめた配布単位。Skill は `/my-plugin:review` の形で名前空間が付く                    | ページに記載なし                                                              | [プラグイン](/claude-code-deep-dive/ja/extensions/plugins/) |
 | Mods      | セッション開始時、または `/reload-plugins` | Claude Code のプロセス内で動く JavaScript / TypeScript のイベントハンドラ。ツール呼び出し・プロンプト・コマンド・画面描画を変えられる | ページに記載なし                                                              | [Mods](/claude-code-deep-dive/ja/extensions/mods/)    |
 
-同名の定義が複数あるとき、CLAUDE.md は全レベルが加算され、Skill・サブエージェント・MCP サーバーは名前で 1 つが勝ち、フックは全部が発火します。
+同じ機能を複数の場所に置いたときの扱いは、機能ごとに違います。
+
+| 機能               | 複数の場所にあるとき                                                                                                    |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| CLAUDE.md・フック  | すべて適用する。CLAUDE.md の指示が矛盾すると、Claude はどちらにも従い得る                                               |
+| Skill              | 同名は 1 つだけ。組織の managed settings、個人、プロジェクトの順。プラグインの Skill は名前空間が付くため併用できる     |
+| サブエージェント   | 同名は 1 つだけ。組織の managed settings、プロジェクト、個人の順                                                        |
+| MCP サーバー       | 同名は 1 つだけ。組織の managed settings、そのプロジェクトで自分用に追加したもの、プロジェクト共有、全プロジェクト用の順 |
 
 <div class="src">
-  出典: [features-overview#understand-context-costs](https://code.claude.com/docs/en/features-overview#understand-context-costs) · [#understand-how-features-layer](https://code.claude.com/docs/en/features-overview#understand-how-features-layer) · [plugins/mods/overview](https://code.claude.com/docs/en/plugins/mods/overview)
+  出典: [features-overview#understand-context-costs](https://code.claude.com/docs/en/features-overview#understand-context-costs) · [#precedence-among-personal-project-and-organization-features](https://code.claude.com/docs/en/features-overview#precedence-among-personal-project-and-organization-features) · [plugins/mods/overview](https://code.claude.com/docs/en/plugins/mods/overview)
 </div>
