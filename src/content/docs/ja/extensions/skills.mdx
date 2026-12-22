@@ -63,7 +63,7 @@ Your skill instructions here...
 - linked worktree では、worktree のルートまでさかのぼります。ルートに `.claude/skills` が無ければ、メインのチェックアウトの Skill を読みます（v2.1.277 以降）。
 
 * `--add-dir`・`/add-dir`・Agent SDK の追加ディレクトリは、`.claude/skills/`・`commands/`・`agents/` を読みます。
-* `permissions.additionalDirectories` のディレクトリからは、`.claude/settings.local.json` に書いた場合だけ読みます（v2.1.349 以降。Git リポジトリの中で、両方のフォルダを信頼していることが条件）。
+* `permissions.additionalDirectories` のディレクトリからは、`.claude/settings.local.json` に書いた場合だけ読みます（v2.1.349 以降。Git リポジトリの中で、Git がこのファイルを追跡したことがなく、両方のフォルダを信頼していることが条件）。
 * symlink は実体ごとに 1 回だけ読みます。`synced` という名前と、プラグイン外の `anthropic-skills` 系の名前は読み込まれません。
 * Skill フォルダに `.claude-plugin/plugin.json` を置くと、エージェント・フック・MCP サーバーを持つプラグイン `<name>@skills-dir` として読み込めます（[プラグイン](/claude-code-deep-dive/ja/extensions/plugins/)）。
 
@@ -122,7 +122,7 @@ claude.ai アカウントで有効な Skill（自作、組織の提供、`pdf`�
 | プラグインの Skill                        | 両方（`/plugin-name:skill-name` で分かれる）                                          |
 | claude.ai の Skill の短い名前             | 組み込み・バンドル・自作のコマンド。同期側は `/anthropic-skills:<name>` で動く          |
 
-- Skill ディレクトリは `name` とディレクトリ名のどちらでも呼べます。`deploy-staging/` に `name: deploy` なら `/deploy` も使えます。`.claude/commands/frontend/component.md` は `/frontend:component` です。
+- Skill ディレクトリは `name` とディレクトリ名のどちらでも呼べます。`deploy-staging/` に `name: deploy` なら、他のコマンドが使っていない限り `/deploy` も使えます。`.claude/commands/frontend/component.md` は `/frontend:component` です。
 - プラグインの `my-plugin/skills/review/SKILL.md` は `/my-plugin:review`、`name: fancy` なら `/my-plugin:fancy` です。空いていれば `/fancy` でも呼べます。`name` が自分の接頭辞で始まっていれば、二重には付きません（v2.1.246 以降）。
 - 似た形の別の文字だけが違う名前は、別の名前として扱います。`/skills` の `claude.ai sync` の表示で見分けます。
 - 拒否される文字: ゼロ幅・制御文字、私用・未割当の文字、方向制御、半角空白 1 個以外の空白、`<` `>`。プラグイン外のフォルダ名なら読み込まれず、プラグインの Skill フォルダ名ではハイフンになり、`name` なら無視されます。対話では起動時に通知が出ます。`claude --debug` のログでは `[names]` を探します。
@@ -233,6 +233,7 @@ changelog 2.1.186 は `display-name`・`default-enabled`・`fallback` のキー�
 - 引数の無い位置の `$2` は文字のまま残ります（2.1.210 以降）。引数の無い名前付き引数は空文字になります。
 - どの placeholder も引数を受け取らないと、本文の末尾に `ARGUMENTS: <value>` が付きます。
 - 引数の値は再展開しません。`\$1.00` で `$` を文字として残します（`\\$1` では残らない）。`${CLAUDE_*}` は引数の挿入後にも置換され、バックスラッシュでも止まりません。
+- `$N` は 1 桁だけです。`$10` は文字のまま残るので、`$ARGUMENTS[10]` と書きます（2.1.347）。
 - `ID$1` のように大文字 1〜2 字の直後にある `$N` は、文字のまま残ります（2.1.347）。`ID$ARGUMENTS[1]` と書きます。
 - 埋めるのは先頭 64 個の名前、各 64 文字までです（2.1.301）。
 
@@ -391,11 +392,11 @@ allowed-tools: Bash(git add *) Bash(git commit *) Bash(git status *)
 
 - **ワークスペースの信頼は `allowed-tools` を止めません。**&#x4E00;度も信頼していないフォルダの `-p` でも、プロジェクトの Skill の付与が効きます（[実機検証: init への出現と実行](/claude-code-deep-dive/ja/extensions/skills/#ch29-lab)）。リポジトリの Skill は実行前に中身を確認します。
 - `allowManagedPermissionRulesOnly`（managed、v2.1.282 以降）は、project・personal・`--add-dir`・同期の Skill などの `allowed-tools` を無視します。マーケットプレイスのプラグインも、除外された入手元を除いて対象です（v2.1.284 以降）。無視した Skill は `/status` に出ます。managed とバンドルの Skill は付与を保ちます。
-- `strictPluginOnlyCustomization` が `hooks` を含むと、`hooks` を宣言した personal・project の Skill は `allowed-tools` を失い、フックも動きません（2.1.304）。
+- `strictPluginOnlyCustomization` が `hooks` を含むと、`hooks` を宣言した personal・project の Skill は `allowed-tools` を失い、フックも動きません（2.1.304）。`context: fork` でサブエージェントとして動く場合は、`allowed-tools` を保ちます。
 - 修正の履歴: 対話ツール（`AskUserQuestion` など）を `allowed-tools` に入れると空の回答で自動許可された問題（2.1.69）、managed の ask ルールを `allowed-tools` が迂回できた問題（2.1.74）。
 
 <div class="src">
-  出典: [skills#pre-approve-tools-for-a-skill](https://code.claude.com/docs/en/skills#pre-approve-tools-for-a-skill) · [settings-reference#allowmanagedpermissionrulesonly](https://code.claude.com/docs/en/settings-reference#allowmanagedpermissionrulesonly) · [changelog 2.1.152・2.1.304](https://code.claude.com/docs/en/changelog) · [changelog 2.1.69・2.1.74（リファレンス未掲載）](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354
+  出典: [skills#pre-approve-tools-for-a-skill](https://code.claude.com/docs/en/skills#pre-approve-tools-for-a-skill) · [settings-reference#allowmanagedpermissionrulesonly](https://code.claude.com/docs/en/settings-reference#allowmanagedpermissionrulesonly) · [#strictpluginonlycustomization-hooks](https://code.claude.com/docs/en/settings-reference#strictpluginonlycustomization-hooks) · [changelog 2.1.152・2.1.304](https://code.claude.com/docs/en/changelog) · [changelog 2.1.69・2.1.74（リファレンス未掲載）](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354
 </div>
 
 <span id="ch29-fork" />
@@ -428,7 +429,7 @@ stream-json では、`/<skill>` をプロンプトにしたフォークのメッ
 - 名前と違い、会話のフォークではありません。履歴は渡らないので、指示だけで完結させます。タスクの無い参照用の Skill には向きません。
 - 既定でバックグラウンド実行です（2.1.218 以降）。`background: false` で、呼び出したターンで待ちます。
 - 常に待つ場合: VS Code 拡張のチャットパネル、`-p` と Agent SDK、`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`、同じ Skill の実行中の再呼び出し、session-scoped scheduled task からの起動。dynamic workflow のエージェントも結果を受け取ります（v2.1.295 以降）。
-- バックグラウンドのフォークは、バックグラウンドのサブエージェント用の狭いツールセットで動きます。外れるツールが要るなら `background: false` にします。編集はチェックポイントの外で、`/rewind` では戻りません。
+- バックグラウンドのフォークは、バックグラウンドのサブエージェント用の狭いツールセットで動きます。外れるツールが要るなら `background: false` にします。編集はチェックポイントの外です。`/rewind` で戻るのは、会話で Claude がすでに編集していたファイルだけです。
 - `Explore`・`Plan` は CLAUDE.md と git status なしで始まります。
 
 <div class="src">
@@ -579,11 +580,11 @@ Skill(deploy *)
 | `Skill(deploy:deploy)`             | 同期した Skill                                  |
 | パラメータ形 `Skill(skill:deploy)` | 別名・表示名を含む、どの名前での呼び出しも      |
 
-allow ルールは、Skill 自身の名前と呼び出しに使った名前にだけ一致します。同期した Skill は `Skill(anthropic-skills:pdf)` か `Skill(anthropic-skills *)` で許可します。`Skill(anthropic *)` は `anthropic-skills:pdf` に一致しません。MCP サーバーの Skill は `Skill(mcp__<server>__*)` で書きます。
+allow ルールは、Skill 自身の名前と呼び出しに使った名前にだけ一致します。同期した Skill は `Skill(anthropic-skills:pdf)` か `Skill(anthropic-skills *)` で許可します。`Skill(anthropic *)` は `anthropic-skills:pdf` に一致しません。MCP サーバーの Skill は `Skill(mcp__<server>__*)` で書きます。allow は user か managed の設定に書き、コネクタ・`.mcp.json`・プラグインのサーバーには効きません。
 
 | スイッチ                                                       | 効果                                                                                                            |
 | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `disableBundledSkills`、`CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1` | バンドル Skill と Workflow を外す。`/init` などはモデルから隠れる。片方が止めると他方で戻せない                 |
+| `disableBundledSkills`、`CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1` | バンドル Skill と Workflow を外す。`/init` などはモデルから隠れる。`/doctor` は入力すれば使える。片方が止めると他方で戻せない                 |
 | `--disable-slash-commands`                                     | このセッションの Skill とコマンドをすべて無効にする                                                             |
 | `--bare`                                                       | Skill の自動探索をしない。`--add-dir` の Skill は読む（[ヘッドレス実行](/claude-code-deep-dive/ja/automation/headless/)） |
 | `--safe-mode`                                                  | Skill を読まない。managed の Skill も読まない                                                                   |
@@ -592,7 +593,7 @@ allow ルールは、Skill 自身の名前と呼び出しに使った名前に�
 | `"syncClaudeAiSkills": false`                                  | claude.ai の Skill の同期を止める。user・local・managed・`--settings` で有効                                    |
 
 <div class="src">
-  出典: [skills#restrict-claude’s-skill-access](https://code.claude.com/docs/en/skills#restrict-claude’s-skill-access) · [settings-reference#disablebundledskills](https://code.claude.com/docs/en/settings-reference#disablebundledskills) · [#strictpluginonlycustomization-skills](https://code.claude.com/docs/en/settings-reference#strictpluginonlycustomization-skills) · [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · [env-vars](https://code.claude.com/docs/en/env-vars) · [changelog 2.1.139・2.1.260](https://code.claude.com/docs/en/changelog)
+  出典: [skills#restrict-claude’s-skill-access](https://code.claude.com/docs/en/skills#restrict-claude’s-skill-access) · [mcp#block-a-servers-skills-or-ask-first](https://code.claude.com/docs/en/mcp#block-a-servers-skills-or-ask-first) · [settings-reference#disablebundledskills](https://code.claude.com/docs/en/settings-reference#disablebundledskills) · [#strictpluginonlycustomization-skills](https://code.claude.com/docs/en/settings-reference#strictpluginonlycustomization-skills) · [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · [env-vars](https://code.claude.com/docs/en/env-vars) · [changelog 2.1.139・2.1.260](https://code.claude.com/docs/en/changelog)
 </div>
 
 <span id="ch29-mcp" />
