@@ -203,11 +203,11 @@ mod の `tool.check` は PreToolUse フックの後に答えます。結果は�
 - **permissions**: 設定ファイルは括弧つきの `mcp__` ルールを読み飛ばす。パラメータの指定は `--disallowedTools` の deny で渡す
 - **changelog 2.1.352**: 設定ファイルの deny と ask で、MCP ツールの 1 パラメータを指定できるようになった
 
-2.1.354 の `-p` では、project 設定の deny が読み込まれ、同じ形の allow だけが読み飛ばされました。
+2.1.354 の `-p` では、project 設定の deny が、値の一致する呼び出しだけを拒否しました。同じ形の allow は読み飛ばされました。
 :::
 
 <div class="src">
-  出典: [permissions#permission-rule-syntax](https://code.claude.com/docs/en/permissions#permission-rule-syntax) · [#match-by-input-parameter](https://code.claude.com/docs/en/permissions#match-by-input-parameter) · [#tool-name-wildcards](https://code.claude.com/docs/en/permissions#tool-name-wildcards) · [#allow-a-file-tool-outside-the-working-directories](https://code.claude.com/docs/en/permissions#allow-a-file-tool-outside-the-working-directories) · [sub-agents](https://code.claude.com/docs/en/sub-agents) · changelog 2.1.317, 2.1.352 · 実機確認 2.1.354
+  出典: [permissions#permission-rule-syntax](https://code.claude.com/docs/en/permissions#permission-rule-syntax) · [#match-by-input-parameter](https://code.claude.com/docs/en/permissions#match-by-input-parameter) · [#tool-name-wildcards](https://code.claude.com/docs/en/permissions#tool-name-wildcards) · [#allow-a-file-tool-outside-the-working-directories](https://code.claude.com/docs/en/permissions#allow-a-file-tool-outside-the-working-directories) · [sub-agents](https://code.claude.com/docs/en/sub-agents) · changelog 2.1.352 · 実機確認 2.1.354
 </div>
 
 <span id="ch22-bash-wildcards" />
@@ -289,7 +289,7 @@ Bash ルールは Claude が書いたコマンド文字列に一致します。�
 Manual mode でも確認になる例外:
 
 - 作業ディレクトリ外のパス
-- 書き込み可能なフラグを持つコマンド（`find`・`sort`・`sed`・`git`）と引用符なしの glob。`ls *.ts` や `head src/*.py` は確認なしで動く
+- 書き込み可能なフラグを持つコマンド（`find`・`sort`・`sed`・`git` など）に、引用符なしの glob を付けたもの。`ls *.ts` や `head src/*.py` は確認なしで動く
 - 別デーモンを指す `docker`（`-H`・`--context`）、`file -m`/`-f`、`e` オプションとして働く引数つきの `ps`（`ps auxe`・`ps aux -e`）、`which -i`・`which --read-functions`
 - Windows の UNC パス、`PATH`・`IFS` などの特別な変数の変更、解析できないコマンド、10,000 文字を超えるコマンド
 - 別ディレクトリへの `cd` と `git` の組み合わせ（フック実行の恐れ）、解決先が曖昧な `cd` とリダイレクトの組み合わせ（`/dev/null` を除く）
@@ -408,7 +408,7 @@ docs の推奨は、`curl`・`wget` を deny し、`WebFetch(domain:github.com)`
 | ルール               | allow                                            | deny                                                 |
 | -------------------- | ------------------------------------------------ | ---------------------------------------------------- |
 | `WebFetch`           | 確認なしで取得。サンドボックスの到達先は変えない | ツールを外す。サンドボックスは変えない               |
-| `WebFetch(domain:*)` | 確認なしで取得し、サンドボックスも全ホストへ     | ツールを残して毎回拒否。サンドボックスも全ホスト不可 |
+| `WebFetch(domain:*)` | 確認なしで取得し、サンドボックスも、その設定が拒否しない全ホストへ | ツールを残して毎回拒否。サンドボックスも全ホスト不可 |
 
 - `domain:` つきのルールは、サンドボックスの許可・拒否ドメインにも加わります。
 - managed 専用の `permissions.webFetchAllowRulesSkipAsk` を有効にすると、allow したサイトは、ほかの全サイトを確認させる ask ルールがあっても確認なしで取得します（changelog 2.1.345。設定リファレンスには載っていません）。
@@ -457,7 +457,7 @@ artifact の読み取りは、`claude.ai` か `*.claudeusercontent.com` を含�
 | --------------------- | --------------------------- | -------------------------- |
 | `Cd(~/code/*)`        | `~/code/app`                | `~/code/app/src`, `~/code` |
 | `Cd(~/code/**)`       | `~/code` とその下すべて     | `~/code` の外              |
-| `Cd(**/node_modules)` | 任意の深さの `node_modules` | `node_modules/pkg`         |
+| `Cd(**/node_modules)` | カレントディレクトリ以下の任意の深さの `node_modules` | `node_modules/pkg`         |
 
 <div class="src">
   出典: [permissions#agent-subagents](https://code.claude.com/docs/en/permissions#agent-subagents) · [#cd](https://code.claude.com/docs/en/permissions#cd) · [skills#restrict-claude's-skill-access](https://code.claude.com/docs/en/skills#restrict-claude%E2%80%99s-skill-access) · [mcp#block-a-servers-skills-or-ask-first](https://code.claude.com/docs/en/mcp#block-a-servers-skills-or-ask-first)
@@ -562,7 +562,7 @@ artifact の読み取りは、`claude.ai` か `*.claudeusercontent.com` を含�
 - `.claude/settings.local.json` が git で追跡されているか `.claude` が symlink なら、リポジトリ由来として信頼まで保留されます。
 - 手動で信頼するには `~/.claude.json` の `projects["<path>"].hasTrustDialogAccepted` を `true` にします。
 
-他人のリポジトリで `-p` を動かす前の docs の対策: `--setting-sources user`、`--bare`、`--settings '{"disableAllHooks": true}'`、`disabledMcpjsonServers`。
+他人のリポジトリで `-p` を動かす前の docs の対策: `--setting-sources user`、`--bare`、`--settings '{"disableAllHooks": true}'`、`disabledMcpjsonServers`。`--bare` でも、project 設定の `env` と `awsAuthRefresh` などのヘルパーは適用されます。
 
 | リポジトリが持ち込むもの                                              | 親フォルダだけ信頼         | `-p`・SDK（未信頼）                                       |
 | --------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------- |
