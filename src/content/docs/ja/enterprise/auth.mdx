@@ -1,41 +1,43 @@
 ---
 title: "認証"
-description: "Claude Code が受け付けるアカウントと資格情報、その優先順位を扱います。claude auth サブコマンド、Anthropic プロファイル、apiKeyHelper、claude setup-token、管理者がログイン方法と API プロバイダを絞るキーまでを説明します。プロバイダ固有の設定は「クラウドプロバイダ」で扱います。"
+description: "Claude Code が受け付けるアカウントと資格情報、その優先順位を扱います。claude auth サブコマンド、ログインの期限とアカウントの切り替え、Anthropic プロファイル、apiKeyHelper、claude setup-token、Enterprise Admin Console のサインイン、管理者がログイン方法と API プロバイダを絞るキーまでを説明します。プロバイダ固有の設定は「クラウドプロバイダ」で扱います。"
 sidebar:
   order: 57
 ---
 
 import { Badge } from "@astrojs/starlight/components";
 
-Claude Code が受け付けるアカウントと資格情報、その優先順位を扱います。`claude auth` サブコマンド、Anthropic プロファイル、`apiKeyHelper`、`claude setup-token`、管理者がログイン方法と API プロバイダを絞るキーまでを説明します。プロバイダ固有の設定は [クラウドプロバイダ](/claude-code-deep-dive/ja/enterprise/providers/) で扱います。
+Claude Code が受け付けるアカウントと資格情報、その優先順位を扱います。`claude auth` サブコマンド、ログインの期限とアカウントの切り替え、Anthropic プロファイル、`apiKeyHelper`、`claude setup-token`、Enterprise Admin Console のサインイン、管理者がログイン方法と API プロバイダを絞るキーまでを説明します。プロバイダ固有の設定は [クラウドプロバイダ](/claude-code-deep-dive/ja/enterprise/providers/) で扱います。
 
 <span id="ch57-accounts" />
 
 ## アカウント種別とプラン名
 
-| 種別               | ログイン方法                                                       | 補足                                                                                                                                     |
-| ------------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Pro・Max・Ultra    | claude.ai アカウントでブラウザログイン                             | Ultra は旧 Max 20x、Max は旧 Max 5x の新名称。Claude Code の機能は Max と Ultra で同じ。無料プランは使えない                             |
-| Teams・Enterprise  | 管理者に招待された claude.ai アカウント                            | Teams: SSO、管理ツール、server-managed settings。Enterprise はドメインキャプチャ、ロール別権限、Compliance API を追加                    |
-| Claude Console     | Console の資格情報。API キーを作るか、作らずにサインイン           | API 従量課金。ロールは **Claude Code**（Claude Code 用キーだけ作れる）と **Developer**（任意のキー）                                     |
-| クラウドプロバイダ | 環境変数を設定するか、ログイン画面で **3rd-party platform** を選ぶ | Bedrock・Agent Platform はウィザードあり。ブラウザログインは不要                                                                         |
-| Cloud gateway      | 自社の Claude apps gateway に `/login` から企業 SSO                | gateway が発行するトークンがセッション唯一の資格情報（[ネットワークとゲートウェイ](/claude-code-deep-dive/ja/enterprise/network-gateways/#ch60-apps-gateway)） |
+| 種別                     | ログイン方法                                                       | 補足                                                                                                                                                                   |
+| ------------------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pro・Max・Ultra          | claude.ai アカウントでブラウザログイン                             | Ultra は旧 Max 20x、Max は旧 Max 5x の新名称。Claude Code の機能は Max と Ultra で同じ。無料プランは使えない                                                           |
+| Teams・Enterprise        | 管理者に招待された claude.ai アカウント                            | Teams: SSO、管理ツール、server-managed settings。Enterprise はドメインキャプチャ、ロール別権限、Compliance API を追加                                                  |
+| Claude Console           | Console の資格情報。API キーを作るか、作らずにサインイン           | API 従量課金。ロールは **Claude Code**（Claude Code 用キーだけ作れる）と **Developer**（任意のキー）                                                                   |
+| クラウドプロバイダ       | 環境変数を設定するか、ログイン画面で **3rd-party platform** を選ぶ | Bedrock・Agent Platform はウィザードあり。ブラウザログインは不要                                                                                                       |
+| Cloud gateway            | 自社の Claude apps gateway に `/login` から企業 SSO                | gateway が発行するトークンがセッション唯一の資格情報（[ネットワークとゲートウェイ](/claude-code-deep-dive/ja/enterprise/network-gateways/#ch60-apps-gateway)）         |
+| Enterprise Admin Console | `claude auth login` の後、ブラウザで組織を選ぶ                     | 自社のプロバイダを使う組織向け。Console が接続先と設定を配る（[Enterprise Admin Console のサインイン](/claude-code-deep-dive/ja/enterprise/auth/#auth-admin-console)） |
 
 - 初回の `claude` でブラウザが開きます。開かないときは <kbd>c</kbd> で URL をコピーします。リダイレクトせずコードが表示されたら `Paste code here if prompted` に貼ります。完了すると `Login successful` と出ます。
-- `/logout` は初回セットアップの状態も消すので、次の起動でログインからやり直します。
+- `/logout` は初回セットアップの状態も消すので、次の起動でログインからやり直します。MCP サーバーのログインも、サーバーに失効を依頼します。
+- `/access` は、Cyber Verification Program など、アカウントが参加する検証プログラムの一覧を表示します。閲覧専用で、Claude のサブスクリプションと v2.1.334 以降が必要です。
 
 * 複数アカウントは設定ディレクトリを分けます: `alias claude-work='CLAUDE_CONFIG_DIR=~/.claude-work claude'`。ディレクトリごとに設定・履歴・ログインが別になります。
 * 例外として、API キーを作らない Console サインインは設定ディレクトリの外に保存されるため、ディレクトリを分けても 2 つを区別できません。
 
 <div class="src">
-  出典: [authentication#log-in-to-claude-code](https://code.claude.com/docs/en/authentication#log-in-to-claude-code) · [#log-in-with-multiple-accounts](https://code.claude.com/docs/en/authentication#log-in-with-multiple-accounts) · [#set-up-team-authentication](https://code.claude.com/docs/en/authentication#set-up-team-authentication) · [feature-availability#ultra-plan](https://code.claude.com/docs/en/feature-availability#ultra-plan) · [setup#authenticate](https://code.claude.com/docs/en/setup#authenticate)
+  出典: [authentication#log-in-to-claude-code](https://code.claude.com/docs/en/authentication#log-in-to-claude-code) · [#log-in-with-multiple-accounts](https://code.claude.com/docs/en/authentication#log-in-with-multiple-accounts) · [#set-up-team-authentication](https://code.claude.com/docs/en/authentication#set-up-team-authentication) · [feature-availability#ultra-plan](https://code.claude.com/docs/en/feature-availability#ultra-plan) · [setup#authenticate](https://code.claude.com/docs/en/setup#authenticate) · [commands](https://code.claude.com/docs/en/commands) · changelog 2.1.347
 </div>
 
 <span id="ch57-auth-cli" />
 
 ## `claude auth` と資格情報の保存先
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude auth --help
 Usage: claude auth [options] [command]
 
@@ -47,24 +49,37 @@ Options:
 Commands:
   help [command]    display help for command
   login [options]   Sign in to your Anthropic account
-  logout            Log out from your Anthropic account
+  logout [options]  Log out from your Anthropic account
   status [options]  Show authentication status
 ```
 
 - `login` のオプション: `--claudeai`（既定）、`--console`、`--email <email>`、`--sso`。
 - `status` は既定で JSON（`--text` で人向け）。ログイン済みなら終了コード 0、未ログインなら 1 です。
-- `authMethod` は `none`・`claude.ai`・`oauth_token`・`api_key`・`api_key_helper`・`third_party`。`configDirectory` は v2.1.268 以降、`loginExpiresAt` は 2.1.318 以降です。
+- `authMethod` は `none`・`claude.ai`・`oauth_token`・`api_key`・`api_key_helper`・`third_party`。`configDirectory` は v2.1.268 以降です。`loginExpiresAt` は v2.1.318 以降で、保存済みログインが終わる最も遅い見込み日か `null` です。
+- `claude login` と `claude logout` は、`claude auth login` と `claude auth logout` を案内します（2.1.345 から）。
 
-* <span class="undocumented">JSON には docs に無いキーもあります: `apiProvider`、`loggedIn`、`planTier`、`subscriptionType`、`storedClaudeAiLogin` など</span> <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" />
+* <span class="undocumented">JSON には docs に無いキーもあります: `apiProvider`、`loggedIn`、`analyticsDisabled`、`projectsDirectory`、`apiKeySource` など</span> <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" />
 * 実機の `authMethod`: `ANTHROPIC_API_KEY` は `api_key`、`ANTHROPIC_AUTH_TOKEN`（API キーと併用でも）は `oauth_token`、`CLAUDE_CODE_USE_*` は `third_party`。
+* <span class="undocumented">`claude accept-program [path]` は、移動または新しく入れた `git` や `bwrap` などのプログラムを Claude Code が実行することを許可します。パスを省くと変更点を一覧します</span> <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" />
 
-### 保存先と期限
+### 保存先
 
 - macOS は Keychain です。SSH 中などで書き込みを拒まれると `~/.claude/.credentials.json`（`0600`）に保存します。Linux も同じファイル、Windows は `%USERPROFILE%\.claude\.credentials.json` です。`CLAUDE_CONFIG_DIR` があればその下に置きます。
-- 期限の 3 日前から `Your login expires in 3 days · run /login to renew`、期限後は `Login expired · Please run /login` です。`/status` の `Login` 行は `Expired — log in again` になります（v2.1.210 以降）。
+- Console ログインで API キーを作る場合は、Keychain に書けるまで失敗します。
+
+### ログインの期限（v2.1.318 以降）
+
+- 期限は使っても延びません。`claude auth status --text` は `Sign-in ends: between <date> and <date>` と範囲で示します。
+- 範囲の早い日付の 3 日前から `login expires in 3 days` を表示します。`-p` のテキスト出力では、遅い日付まで 10 日を切ると stderr に `Warning: this sign-in` で始まる警告を出します。
+- 期限後は `Login reached its time limit` か `Login expired` を表示します。`/status` の `Login` 行は `Expired — log in again` です。別の資格情報が保存されていると、その資格情報で続行し、その組織に課金することがあります。
+
+### 再開時のアカウントの確認（v2.1.341 以降）
+
+- `claude -p --resume`・`--continue` は、開始時と別のサインインで再開すると `This session was started with <sign-in>` で始まるエラーで止まります。履歴を別の組織に送らないためです。
+- 意図した切り替えなら `--allow-account-switch` を付けるか、`CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1` を設定します。ターミナル、VS Code、バックグラウンドセッションは確認を表示します。
 
 <div class="src">
-  出典: [cli-reference#cli-commands](https://code.claude.com/docs/en/cli-reference#cli-commands) · [authentication#credential-management](https://code.claude.com/docs/en/authentication#credential-management) · [#renew-an-expiring-login](https://code.claude.com/docs/en/authentication#renew-an-expiring-login) · changelog 2.1.318（`loginExpiresAt` はリファレンス未掲載）· 実機確認 2.1.321
+  出典: [cli-reference#cli-commands](https://code.claude.com/docs/en/cli-reference#cli-commands) · [authentication#credential-management](https://code.claude.com/docs/en/authentication#credential-management) · [#renew-an-expiring-login](https://code.claude.com/docs/en/authentication#renew-an-expiring-login) · [#check-when-a-stored-login-ends](https://code.claude.com/docs/en/authentication#check-when-a-stored-login-ends) · [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · changelog 2.1.345 · 実機確認 2.1.354
 </div>
 
 <span id="ch57-precedence" />
@@ -81,15 +96,17 @@ Commands:
 | 6   | Anthropic プロファイル・federation                                  | `ant` CLI と WIF。`ant auth login` のものは `ANTHROPIC_PROFILE` 指定時だけここで、他は 7 より下（次の節） |
 | 7   | `/login` のサブスクリプション OAuth                                 | Pro・Max・Ultra・Team・Enterprise の既定                                                                  |
 
-- **表の外**: サインイン済みの Claude apps gateway はプロバイダ選択として 1 より上です。`CLAUDE_CODE_USE_BEDROCK`・`_VERTEX`・`_FOUNDRY` があっても gateway トークンで認証し、2〜4・6 など上の資格情報を使いません。
+- **表の外（gateway）**: サインイン済みの Claude apps gateway はプロバイダ選択として 1 より上です。`CLAUDE_CODE_USE_*` があっても gateway トークンで認証し、2〜4・6 など上の資格情報を使いません。
+- **表の外（会社アカウント）**: LLM ゲートウェイの会社アカウントのサインイン（`inferenceIdpOidc`）は、2〜7 を置き換えます（[ネットワークとゲートウェイ](/claude-code-deep-dive/ja/enterprise/network-gateways/#gateways-company-sign-in)）。
+- `ANTHROPIC_AUTH_TOKEN` と独自の `ANTHROPIC_BASE_URL` を使うとき、`x-api-key` は `ANTHROPIC_API_KEY`・`apiKeyHelper`・独自ヘッダーを設定したときだけ送ります（2.1.353 から）。
 - 承認済みの `ANTHROPIC_API_KEY` はサブスクリプションより優先します。無効な組織のキーなら `unset` し、`/status` で確かめます。クラウドセッションは常にサブスクリプションを使います。
 
 :::danger[食い違い]
-手順 1 は 3 変数だけですが、`CLAUDE_CODE_USE_MANTLE` と `CLAUDE_CODE_USE_ANTHROPIC_AWS` も env-vars に載るプロバイダ選択で、実機の `authMethod` も `third_party` でした。docs の優先順位表には未記載です。複数指定時の選択順は [クラウドプロバイダ](/claude-code-deep-dive/ja/enterprise/providers/#ch59-selection)。
+docs の優先順位の手順 1 は 3 変数だけを挙げます。env-vars は `CLAUDE_CODE_USE_MANTLE`・`CLAUDE_CODE_USE_ANTHROPIC_AWS`・`CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD` もプロバイダ選択として載せており、実機の `authMethod` もすべて `third_party` でした。複数指定時の選択順は [クラウドプロバイダ](/claude-code-deep-dive/ja/enterprise/providers/#ch59-selection)。
 :::
 
 <div class="src">
-  出典: [authentication#authentication-precedence](https://code.claude.com/docs/en/authentication#authentication-precedence) · [env-vars](https://code.claude.com/docs/en/env-vars) · 実機確認 2.1.321
+  出典: [authentication#authentication-precedence](https://code.claude.com/docs/en/authentication#authentication-precedence) · [env-vars](https://code.claude.com/docs/en/env-vars) · changelog 2.1.353 · 実機確認 2.1.354
 </div>
 
 <span id="ch57-profiles" />
@@ -112,6 +129,7 @@ Commands:
 - 書き込み先は `ANTHROPIC_PROFILE`、アクティブなプロファイル、`default` の順です。federation プロファイルは上書きせず拒否します。マシン上の claude.ai ログインからはサインアウトします。取り消しは `/logout` です。
 - 選択肢が出ず API キーを作る条件: クラウドプロバイダ（Claude Platform on AWS を含む）で動いている。`forceLoginOrgUUID` か `forceLoginMethod: "claudeai"` がどこかにある。`"console"` だけで失敗前。読めない managed ソースがあり、他に方針が無い。
 - 事前に `ANTHROPIC_API_KEY` を unset します。
+- Console の **Allow signing in to apps without an API key** を切ると、組織の全員がこの方法を使えなくなります（`This organization doesn't allow signing in without an API key`）。管理端末だけで止めるなら、`forceLoginOrgUUID` に Console の組織 ID を設定します。
 
 <div class="src">
   出典: [authentication#anthropic-profiles-and-federation-credentials](https://code.claude.com/docs/en/authentication#anthropic-profiles-and-federation-credentials) · [#sign-in-without-an-api-key](https://code.claude.com/docs/en/authentication#sign-in-without-an-api-key)
@@ -133,7 +151,7 @@ Commands:
   - キャッシュが期限切れの JWT のとき、送信前に（v2.1.246 以降）
   - 後ろ 3 つはヘルパー出力を送り、`ANTHROPIC_AUTH_TOKEN` が無いときだけ
 
-- 10 秒超でプロンプトバーに警告。失敗・タイムアウト・空出力は 3 回以内に `Your apiKeyHelper script is failing` です。project・local 設定のものは workspace trust の承認まで実行せず、Desktop とクラウドセッションは呼びません。
+- 10 秒超でプロンプトバーに警告。失敗・タイムアウト・空出力は 3 回以内に `Your apiKeyHelper script is failing` です。キー以外の出力が混ざっても失敗です（v2.1.227 以降）。project・local 設定のものは workspace trust の承認まで実行せず、Desktop とクラウドセッションは呼びません。
 
 ### `claude setup-token`
 
@@ -141,7 +159,7 @@ Commands:
 - Pro・Max・Ultra・Team・Enterprise が必要です。できるのはモデル呼び出しだけで、Remote Control と claude.ai コネクタは使えません（ローカルの MCP は動く）。
 - `--bare` はこのトークンを読まないので、`ANTHROPIC_API_KEY` か `apiKeyHelper` を使います。`forceLoginMethod` は適用されますが、`forceLoginOrgUUID` は検査されないため、別組織のトークンも作れます。
 - Console の API キーは claude.ai 組織とは別の組織に属するため、CI で server-managed settings を効かせるには、このトークンか endpoint-managed settings を使います（[管理設定](/claude-code-deep-dive/ja/enterprise/managed-settings/#ch58-server-managed)）。
-- 自動プロビジョニング: `CLAUDE_CODE_OAUTH_REFRESH_TOKEN` と `CLAUDE_CODE_OAUTH_SCOPES`（例 `"user:profile user:inference user:sessions:claude_code"`）があると、`claude auth login` はブラウザを開かずに交換します。この 2 つと `CLAUDE_CODE_OAUTH_TOKEN` は project・local 設定の `env` では無視されます。
+- 自動プロビジョニング: `CLAUDE_CODE_OAUTH_REFRESH_TOKEN` と `CLAUDE_CODE_OAUTH_SCOPES`（例 `"user:profile user:inference user:sessions:claude_code"`）があると、`claude auth login` はブラウザを開かずに交換します。リフレッシュトークンは 1 回だけ使えます。この 2 つと `CLAUDE_CODE_OAUTH_TOKEN` は project・local 設定の `env` では無視されます。
 
 <div class="src">
   出典: [settings-reference#apikeyhelper](https://code.claude.com/docs/en/settings-reference#apikeyhelper) · [authentication#credential-management](https://code.claude.com/docs/en/authentication#credential-management) · [#generate-a-long-lived-token](https://code.claude.com/docs/en/authentication#generate-a-long-lived-token) · [#restrict-login-to-your-organization](https://code.claude.com/docs/en/authentication#restrict-login-to-your-organization) · [env-vars](https://code.claude.com/docs/en/env-vars)
@@ -165,11 +183,37 @@ Commands:
 
 - 配布は MDM・ファイルで行います。server-managed settings は初回認証の後に届くので、最初のログインは誘導できません。
 - MDM・ファイルの値は server-managed より優先します。全クライアントが v2.1.299 以上になるまでは server-managed にも同じ値を置きます（[管理設定](/claude-code-deep-dive/ja/enterprise/managed-settings/#ch58-cross-source)）。
+- `forceLoginGatewayUrl` は、管理ソースが無いマシンでは user 設定からも読みます（v2.1.295 以降）。HKCU と server-managed の値は無視します。
 - gateway サインインには `forceLoginOrgUUID` は効かず、IdP 側で絞ります。gateway が配る設定に両キーを入れません。
-- 不正な `forceLoginOrgUUID` は「どの組織もログイン不可」になります。
+- 空の配列や型の違う `forceLoginOrgUUID` は「どの組織もログイン不可」になります。
+- `forceRemoteSettingsRefresh` と併用すると、別組織のログインが残るセッションは起動しません（2.1.354 から）。`claude auth logout` の後に `claude auth login` を実行します。
 
 <div class="src">
-  出典: [authentication#restrict-login-to-your-organization](https://code.claude.com/docs/en/authentication#restrict-login-to-your-organization) · [settings-reference#forceloginmethod](https://code.claude.com/docs/en/settings-reference#forceloginmethod) · [#forceloginorguuid](https://code.claude.com/docs/en/settings-reference#forceloginorguuid) · [managed-settings#which-managed-source-supplies-login-keys](https://code.claude.com/docs/en/managed-settings#which-managed-source-supplies-login-keys)
+  出典: [authentication#restrict-login-to-your-organization](https://code.claude.com/docs/en/authentication#restrict-login-to-your-organization) · [settings-reference#forceloginmethod](https://code.claude.com/docs/en/settings-reference#forceloginmethod) · [#forceloginorguuid](https://code.claude.com/docs/en/settings-reference#forceloginorguuid) · [managed-settings#which-managed-source-supplies-login-keys](https://code.claude.com/docs/en/managed-settings#which-managed-source-supplies-login-keys) · changelog 2.1.354
+</div>
+
+<span id="auth-admin-console" />
+
+## Enterprise Admin Console のサインインと `enforceAnthropicSignIn`
+
+Enterprise Admin Console は、自社のクラウドプロバイダや gateway を使う組織が、接続先と設定を claude.ai の **Organization settings > Desktop 3P** で管理する画面です。Owner が有効にします。
+
+- 開発者は `claude auth login` を実行し、ブラウザで組織を選びます。成功すると `Signed in to the organization` と出ます。v2.1.336 以降が必要です。
+- Console の設定は、サインイン中だけ managed settings として効きます。サインインは最長で約 1 か月続き、終わると Claude Code は起動しません。優先順位は開発者のファイルより上、マシン自身の managed settings より下です。
+- マシンに managed settings があると、組織を `allowedAdminConsoleOrgUUIDs` か `forceLoginOrgUUID` で指定するまで Console の設定を使いません。
+- Claude Platform on AWS と Claude Models on Google Cloud (Anthropic managed) への接続は対象外です。
+
+| managed キー                  | 効果                                                                                                                                                                                                                    |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `allowedAdminConsoleOrgUUIDs` | 設定を受け入れる Console 組織の UUID（文字列か配列、v2.1.336 以降）。`forceLoginOrgUUID` と違い、API キーとトークンを拒否せず、claude.ai・Console のログインも制限しない。同じソースに `forceLoginOrgUUID` があると無視 |
+| `enforceAnthropicSignIn`      | `true` で Anthropic へのサインインを必須にする（v2.1.329 以降）。`forceLoginOrgUUID` か `allowedAdminConsoleOrgUUIDs` と併せて使う                                                                                      |
+
+- どちらも HKCU と server-managed settings では無視されます。
+- Console だけではサインインを強制できません。`forceLoginOrgUUID`・`enforceAnthropicSignIn: true`・`requiredMinimumVersion: "2.1.336"` を書いた小さな managed ファイルを配ります。未サインインの起動は `This computer's managed settings require a sign-in to Anthropic` で止まります。
+- `enforceAnthropicSignIn` は、クラウドプロバイダや gateway で動く Claude Desktop も止めます。
+
+<div class="src">
+  出典: [settings-reference#allowedadminconsoleorguuids](https://code.claude.com/docs/en/settings-reference#allowedadminconsoleorguuids) · [#enforceanthropicsignin](https://code.claude.com/docs/en/settings-reference#enforceanthropicsignin) · [Enterprise Admin Console](https://claude.com/docs/third-party/claude-desktop/admin-console-claude-code) · changelog 2.1.336
 </div>
 
 <span id="ch57-allowed-providers" />
@@ -184,18 +228,21 @@ Commands:
 }
 ```
 
-| 値                                        | 意味                                                                                      |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `"anthropic"`                             | Anthropic 自身のホスト（claude.ai・Console・API キー）                                    |
-| `"bedrock"`・`"mantle"`                   | Bedrock Invoke API・Mantle。併用セッションは両方を列挙                                    |
-| `"vertex"`・`"foundry"`・`"anthropicAws"` | Agent Platform・Foundry・Claude Platform on AWS                                           |
-| `"customEndpoint"`                        | 別ホストへ送る LLM ゲートウェイなど。managed `env` で固定した値と完全一致するときだけ許可 |
-| `"gateway"`                               | Cloud gateway サインイン                                                                  |
+| 値                                         | 意味                                                                                      |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `"anthropic"`                              | Anthropic 自身のホスト（claude.ai・Console・API キー）                                    |
+| `"bedrock"`・`"mantle"`                    | Bedrock Invoke API・Mantle。併用セッションは両方を列挙                                    |
+| `"vertex"`・`"foundry"`                    | Agent Platform・Foundry                                                                   |
+| `"anthropicAws"`・`"anthropicGoogleCloud"` | Claude Platform on AWS・Claude Models on Google Cloud (Anthropic managed)                 |
+| `"customEndpoint"`                         | 別ホストへ送る LLM ゲートウェイなど。managed `env` で固定した値と完全一致するときだけ許可 |
+| `"gateway"`                                | Cloud gateway サインイン                                                                  |
 
 - managed のみ、v2.1.285 以降です。列挙外のプロバイダは起動時、ログイン時、セッション途中で切り替えた後の次の API 呼び出し時に拒否されます。
 - managed `env` での固定（pin）が要る経路: `"customEndpoint"` の `ANTHROPIC_BASE_URL` など。Bedrock の外を指す `AWS_ENDPOINT_URL`・`AWS_ENDPOINT_URL_BEDROCK`・`AWS_ENDPOINT_URL_BEDROCK_RUNTIME`（扱いは `"bedrock"` のまま）。gateway の URL（`forceLoginGatewayUrl` も pin になる）。
 - マシンの admin ソースのリストと server-managed のリストは積集合です。server-managed は狭められますが、広げられません。server-managed だけのリストは取得するセッションにしか届かないので、強制には使えません。
 - 知らない値は捨てて報告し、残りを強制します。空、または全部不明なリストは全プロバイダを拒否し、起動しません。
+- クラウドの各値は、そのプロバイダのリージョン、FIPS、プライベートのエンドポイントを含みます。
+- 自分のマシンで動く Cowork は `"anthropic"` に数えるため、一覧に無いと起動を拒否されます。
 - 資格情報、テナント変数、経路（`HTTPS_PROXY`・証明書）は判定しません。
 
 <div class="src">
