@@ -1,11 +1,11 @@
 ---
 title: "タイムライン"
-description: "2.1.0（2026-01-07）から 2.1.321（2026-11-09）までの 260 リリースから、大きな追加と変更を月ごとに版付きで並べます。日付は changelog の公開日です。What's New だけに載る項目は、その週のリリース範囲を版の欄に書きます。"
+description: "2.1.0（2026-01-07）から 2.1.354（2026-12-21）までの 288 リリースから、大きな追加と変更を月ごとに版付きで並べます。日付は changelog の公開日です。"
 sidebar:
   order: 64
 ---
 
-2.1.0（2026-01-07）から 2.1.321（2026-11-09）までの 260 リリースから、大きな追加と変更を月ごとに版付きで並べます。日付は changelog の公開日です。What's New だけに載る項目は、その週のリリース範囲を版の欄に書きます。
+2.1.0（2026-01-07）から 2.1.354（2026-12-21）までの 288 リリースから、大きな追加と変更を月ごとに版付きで並べます。日付は changelog の公開日です。
 
 <span id="ch64-q1" />
 
@@ -50,13 +50,13 @@ sidebar:
 | 2.1.78         | 03-17 | `StopFailure` フック（API エラーでターンが終わったとき）                                           |
 | 2.1.80         | 03-19 | `--channels`（research preview）: MCP サーバーがセッションにメッセージを送る                       |
 | 2.1.81         | 03-20 | `--bare`（スクリプト用の `-p`）。`--channels` の権限リレー                                         |
-| 2.1.83〜2.1.85 | W13   | auto mode を research preview で公開（What's New W13）                                             |
+| — | 03-25 | Anthropic が auto mode の設計を解説する記事を公開 |
 | 2.1.83         | 03-25 | `managed-settings.d/` ドロップイン。`CwdChanged`・`FileChanged` フック                             |
 | 2.1.84         | 03-26 | Windows の PowerShell ツール（opt-in preview）。`TaskCreated` フック                               |
 | 2.1.85         | 03-26 | フックの `if` フィールド（権限ルールの構文で絞り込む。例: `Bash(git *)`）                          |
 
 <div class="src">
-  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.69, 2.1.71, 2.1.75, 2.1.76, 2.1.78, 2.1.80, 2.1.81, 2.1.83, 2.1.84, 2.1.85 · [whats-new/2026-w13](https://code.claude.com/docs/en/whats-new/2026-w13)
+  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.69, 2.1.71, 2.1.75, 2.1.76, 2.1.78, 2.1.80, 2.1.81, 2.1.83, 2.1.84, 2.1.85 · [How we built Claude Code auto mode](https://www.anthropic.com/research/claude-code-auto-mode)（Anthropic、2026-03-25）
 </div>
 
 <span id="ch64-apr" />
@@ -66,9 +66,7 @@ sidebar:
 | 版              | 日付  | 内容                                                                                                                          |
 | --------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------- |
 | 2.1.89          | 04-01 | PreToolUse の `"defer"`（ヘッドレスで一時停止し `-p --resume` で再開）。`PermissionDenied` フック。`CLAUDE_CODE_NO_FLICKER=1` |
-| 2.1.86〜2.1.91  | W14   | CLI の computer use を research preview で公開（What's New W14）                                                              |
 | 2.1.92          | 04-04 | `forceRemoteSettingsRefresh`（管理設定の取得に失敗したら起動しない）。`/vim`・`/tag` を削除                                   |
-| 2.1.92〜2.1.101 | W15   | Ultraplan を research preview で公開（What's New W15。2.1.222 で削除）                                                        |
 | 2.1.98          | 04-09 | Monitor ツール（バックグラウンドのスクリプトのイベントを流す）                                                                |
 | 2.1.108         | 04-14 | `/recap`。`ENABLE_PROMPT_CACHING_1H`。`/undo` を `/rewind` のエイリアスに                                                     |
 | 2.1.111         | 04-16 | Opus 4.7 と `xhigh` effort。`/ultrareview`。auto mode に `--enable-auto-mode` が不要に                                        |
@@ -78,7 +76,7 @@ sidebar:
 | 2.1.120         | 04-28 | `claude ultrareview [target]`。Windows で Git Bash が不要に（PowerShell にフォールバック）                                    |
 
 <div class="src">
-  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.89, 2.1.92, 2.1.98, 2.1.108, 2.1.111, 2.1.113, 2.1.117, 2.1.118, 2.1.120 · [whats-new/2026-w14](https://code.claude.com/docs/en/whats-new/2026-w14) · [whats-new/2026-w15](https://code.claude.com/docs/en/whats-new/2026-w15)
+  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.89, 2.1.92, 2.1.98, 2.1.108, 2.1.111, 2.1.113, 2.1.117, 2.1.118, 2.1.120
 </div>
 
 <span id="ch64-may" />
@@ -92,7 +90,6 @@ sidebar:
 | 2.1.136          | 05-08 | `autoMode.hard_deny`: 例外なしでブロックする auto mode のルール                                      |
 | 2.1.139          | 05-11 | Agent view（`claude agents`、Research Preview）。`/goal`。PostToolUse の `continueOnBlock`           |
 | 2.1.142          | 05-14 | fast mode の既定モデルを Opus 4.7 に                                                                 |
-| 2.1.143〜2.1.149 | W21   | auto mode を Pro プランと Sonnet 4.6 に拡大（What's New W21）                                        |
 | 2.1.147          | 05-21 | `/simplify` を `/code-review` に改名（effort を指定して正しさのバグを報告）                          |
 | 2.1.149          | 05-22 | `/usage` に Skill・サブエージェント・プラグイン・MCP サーバー別の内訳                                |
 | 2.1.152          | 05-27 | `/reload-skills`。`MessageDisplay` フック                                                            |
@@ -100,7 +97,7 @@ sidebar:
 | 2.1.158          | 05-30 | Bedrock・Vertex・Foundry の Opus 4.7・4.8 で auto mode（`CLAUDE_CODE_ENABLE_AUTO_MODE=1` で opt-in） |
 
 <div class="src">
-  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.126, 2.1.129, 2.1.136, 2.1.139, 2.1.142, 2.1.147, 2.1.149, 2.1.152, 2.1.154, 2.1.158, 2.1.288 · [whats-new/2026-w21](https://code.claude.com/docs/en/whats-new/2026-w21)
+  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.126, 2.1.129, 2.1.136, 2.1.139, 2.1.142, 2.1.147, 2.1.149, 2.1.152, 2.1.154, 2.1.158, 2.1.288
 </div>
 
 <span id="ch64-jun-jul" />
@@ -115,9 +112,8 @@ sidebar:
 | 2.1.166          | 06-06 | `fallbackModel`（最大 3 つ）                                                |
 | 2.1.169          | 06-08 | `--safe-mode`。`/cd`                                                        |
 | 2.1.170          | 06-09 | Fable 5                                                                     |
-| 2.1.166〜2.1.176 | W24   | サブエージェントが子サブエージェントを起動可能に（What's New W24。2.1.172） |
+| 2.1.172 | 06-10 | サブエージェントが子サブエージェントを起動可能に（最大 5 段） |
 | 2.1.178          | 06-15 | 権限ルールの `Tool(param:value)`。`TeamCreate`・`TeamDelete` を削除         |
-| 2.1.178〜2.1.183 | W25   | Artifacts（Team・Enterprise で beta。What's New W25）                       |
 | 2.1.181          | 06-17 | `/config key=value`                                                         |
 | 2.1.197          | 06-30 | Sonnet 5（既定モデル、ネイティブ 1M）                                       |
 
@@ -135,7 +131,7 @@ sidebar:
 | 2.1.219 | 07-24 | Opus 5。サブエージェントの入れ子を既定で深さ 3 まで                                              |
 
 <div class="src">
-  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.160〜2.1.219 の各版 · [whats-new/2026-w24](https://code.claude.com/docs/en/whats-new/2026-w24) · [whats-new/2026-w25](https://code.claude.com/docs/en/whats-new/2026-w25)
+  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.160〜2.1.219 の各版
 </div>
 
 <span id="ch64-aug-sep" />
@@ -149,7 +145,6 @@ sidebar:
 | 2.1.222          | 08-04 | Ultraplan を削除                                                                              |
 | 2.1.223          | 08-06 | `/review` を `/code-review` のエイリアスに。`/code-review ultra`                              |
 | 2.1.224          | 08-07 | セッション間の `SendMessage` と `ListAgents`。セルフホスト環境（`claude self-hosted-runner`） |
-| 2.1.220〜2.1.224 | W32   | 08-14 から Pro・Max・Team の新規セッションで auto mode が既定（What's New W32）               |
 | 2.1.232          | 08-13 | fork サブエージェントを既定で有効化                                                           |
 | 2.1.237          | 08-20 | 組み込みの Concise 出力スタイル                                                               |
 | 2.1.248          | 08-27 | `--restricted`                                                                                |
@@ -167,29 +162,66 @@ sidebar:
 | 2.1.285 | 09-29 | `claude --desktop`。`allowedProviders`                               |
 
 <div class="src">
-  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.222〜2.1.285 の各版 · [whats-new/2026-w32](https://code.claude.com/docs/en/whats-new/2026-w32)
+  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.222〜2.1.285 の各版
 </div>
 
 <span id="ch64-oct-nov" />
 
-## 10〜11 月: Mods、Haiku 5.5、アイドル圧縮、MCP tasks、Fable 5.2（2.1.287〜2.1.321、30 リリース）
+## 10〜11 月: Mods、Haiku 5.5、アイドル圧縮、MCP tasks、Fable 5.2、Code Mode
 
-| 版      | 日付  | 内容                                                                                                            |
-| ------- | ----- | --------------------------------------------------------------------------------------------------------------- |
-| 2.1.287 | 10-01 | Claude Mods（プラグインがより深い動作を変えられる）。組み込み mod の You should know                            |
-| 2.1.288 | 10-02 | `claude project purge` を `claude purge` に改名                                                                 |
-| 2.1.293 | 10-07 | Haiku 5.5（Anthropic API の既定 Haiku）                                                                         |
-| 2.1.295 | 10-08 | command・HTTP フックの `onFailure: "block"`。Program Status Protocol（OSC 7501）                                |
-| 2.1.299 | 10-14 | ターミナルのアイドル圧縮（20 万トークン超で約 54 分アイドル）                                                   |
+### 10 月（2.1.287〜2.1.316、26 リリース）
+
+| 版 | 日付 | 内容 |
+| --- | --- | --- |
+| 2.1.287 | 10-01 | Claude Mods（プラグインがより深い動作を変えられる）。組み込み mod の You should know |
+| 2.1.288 | 10-02 | `claude project purge` を `claude purge` に改名 |
+| 2.1.293 | 10-07 | Haiku 5.5（Anthropic API の既定 Haiku） |
+| 2.1.295 | 10-08 | command・HTTP フックの `onFailure: "block"`。Program Status Protocol（OSC 7501） |
+| 2.1.299 | 10-14 | ターミナルのアイドル圧縮（20 万トークン超で約 54 分アイドル） |
 | 2.1.302 | 10-16 | `-p` と SDK を `default` 開始に戻す（2.1.285 からの例外を終了）。fork サブエージェントを `-p`・SDK でも既定有効 |
-| 2.1.304 | 10-19 | `/auto-mode-setup`                                                                                              |
-| 2.1.314 | 10-30 | `permissions.blockWritesOutsideWorkingDirectories`                                                              |
-| 2.1.316 | 10-31 | `CLAUDE_CODE_SUBAGENT_EFFORT`。Opus 4.8 の fast mode を非推奨                                                   |
-| 2.1.319 | 11-06 | ターミナルの MCP tasks。`permissions.denyInsteadOfPrompting`。`CLAUDE_CODE_DISABLE_FEATURE_FLAGS`               |
-| 2.1.321 | 11-09 | Fable 5.2（既定 Fable）。`claude remote-control --settings <file>`                                              |
+| 2.1.304 | 10-19 | `/auto-mode-setup` |
+| 2.1.314 | 10-30 | `permissions.blockWritesOutsideWorkingDirectories` |
+| 2.1.316 | 10-31 | `CLAUDE_CODE_SUBAGENT_EFFORT`。Opus 4.8 の fast mode を非推奨（11-30 に削除） |
 
-2.1.292 以降の詳細は [直近 25 リリース](/claude-code-deep-dive/ja/summary/recent/) にあります。
+### 11 月（2.1.317〜2.1.333、15 リリース）
+
+| 版 | 日付 | 内容 |
+| --- | --- | --- |
+| 2.1.319 | 11-06 | ターミナルの MCP tasks。`permissions.denyInsteadOfPrompting`。`CLAUDE_CODE_DISABLE_FEATURE_FLAGS` |
+| 2.1.321 | 11-09 | Fable 5.2（既定 Fable）。`claude remote-control --settings <file>` |
+| 2.1.323 | 11-12 | Code Mode（experimental）。`subagentStatusLine` 設定を削除 |
+| 2.1.325 | 11-13 | サンドボックス内の Bash コマンドが、既定で通常の権限確認を通る |
+| 2.1.330 | 11-20 | Enterprise Admin Console で管理する組織へのサインイン。`/loop` と定期タスクの期限を 30 日に |
+| 2.1.332 | 11-25 | MCP サーバーの Skill（beta）。`PreSkillShellCommand` フック |
+| 2.1.333 | 11-30 | `/code-review` が `REVIEW.md` に対応。`/ship`・`/steward` の GitHub での必須バージョン（ship-command ページの記載） |
 
 <div class="src">
-  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.287, 2.1.288, 2.1.293, 2.1.295, 2.1.299, 2.1.302, 2.1.304, 2.1.314, 2.1.316, 2.1.319, 2.1.321
+  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.285, 2.1.287, 2.1.288, 2.1.293, 2.1.295, 2.1.299, 2.1.302, 2.1.304, 2.1.314, 2.1.316, 2.1.319, 2.1.321, 2.1.323, 2.1.325, 2.1.330, 2.1.332, 2.1.333 ·
+  [fast-mode](https://code.claude.com/docs/en/fast-mode) · [ship-command](https://code.claude.com/docs/en/ship-command)
+</div>
+
+<span id="ch64-dec" />
+
+## 12 月: MCP イベント、MCP Skill の GA、Opus 5.6、Sonnet 5.6（2.1.334〜2.1.354、17 リリース）
+
+| 版 | 日付 | 内容 |
+| --- | --- | --- |
+| 2.1.334 | 12-01 | 自動圧縮の auto 設定が、1M コンテキストの現行モデルの多くで約 40 万トークンに |
+| 2.1.335 | 12-03 | `Interrupt` フック。`claude mcp add --web`。Linux の `/desktop` |
+| 2.1.339 | 12-07 | 全プラットフォームのバイナリを事前コンパイルに変更。VS Code パネルの新しい外観が新規インストールの既定に |
+| — | 12-07 | Claude が下書きするフィードバック（`SendFeedback` ツール）を廃止 |
+| 2.1.340 | 12-08 | 管理設定 `lockedEffortLevel` |
+| 2.1.341 | 12-09 | サンドボックス内のコマンドから、保存済みの SSH・クラウドのログインを既定で隠す |
+| 2.1.345 | 12-10 | `/release-notes` を `/changelog` に改名。Slack の Claude Tag が Team・Enterprise で GA |
+| 2.1.347 | 12-14 | `/eval-builder`（beta）。`CLAUDE_CONFIG_DIR` の設定時に `~/.claude` の指示を読み込まない |
+| 2.1.349 | 12-16 | MCP サーバーのイベントの購読（beta）。同時実行サブエージェントの既定上限を 64 に。`/design-login`・`/design consent`・`/design revoke` を削除 |
+| 2.1.352 | 12-17 | 管理設定 `pluginRedirects`。`/code-review --stack`。MCP の XAA サインインを削除 |
+| 2.1.353 | 12-18 | MCP サーバーの Skill が GA。`claude self-hosted-agent-proxy`（public beta） |
+| 2.1.354 | 12-21 | Opus 5.6 と Sonnet 5.6。コネクタへのファイル送信。`sandbox.filesystem.ask` |
+
+2.1.322 以降の詳細は [直近のリリース](/claude-code-deep-dive/ja/summary/recent/) にあります。
+
+<div class="src">
+  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.334, 2.1.335, 2.1.339, 2.1.340, 2.1.341, 2.1.345, 2.1.347, 2.1.349, 2.1.352, 2.1.353, 2.1.354 ·
+  [tools-reference#sendfeedback-tool-behavior](https://code.claude.com/docs/en/tools-reference#sendfeedback-tool-behavior)
 </div>

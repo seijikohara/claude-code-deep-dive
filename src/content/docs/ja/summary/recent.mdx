@@ -1,97 +1,159 @@
 ---
-title: "直近 25 リリース"
-description: "2.1.292（2026-10-06）から 2.1.321（2026-11-09）までの 25 リリースを、追加・動作の変更・削除と修正に分けて読みます。2.1.297、2.1.298、2.1.313、2.1.315、2.1.320 は欠番です。2.1.303 と 2.1.308 は「Bug fixes and reliability improvements」だけのリリースです。"
+title: "直近のリリース"
+description: "2.1.322（2026-11-10）から 2.1.354（2026-12-21）までの 28 リリースを、追加・動作の変更・削除と修正に分けて読みます。2.1.324、2.1.338、2.1.342、2.1.343、2.1.344 は欠番です。2.1.350 と 2.1.351 は「Bug fixes and reliability improvements」だけのリリースです。"
 sidebar:
   order: 65
 ---
 
-2.1.292（2026-10-06）から 2.1.321（2026-11-09）までの 25 リリースを、追加・動作の変更・削除と修正に分けて読みます。2.1.297、2.1.298、2.1.313、2.1.315、2.1.320 は欠番です。2.1.303 と 2.1.308 は「Bug fixes and reliability improvements」だけのリリースです。
+2.1.322（2026-11-10）から 2.1.354（2026-12-21）までの 28 リリースを、追加・動作の変更・削除と修正に分けて読みます。2.1.324、2.1.338、2.1.342、2.1.343、2.1.344 は欠番です。2.1.350 と 2.1.351 は「Bug fixes and reliability improvements」だけのリリースです。
 
 <span id="ch65-added-1" />
 
-## 追加: モデル・権限・セッション
+## 追加: モデル・コマンド・セッション
 
-| 版      | 追加された内容                                                                                                                                                                              |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2.1.321 | Fable 5.2（`claude-fable-5-2`）を既定の Fable に。1M コンテキスト、$8/$40 per Mtok、キャッシュ読み取り $0.20/Mtok（[モデル選択](/claude-code-deep-dive/ja/fundamentals/models/)）                  |
-| 2.1.321 | `claude remote-control --settings <file>`: 起動する全セッションに設定ファイルを適用。ファイルを変えたら再起動が必要（[Remote Control とモバイル](/claude-code-deep-dive/ja/platforms/remote-control/)）          |
-| 2.1.319 | `permissions.denyInsteadOfPrompting`: 権限プロンプトで待つ呼び出しを拒否し、ターンを続ける。ターミナル・サブエージェント・チームメイトが対象                                                |
-| 2.1.319 | `CLAUDE_CODE_DISABLE_FEATURE_FLAGS`: テレメトリを止めずに feature flag の取得だけを止める。各 flag は組み込みの既定値になる                                                                 |
-| 2.1.318 | `claude auth status` の `loginExpiresAt` と、`claude -p` の JSON 結果の `credential_expires_at`                                                                                             |
-| 2.1.316 | `CLAUDE_CODE_SUBAGENT_EFFORT`（サブエージェントの既定 effort）と `CLAUDE_CODE_DISABLE_ULTRATHINK`（[Effort と思考](/claude-code-deep-dive/ja/fundamentals/effort/)）                                  |
-| 2.1.314 | `permissions.blockWritesOutsideWorkingDirectories`: すべての権限モードで、作業ディレクトリ外への Write・Edit・NotebookEdit を拒否                                                           |
-| 2.1.304 | `/auto-mode-setup`: プロジェクトと最近のセッションを読んで auto mode に環境を教える。Bedrock・Vertex・Foundry でも使える（[Auto mode](/claude-code-deep-dive/ja/settings/auto-mode/)）           |
-| 2.1.302 | `CLAUDE_CODE_AUTO_MODE_MODEL`: クライアント側 classifier のモデルだけを変える                                                                                                               |
-| 2.1.299 | ターミナルのアイドル圧縮（`CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS`、`"idleCompaction": false`）（[コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/)）。`CLAUDE_CODE_DISABLE_FILE_MENTIONS` |
-| 2.1.293 | Haiku 5.5（`claude-haiku-5-5`）を Anthropic API の既定 Haiku に。1M、$0.10/$0.50（10 万トークン超のプロンプトは $0.50/$2.50）                                                               |
-| 2.1.292 | Agent ツールの `effort` パラメータ。サブエージェントを指定の effort で動かす                                                                                                                |
+| 版 | 追加された内容 |
+| --- | --- |
+| 2.1.354 | Opus 5.6（`claude-opus-5-6`）。1M コンテキスト、$4/$20 per Mtok。多くのプランとプロバイダで既定の Opus になる。Enterprise では管理者が許可するまで使えない（[モデル選択](/claude-code-deep-dive/ja/fundamentals/models/)） |
+| 2.1.354 | Sonnet 5.6（`claude-sonnet-5-6`）。1M コンテキスト、$2/$10 per Mtok。多くのプランとプロバイダで既定の Sonnet になる |
+| 2.1.354 | Google Cloud の Agent Platform と Claude Models on Google Cloud での Opus 5.6 の fast mode（[Fast mode](/claude-code-deep-dive/ja/fundamentals/fast-mode/)） |
+| 2.1.354 | クラウドプロバイダの新しいモデルでも、<kbd>Shift</kbd>+<kbd>↑</kbd>・<kbd>↓</kbd> で effort を変えられる（[Effort と思考](/claude-code-deep-dive/ja/fundamentals/effort/)） |
+| 2.1.353 | `claude -p --output-format json` の `earlier_results`。バックグラウンドの作業が次のターンを始めたとき、前のターンの回答を残す（[ヘッドレス実行](/claude-code-deep-dive/ja/automation/headless/)） |
+| 2.1.352 | `/code-review --stack`: 積み重ねたブランチをまとめてレビュー（[コードレビュー](/claude-code-deep-dive/ja/automation/code-review/)） |
+| 2.1.352 | MCP ツールの引数 1 つを対象にする deny・ask ルール。例: `mcp__github__create_pull_request(repo:acme*)`（[権限ルール](/claude-code-deep-dive/ja/settings/permission-rules/)） |
+| 2.1.349 | `CLAUDE_CODE_WEB_SEARCH_MODEL`: Web 検索と結果の要約に使うモデル |
+| 2.1.348 | `CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP`: 壊れた `~/.claude.json` を、`claude -p` がバックアップから復元する |
+| 2.1.347 | `/eval-builder`（beta）: 過去の PR で `/code-review` を試し、`REVIEW.md` の変更の効果を測る |
+| 2.1.347 | auto mode が止めた操作を許可するプロンプト。<kbd>Ctrl</kbd>+<kbd>X</kbd> <kbd>O</kbd> で 1 回、<kbd>Ctrl</kbd>+<kbd>X</kbd> <kbd>Y</kbd> で常に許可（[Auto mode](/claude-code-deep-dive/ja/settings/auto-mode/)） |
+| 2.1.345 | 失敗または停止した workflow の再開。`/workflows` で `p` を押す（[Dynamic Workflows](/claude-code-deep-dive/ja/parallel/workflows/)） |
+| 2.1.333・2.1.334 | `/code-review` が `REVIEW.md` に従う。2.1.333 はルート、2.1.334 は変更箇所より上のフォルダも対象 |
+| 2.1.333 | `/ship` と `/steward` の GitHub での必須バージョン。GitLab・Bitbucket・Azure DevOps は 2.1.348 以降（[Claude Ship](/claude-code-deep-dive/ja/automation/claude-ship/)）。版は docs の記載で、changelog に追加の行はない |
+| 2.1.329 | `/tasks` に、スケジュール済みタスク、`/loop` の次回起動、`/goal`、会話の fork も表示 |
+| 2.1.323 | Code Mode（experimental）: Claude が JavaScript を書いてツールを呼ぶ。クラウドプロバイダは 2.1.331 から（[組み込みツール](/claude-code-deep-dive/ja/settings/tools/)） |
+| 2.1.322 | Google Cloud の Agent Platform の `global`・`us`・`eu` リージョンでの fast mode |
 
 <div class="src">
-  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.292, 2.1.293, 2.1.299, 2.1.302, 2.1.304, 2.1.314, 2.1.316, 2.1.318, 2.1.319, 2.1.321
+  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.322, 2.1.323, 2.1.329, 2.1.331, 2.1.333, 2.1.334, 2.1.345, 2.1.347, 2.1.348, 2.1.349, 2.1.352, 2.1.353, 2.1.354 ·
+  [ship-command#set-up-/ship-and-/steward](https://code.claude.com/docs/en/ship-command#set-up-%2Fship-and-%2Fsteward) · [code-mode#requirements](https://code.claude.com/docs/en/code-mode#requirements) ·
+  [model-config#default-model-setting](https://code.claude.com/docs/en/model-config#default-model-setting)
 </div>
 
 <span id="ch65-added-2" />
 
 ## 追加: MCP・フック・Mods・プラグイン・OpenTelemetry
 
-| 版      | 追加された内容                                                                                                                                                                                |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2.1.319 | ターミナルの MCP tasks: サーバーがタスクとして実行する呼び出しをすぐバックグラウンドへ。`CLAUDE_CODE_DISABLE_MCP_TASK_BACKGROUND` で待つ（[MCP](/claude-code-deep-dive/ja/extensions/mcp/)） |
-| 2.1.318 | mod の `$.model.fork` に `effort` オプション                                                                                                                                                  |
-| 2.1.317 | Agent SDK のフックコールバックに `onFailure: "block"`。OTel に `anthropic.plan`、`anthropic.seat_type`、`anthropic.provider`、`anthropic.custom_base_url`                                     |
-| 2.1.304 | mod の `tool.check` の回答に `decider: "person"`、イベントに `e.isReadOnly`（[Mods](/claude-code-deep-dive/ja/extensions/mods/)）                                                             |
-| 2.1.301 | OTel の `tool_decision` に `classifier_verdict`、`permission_mode`、`classifier_category`（`classifier_category` は `OTEL_LOG_TOOL_DETAILS=1` のとき）                                        |
-| 2.1.300 | mod の `prompt.change` フック、`virtualText`、`$.ui.view({ agentId })`。Claude Platform on AWS の `/advisor`（[Advisor](/claude-code-deep-dive/ja/fundamentals/advisor/)）                        |
-| 2.1.300 | OTel の `api_request` に `cache_creation_5m_tokens`・`cache_creation_1h_tokens`。トレースに GenAI セマンティック規約の属性（`gen_ai.provider.name` など）                                     |
-| 2.1.299 | `claude plugin eval` の `--disallow-tools` と、ケースの `disallowed_tools` フィールド（[プラグイン](/claude-code-deep-dive/ja/extensions/plugins/)）                                                |
-| 2.1.296 | Read ツールの `allow_large`。サブエージェント frontmatter と `--agents` の `autoCompactWindow`。`CLAUDE_CODE_WORKFLOW_SUBAGENT_MODEL`                                                         |
-| 2.1.295 | command・HTTP フックの `onFailure: "block"`: 起動失敗・タイムアウト・想定外の終了コードで操作をブロック（[Hooks](/claude-code-deep-dive/ja/extensions/hooks/)）。OSC 7501                      |
-| 2.1.292 | `claude plugin install --marketplace <source>`。mod の `prompt.autocomplete` イベント                                                                                                         |
+| 版 | 追加された内容 |
+| --- | --- |
+| 2.1.354 | 対応するコネクタへのローカルファイルの送信と、コネクタが渡すファイルの保存（`-p` は対象外）。Team・Enterprise は Owner が有効にする（[MCP](/claude-code-deep-dive/ja/extensions/mcp/)） |
+| 2.1.349 | MCP サーバーのイベントの購読。Pro・Max・Ultra の opt-in beta |
+| 2.1.332・2.1.353 | MCP サーバーが提供する Skill。2.1.332 で beta、2.1.353 で GA。`/` メニューでは `server:skill` と表示 |
+| 2.1.352 | 管理設定 `pluginRedirects`: 利用者を、組織が管理するマーケットプレイスの審査済みの写しへ移す（[マーケットプレイス](/claude-code-deep-dive/ja/extensions/marketplaces/)） |
+| 2.1.352 | `OTEL_LOG_TOOL_NAMES`: ツールの入力を含めずに、MCP・Skill・プラグインの名前だけを記録（[監視・コスト・分析](/claude-code-deep-dive/ja/enterprise/monitoring-costs/)） |
+| 2.1.349 | 組み込みプラグイン Claude Platform: 開発中に Claude API のドキュメントを検索（Pro・Max・Ultra の対話ターミナル） |
+| 2.1.348 | `UserPromptSubmit` フックの入力に `attachments`（送った画像と文書）（[Hooks](/claude-code-deep-dive/ja/extensions/hooks/)） |
+| 2.1.346 | `OTEL_LOG_SYSTEM_PROMPTS` と、スパンの `error.type`。失敗したターンのステータスは error になる |
+| 2.1.345 | ツール・権限・Stop フックの入力に `model` と `context_window.context_window_size`。OTel に `canonical_model` |
+| 2.1.337 | `/plugin install <git address>`: git のアドレスから直接インストール（[プラグイン](/claude-code-deep-dive/ja/extensions/plugins/)） |
+| 2.1.335 | `Interrupt` フック: ターンの中断時に発火し、人・別セッション・システムのどれが止めたかを渡す |
+| 2.1.335 | `claude mcp add --web`: リモート MCP サーバーを claude.ai のコネクタとして追加（有料プラン） |
+| 2.1.333 | mod の `$.model.stream`、`$.http.stream`、`$.session.load`、`session.state` イベント、`ui.key` イベントなど。mod から OTel へ `claude_code.plugin_event` を送れる（[Mods](/claude-code-deep-dive/ja/extensions/mods/)） |
+| 2.1.332 | `PreSkillShellCommand` フック: Skill・コマンドに埋め込まれたシェルコマンドを読み込み時に拒否できる |
+| 2.1.331 | プラグイン manifest の `optionalDependencies` |
+| 2.1.330 | 組み込み mod の easel: 頼んだときと MCP のメトリクス結果の下に図を描く |
+| 2.1.328 | `mcp_tool` フックの `onFailure: "block"` |
+| 2.1.327 | `claude mcp add-json <name> -`: サーバーの JSON を標準入力から読む |
+| 2.1.323 | `plugin.json` の `engines["claude-code"]`: 対応する Claude Code の範囲。範囲外ではインストールも読み込みもしない |
 
 <div class="src">
-  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.292, 2.1.295, 2.1.296, 2.1.299, 2.1.300, 2.1.301, 2.1.304, 2.1.317, 2.1.318, 2.1.319
+  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.323, 2.1.327, 2.1.328, 2.1.330, 2.1.331, 2.1.332, 2.1.333, 2.1.335, 2.1.337, 2.1.345, 2.1.346, 2.1.348, 2.1.349, 2.1.352, 2.1.353, 2.1.354 ·
+  [mcp#send-files-to-a-connector](https://code.claude.com/docs/en/mcp#send-files-to-a-connector) · [mcp#subscribe-to-events-from-an-mcp-server](https://code.claude.com/docs/en/mcp#subscribe-to-events-from-an-mcp-server)
+</div>
+
+<span id="ch65-added-3" />
+
+## 追加: サンドボックス・管理者向け設定・クラウド・Desktop
+
+| 版 | 追加された内容 |
+| --- | --- |
+| 2.1.354 | `sandbox.filesystem.ask`: サンドボックス内のコマンドが開く前に確認するパス（[サンドボックス](/claude-code-deep-dive/ja/settings/sandbox/)） |
+| 2.1.352 | `sandbox.network.allowLocalPorts`: macOS で、指定した localhost のポートへの接続を許可 |
+| 2.1.346 | `sandbox.allowNewRepositories`: macOS で、プロジェクト内での clone と git リポジトリの作成を許可 |
+| 2.1.345 | 管理設定 `sandbox.allowManagedExcludedCommandsOnly` と `permissions.webFetchAllowRulesSkipAsk`（[管理設定](/claude-code-deep-dive/ja/enterprise/managed-settings/)） |
+| 2.1.340 | 管理設定 `lockedEffortLevel`: 組織の effort を固定 |
+| 2.1.341 | `customHeadersHelper`: 短命のトークンを使うゲートウェイ向けに、HTTP ヘッダーを返すコマンド（[ネットワークとゲートウェイ](/claude-code-deep-dive/ja/enterprise/network-gateways/)） |
+| 2.1.347 | 管理設定 `inferenceIdpOidc` と `ANTHROPIC_BASE_URL` による、自社の ID プロバイダでのサインイン（[認証](/claude-code-deep-dive/ja/enterprise/auth/)） |
+| 2.1.330 | Enterprise Admin Console で管理する組織へのサインイン。組織の設定とクラウドプロバイダを適用。2.1.345 で Vertex AI の Workforce Identity と Foundry の Entra ID にも対応 |
+| 2.1.340 | Claude apps gateway の `managed.require_loaded_settings`: 組織の設定を読み込んでいない利用者の要求を拒否 |
+| 2.1.353 | セルフホスト環境で Claude Tag の構成を使う `claude self-hosted-agent-proxy`（public beta、Linux）（[セルフホスト環境](/claude-code-deep-dive/ja/platforms/self-hosted/)） |
+| 2.1.353 | クラウド環境のセットアップスクリプトで、ネットワークシークレットを使う `with-network-secrets`（[クラウドセッション](/claude-code-deep-dive/ja/platforms/cloud/)） |
+| 2.1.347 | 個人のクラウド環境を無効にする Owner 向け設定（Team・Enterprise） |
+| 2.1.335 | クラウドセッションが、リポジトリの `.claude/skills` にあるプラグインと mod を読み込む |
+| 2.1.345 | Slack の Claude Tag が Team・Enterprise で GA（[Projects・Slack・Claude Tag](/claude-code-deep-dive/ja/platforms/projects-slack-tag/)） |
+| 2.1.334・2.1.335・2.1.347 | `/desktop` と `claude --desktop` の対象を、Arm 版 Windows、Linux、API キーと Console アカウントへ順に拡大（[Desktop](/claude-code-deep-dive/ja/platforms/desktop/)） |
+| 2.1.333・2.1.339 | VS Code パネルの新しい外観（`claudeCode.newLook`）。2.1.339 から新規インストールの既定（[IDE](/claude-code-deep-dive/ja/platforms/ide/)） |
+
+<div class="src">
+  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.330, 2.1.333, 2.1.334, 2.1.335, 2.1.339, 2.1.340, 2.1.341, 2.1.345, 2.1.346, 2.1.347, 2.1.352, 2.1.353, 2.1.354 ·
+  [settings-reference#settings-index](https://code.claude.com/docs/en/settings-reference#settings-index)
 </div>
 
 <span id="ch65-changed-1" />
 
-## 動作の変更: 権限・auto mode・セキュリティ
+## 動作の変更: 権限・auto mode・サンドボックス
 
-| 版      | 変わった動作                                                                                                                                                                                                                                   |
-| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2.1.321 | Claude が書いた mod は auto・bypass モードで確認なしに有効になり、`dontAsk` モードでは読み込まれない（[Mods](/claude-code-deep-dive/ja/extensions/mods/)）                                                                                     |
-| 2.1.321 | mod 自身の `$.tool.call`・`$.mcp.call` は権限プロンプトを出さない。deny ルールと組織ポリシーは引き続き効く                                                                                                                                     |
-| 2.1.321 | `/bin/cp` のようにパスで書いた `cp`・`mv` も、`cp`・`mv` と同じパス検査を受ける                                                                                                                                                                |
-| 2.1.319 | テレメトリや feature flag を止めた auto mode（LLM ゲートウェイ経由を含む）: サーバーが確認できない呼び出しは確認か拒否。`CLAUDE_CODE_AUTO_MODE_SERVER=0` で組み込み classifier を使う（[Auto mode](/claude-code-deep-dive/ja/settings/auto-mode/)） |
-| 2.1.319 | より広い deny ルールがあると、セッションの完全一致の Bash・PowerShell ask ルールは確認せずに拒否                                                                                                                                               |
-| 2.1.319 | `--add-dir` のディレクトリは、そのディレクトリの信頼ダイアログを承認してからマーケットプレイスを登録                                                                                                                                           |
-| 2.1.316 | Team・Enterprise のサーバー管理設定は承認なしで適用。検証できない保存コピーは拒否（[管理設定](/claude-code-deep-dive/ja/enterprise/managed-settings/)）                                                                                            |
-| 2.1.309 | `sed -i` は通常の Bash プロンプトになり、`/rewind` で戻らない。`claude ultrareview` はワークスペースの信頼が必要（`--trust-workspace`）                                                                                                        |
-| 2.1.302 | 権限モード未設定の `claude -p`・SDK は、サードパーティ・テレメトリ無効・新規インストールでも `default` で開始（2.1.285 からの例外を終了）（[パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/)）                                      |
-| 2.1.300 | PreToolUse・PermissionRequest フックの `updatedInput` を Claude の入力と同様に検証。未知のキーは削除、不正な入力は拒否                                                                                                                         |
-| 2.1.299 | MCP の allow ルールは名前が一致するサーバーだけに効く（`mcp__a` は `a__b` を許可しない）。`UserPromptSubmit` フックは Skill・カスタムコマンドの展開前に動く                                                                                    |
+| 版 | 変わった動作 |
+| --- | --- |
+| 2.1.354 | `mcp_tool` フックは、サーバーの再起動や切断のときにブロックせず再試行する（2 回動くことがある）。再試行の失敗で止めるには `"onFailure": "block"`（[Hooks](/claude-code-deep-dive/ja/extensions/hooks/)） |
+| 2.1.354 | `forceLoginOrgUUID` と `forceRemoteSettingsRefresh` を併用すると、別の組織のログインを持つ一部のセッションは起動しない |
+| 2.1.353 | ユーザー設定の `disableAllHooks`・`disableSkillShellExecution` が、プロジェクトの `.claude/settings.json` より優先される。`settings.local.json` よりは弱い |
+| 2.1.349 | サンドボックス内のコマンドが未許可のサイトへ接続すると、すぐ失敗する。確認はターンの後に出る（[サンドボックス](/claude-code-deep-dive/ja/settings/sandbox/)） |
+| 2.1.349 | `git status`・`diff`・`log` は、リポジトリ内のフォルダだけを信頼しているとき、auto mode 以外で先に確認する |
+| 2.1.347 | `Bash(rm *)` や `Bash(sed *)` の allow ルールは、`xargs` 経由の実行を許可しない。確認になり、`claude -p` では拒否（[権限ルール](/claude-code-deep-dive/ja/settings/permission-rules/)） |
+| 2.1.347 | ホームフォルダ、ディスク全体、最上位のシステムフォルダへの `rm` を、スクリプト内でも拒否（macOS・Linux・WSL） |
+| 2.1.345 | auto mode は、サンドボックス内の Bash コマンドも検査する。`sandbox.autoAllowBashIfSandboxed` では承認されない（[Auto mode](/claude-code-deep-dive/ja/settings/auto-mode/)） |
+| 2.1.345 | auto mode は、Skill・コマンド・エージェントのフックによる承認を無視する。設定とプラグインのフックは引き続き承認できる |
+| 2.1.341 | サンドボックス内のコマンドは、SSH やクラウドの保存済みログインを既定で読めない。1 件だけ戻すには `sandbox.filesystem.allowRead`、全部戻すには `sandbox.credentials.preset` を `"none"` |
+| 2.1.340 | accept edits モードは、`mv` の前に毎回確認する。無人実行では `Bash(mv *)` などの allow ルールが必要（[パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/)） |
+| 2.1.339 | Remote Control を既定で有効にする前に、ターミナルで確認する（[Remote Control とモバイル](/claude-code-deep-dive/ja/platforms/remote-control/)） |
+| 2.1.337 | auto mode が操作を検査できなかったとき、`claude -p` と SDK は `is_error: true` と終了コード 1 で終わる。`CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR=1` で戻す |
+| 2.1.328・2.1.332・2.1.354 | サードパーティプロバイダで auto mode が既定になる範囲の拡大。Opus 4.6・Sonnet 4.6（2.1.328）、Sonnet 5・5.5（2.1.332）、Bedrock の Sonnet 5.6（2.1.354）。止めるには `disableAutoMode` を `"disable"` |
+| 2.1.327 | `ExitWorktree` は、未保存の作業が残る worktree を消す前に確認する（[Worktree](/claude-code-deep-dive/ja/parallel/worktrees/)） |
+| 2.1.325 | サンドボックス内の Bash コマンドは、既定で通常の権限確認を通る。確認なしに戻すには `sandbox.autoAllowBashIfSandboxed: true` |
+| 2.1.325 | スケジュール済みタスクと `/loop` は、`allowed-tools` かフックを宣言する Skill の実行前に確認する。無人で動かすには `Skill(name)` を allow に入れる |
 
 <div class="src">
-  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.299, 2.1.300, 2.1.302, 2.1.309, 2.1.316, 2.1.319, 2.1.321
+  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.325, 2.1.327, 2.1.328, 2.1.332, 2.1.337, 2.1.339, 2.1.340, 2.1.341, 2.1.345, 2.1.347, 2.1.349, 2.1.353, 2.1.354 ·
+  [sandbox-reference#credentials-hidden-by-default](https://code.claude.com/docs/en/sandbox-reference#credentials-hidden-by-default) ·
+  [settings-reference#sandbox-autoallowbashifsandboxed](https://code.claude.com/docs/en/settings-reference#sandbox-autoallowbashifsandboxed)
 </div>
 
 <span id="ch65-changed-2" />
 
-## 動作の変更: サブエージェント・Skill・MCP・出力
+## 動作の変更: モデル・サブエージェント・コンテキスト・出力
 
-| 版               | 変わった動作                                                                                                                                                                                                                               |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 2.1.321          | Claude が `~/.claude/plugins` 内のファイルを扱うとき、その中の `.claude/skills` フォルダは読み込まない。ヘッドレスセッションは `.claude/skills` 内の mod の変更を再読み込み（`CLAUDE_CODE_PLUGIN_DIR_WATCH=0` で無効）                     |
-| 2.1.319          | self-paced の `/loop` は、ターンが再スケジュールせずに終わると終了。`CLAUDE_CODE_LOOP_KEEPALIVE=1` で旧動作（[スケジュール実行](/claude-code-deep-dive/ja/parallel/scheduling/)）                                                                      |
-| 2.1.318          | バックグラウンドのサブエージェントは、シェルコマンドを 3 分でバックグラウンドへ移す（全プロバイダ）                                                                                                                                        |
-| 2.1.317          | メイン会話と別モデルのサブエージェント・チームメイトは、そのモデルの保存済み effort か既定値を使う                                                                                                                                         |
-| 2.1.312          | prompt・agent フックはセッション全体で同時 24 個まで（期限超過分は別に 12 個）。1 秒未満の `timeout` は 1 秒として扱う（[Hooks](/claude-code-deep-dive/ja/extensions/hooks/)）                                                              |
-| 2.1.311          | 対話ターミナルの `ultrathink` は、Anthropic API の Opus 5.5・Sonnet 5.5・Haiku 5.5・Fable 5.1 でそのターンを xhigh に。`--output-format json`・`stream-json` は制御文字を `\uXXXX` でエスケープ                                            |
-| 2.1.302          | fork サブエージェント（`subagent_type: "fork"`）を `-p`・SDK・Desktop・VS Code でも既定で有効化（`CLAUDE_CODE_FORK_SUBAGENT=0` で無効）（[サブエージェント](/claude-code-deep-dive/ja/parallel/subagents/)）                                           |
-| 2.1.296          | Sonnet 5.5 のキャッシュ読み取りを $0.10/Mtok に訂正（`/cost`・ステータスライン・`--max-budget-usd`・SDK）。MCP のツール説明の既定上限を 4,096 文字に                                                                                       |
-| 2.1.292〜2.1.299 | MCP プロトコル `2026-07-28` を既定で交渉: stdio（2.1.292）、claude.ai コネクタ（2.1.295）、クラウド・Remote Control のコネクタ（2.1.299）。`MCP_PROTOCOL_NEGOTIATION=legacy` で戻す。コネクタの 2 段階は flag を取得しないインストールだけ |
+| 版 | 変わった動作 |
+| --- | --- |
+| 2.1.354 | アカウントに保存した Opus 5.5・Sonnet 5.5 の選択は 5.6 に移る。設定ファイルのモデル ID は変わらない（[モデル選択](/claude-code-deep-dive/ja/fundamentals/models/)） |
+| 2.1.354 | Opus 5.6・Sonnet 5.6 の effort は medium で始まる。5.5 用に保存した effort と自動圧縮ウィンドウは引き継がない（[Effort と思考](/claude-code-deep-dive/ja/fundamentals/effort/)） |
+| 2.1.354 | Microsoft Foundry の既定モデルが Sonnet 5.6 に。Bedrock は 5.6 のプロファイルがない EU・日本・オーストラリアで古い Opus・Sonnet を使う（[クラウドプロバイダ](/claude-code-deep-dive/ja/enterprise/providers/)） |
+| 2.1.354 | `/goal` は 8,000 文字まで受け付ける（以前は 4,000）（[セッション](/claude-code-deep-dive/ja/fundamentals/sessions/)） |
+| 2.1.349 | 同時に動くサブエージェントの既定上限が 20 から 64 に。メモリ 4 GB 以下では 32（[サブエージェント](/claude-code-deep-dive/ja/parallel/subagents/)） |
+| 2.1.349 | 対話セッションは、プロジェクトの `enabledPlugins` にある未インストールのプラグインを読み込まない。インストールするか `/reload-plugins` を実行する（[プラグイン](/claude-code-deep-dive/ja/extensions/plugins/)） |
+| 2.1.348 | 自動メモリの `MEMORY.md` を、厳密に従う指示として渡さなくなった。厳格なルールは `CLAUDE.md` に書く（[メモリ](/claude-code-deep-dive/ja/fundamentals/memory/)） |
+| 2.1.347 | `CLAUDE_CONFIG_DIR` を設定すると、`~/.claude` の指示ファイルを読み込まない（破壊的変更） |
+| 2.1.347 | `/remote-control <message>` の引数は、セッション名ではなく Claude へのメッセージになる。名前は `/rename` で付ける |
+| 2.1.346 | Skill かカスタムコマンドがプロンプトを組み立てられないとき、`claude -p` は text・json 出力で 1 で終わる（[ヘッドレス実行](/claude-code-deep-dive/ja/automation/headless/)） |
+| 2.1.346 | `claude mcp get` は、ヘッダーと環境変数の秘密の値を `[REDACTED]` で表示する |
+| 2.1.345 | `claude login`・`claude logout` は、`claude auth login`・`claude auth logout` を案内する。セッションは始まらない |
+| 2.1.339 | 全プラットフォームのバイナリを事前コンパイルに変更。`BUN_INSPECT` と多くの `BUN_OPTIONS` は無視される |
+| 2.1.334 | 自動圧縮の auto 設定が、1M コンテキストの現行モデルの多くで約 40 万トークンに。`-p` と SDK も対象（[コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/)） |
+| 2.1.333 | `--allowedTools`・`--tools` は、複数の値に分けた一部のリストで起動を止める。`--allowedTools "Read,Edit,Write"` のように 1 つの値で渡す |
+| 2.1.330 | 定期タスクと `/loop` の期限が 7 日から 30 日に（[スケジュール実行](/claude-code-deep-dive/ja/parallel/scheduling/)） |
+| 2.1.328・2.1.348・2.1.352 | `/code-review` は、多くのモデルでバグと CLAUDE.md 違反だけを報告する。Opus 5.5 以降と Fable では軽微な指摘を隠し、`--include-nits`・`--include-pre-existing` で表示（[コードレビュー](/claude-code-deep-dive/ja/automation/code-review/)） |
+| 2.1.323 | 認識できないモデル ID のコンテキストを、20 万ではなく 1M とみなす。`CLAUDE_CODE_DISABLE_1M_CONTEXT=1` で 20 万に戻す |
 
 <div class="src">
-  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.292, 2.1.295, 2.1.296, 2.1.299, 2.1.302, 2.1.311, 2.1.312, 2.1.317, 2.1.318, 2.1.319, 2.1.321
+  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.323, 2.1.328, 2.1.330, 2.1.333, 2.1.334, 2.1.339, 2.1.345, 2.1.346, 2.1.347, 2.1.348, 2.1.349, 2.1.352, 2.1.354 ·
+  [model-config#version-history](https://code.claude.com/docs/en/model-config#version-history) · [scheduled-tasks](https://code.claude.com/docs/en/scheduled-tasks)
 </div>
 
 <span id="ch65-removed-fixed" />
@@ -100,25 +162,39 @@ sidebar:
 
 ### 削除・非推奨
 
-| 版      | 内容                                                                                                                          |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| 2.1.319 | Claude in Chrome の `shortcuts_list`・`shortcuts_execute` を削除                                                              |
-| 2.1.317 | Read ツールの「前回の Read 以降変更なし」の省略表示を削除。毎回内容を返す                                                     |
-| 2.1.316 | Opus 4.8 の fast mode を非推奨。2026-11-30 に削除し、以後はエラー（[Fast mode](/claude-code-deep-dive/ja/fundamentals/fast-mode/)） |
-| 2.1.312 | OTel の `claude_code.safety_event`（2.1.307 で追加）の送信を停止                                                              |
-| 2.1.300 | `claude remote-control` の `--sandbox`・`--no-sandbox` を削除（指定するとエラー）                                             |
-| 2.1.299 | mod の `Text` の `bold` を非推奨（`weight` を使う）                                                                           |
+| 版または日付 | 内容 |
+| --- | --- |
+| 2027-01-05・2027-01-20 | Advisor は非推奨になり、提供元ごとの日付で止まる。2.1.353 以降は `CLAUDE_CODE_ENABLE_DEPRECATED_ADVISOR=1` で使い続けられる（[Advisor](/claude-code-deep-dive/ja/fundamentals/advisor/)） |
+| 2026-12-17 | Pro・Max・Ultra のモデル一覧から Sonnet 4.6 を削除。`claude --model claude-sonnet-4-6` では使える |
+| 2026-12-07 | Claude が下書きするフィードバックを廃止。`SendFeedback` ツール、`feedbackDrafts` 設定、`CLAUDE_CODE_SEND_FEEDBACK` を削除 |
+| 2026-11-30 | Opus 4.8 の fast mode を削除。有効のままだと API が要求を拒否する（[Fast mode](/claude-code-deep-dive/ja/fundamentals/fast-mode/)） |
+| 2.1.352 | 実験的だった MCP の XAA サインイン（`CLAUDE_CODE_ENABLE_XAA`、`claude mcp xaa`、`--xaa`）を削除 |
+| 2.1.349 | `/design-login`、`/design consent`、`/design revoke` を削除 |
+| 2.1.339 | Claude の質問の選択肢プレビューと「Chat about this」の行をターミナルから削除 |
+| 2.1.325 | `pluginDigests` は非推奨で、無視される |
+| 2.1.323 | `subagentStatusLine` 設定を削除。プラグインの `agent` 設定を非推奨に |
 
-### 主な修正（セキュリティとデータ消失）
+古い名前の現在の扱いは [改名・廃止・削除](/claude-code-deep-dive/ja/summary/renames/) にまとめています。
 
-| 版               | 内容                                                                                                                                |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| 2.1.321          | MCP OAuth がリダイレクト先の別ホストへ refresh token などを送っていた                                                               |
-| 2.1.319          | 細工した環境変数の接頭辞でコマンドの一部を権限チェックから隠せた。worktree 作成時のサンドボックス脱出                               |
-| 2.1.317・2.1.321 | ディスクやクォータが満杯でトランスクリプトを失っても `claude -p` が 0 で終了していた。現在は text・json 出力で 1 で終了             |
-| 2.1.304          | HEAD が detached か別ブランチのとき、`claude --worktree` が終了時に確認なしで worktree とブランチを消し、コミットを失うことがあった |
-| 2.1.292          | PreToolUse フックの承認と auto mode が、ネットワーク（UNC）パスの読み取りで権限プロンプトを飛ばしていた                             |
+### 主な修正（権限・データ消失・終了コード）
+
+| 版 | 内容 |
+| --- | --- |
+| 2.1.354 | sshfs への保存で、サーバーが内容を書けないとファイルが空になるか壊れていた。現在は保存が失敗し、元のファイルが残る |
+| 2.1.354 | Remote Control の起動に失敗すると、再開したセッションの worktree と未 push のコミットを消していた |
+| 2.1.353 | `-prune` と `-delete` を併用した `find` が、除外したフォルダのファイルも消していた。現在は拒否 |
+| 2.1.352・2.1.353 | `claude purge` が、名前の似た別プロジェクトのセッションやメモリを消していた |
+| 2.1.353 | <kbd>Ctrl</kbd>+<kbd>C</kbd> で中断した `claude install` が成功を報告していた。現在は 130 で終了 |
+| 2.1.341 | サーバー管理設定に有効な値がないと、MDM と `managed-settings.json` のルールを無視していた |
+| 2.1.332 | claude.ai のログインを保存できなくても、`claude auth login` が成功を表示していた。現在は 1 で終了 |
+| 2.1.330 | 出力先のディスクが満杯でも、`claude -p` が 0 で終了していた。現在はエラーを出して 1 で終了 |
+| 2.1.325 | 一部の複合コマンドが、確認なしで Bash の権限検査を通っていた |
+| 2.1.323 | サンドボックスを有効にする `--settings` の検証に失敗すると、`claude -p` と SDK がサンドボックスなしで Bash を実行していた。現在は起動時に止まる |
+| 2.1.323 | auto mode を使えないとき、`--permission-mode auto` が許可の広いモードで始まることがあった。現在は Manual で始まる |
+| 2.1.323 | `Read` の deny ルールがあるパスに、Write・Edit が書き込めることがあった |
 
 <div class="src">
-  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.292, 2.1.299, 2.1.300, 2.1.304, 2.1.307, 2.1.312, 2.1.316, 2.1.317, 2.1.319, 2.1.321
+  出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.323, 2.1.325, 2.1.330, 2.1.332, 2.1.339, 2.1.341, 2.1.349, 2.1.352, 2.1.353, 2.1.354 ·
+  [advisor](https://code.claude.com/docs/en/advisor) · [fast-mode](https://code.claude.com/docs/en/fast-mode) · [model-config#sonnet-4-6-on-pro-max-and-ultra-plans](https://code.claude.com/docs/en/model-config#sonnet-4-6-on-pro-max-and-ultra-plans) ·
+  [tools-reference#sendfeedback-tool-behavior](https://code.claude.com/docs/en/tools-reference#sendfeedback-tool-behavior)
 </div>
