@@ -224,3 +224,4 @@ These entries supersede the rulings above. Entries of the 2.1.321 edition are in
 - **Tools that only the init shows**: `McpTaskCheck` and `SavePlugin`. `DesignSync` is gone.
 - **Provider order when several variables are set** (measured): Bedrock, Foundry, Platform on AWS, Google Cloud (Anthropic managed), Mantle, Agent Platform.
 - **Practice guide**: property tests and differential tests appear only in a claude.dev post. No docs page supports them, so the guide reports them and does not recommend them.
+- **`CodeHost`**: comments and resolves threads on GitLab, Bitbucket, and Azure DevOps, but re-runs failed checks only on GitLab and Azure DevOps (docs/tools-reference).

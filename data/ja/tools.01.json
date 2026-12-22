@@ -3,7 +3,7 @@
   "Artifact": "HTML ファイルを非公開のインタラクティブなページ（artifact）として claude.ai に公開する。",
   "AskUserQuestion": "要件の収集や曖昧さの解消のために選択式の質問を行い、既定では回答するまで質問は開いたままになる。",
   "Bash": "ユーザーの環境でシェルコマンドを実行する。",
-  "CodeHost": "GitLab・Bitbucket・Azure DevOps での `/ship`・`/steward` の監視中に、コメント投稿とスレッド解決をユーザー名義で行う。GitLab と Azure DevOps では、失敗したチェックも再実行できる。",
+  "CodeHost": "`/ship`・`/steward` の監視中に、コメント投稿・スレッド解決と、GitLab・Azure DevOps の失敗チェック再実行を行う。",
   "CronCreate": "現在のセッション内で実行する、定期または単発のプロンプトをスケジュールする。",
   "CronDelete": "セッションスコープのスケジュール済みタスクを ID で取り消す。",
   "CronList": "セッションスコープのスケジュール済みタスクをすべて一覧表示する。",

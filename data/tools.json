@@ -25,7 +25,7 @@
   },
   {
     "name": "CodeHost",
-    "desc_ja": "GitLab などでの `/ship`・`/steward` の監視中に、コメント投稿・スレッド解決・失敗したチェックの再実行をユーザー名義で行う。",
+    "desc_ja": "`/ship`・`/steward` の監視中に、コメント投稿・スレッド解決と、GitLab・Azure DevOps の失敗チェック再実行を行う。",
     "status": "ga",
     "anchor": "https://code.claude.com/docs/en/tools-reference"
   },
