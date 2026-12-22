@@ -27,7 +27,7 @@ claude --chrome       # このセッションで有効
 claude --no-chrome    # このセッションで無効
 ```
 
-- `/chrome`: 接続の状態、権限の管理、**Reconnect extension**、**Select browser…**（複数接続時）、**Enabled by default**。
+- `/chrome`: 接続の状態、権限の管理、**Reconnect extension**、使うブラウザの選択（複数のブラウザがつながっているとき。2.1.154 以降）、**Enabled by default**。
 - **Enabled by default** は global config の `claudeInChromeDefaultEnabled` で、CLI と VS Code で共有します。VS Code では v2.1.287 以降、セッション開始時に接続します。
 - ブラウザツールと説明が常にロードされるため、既定でオンにするとコンテキストの消費が増えます。
 - 起動時の「Claude in Chrome extension detected」で **Yes, use my browser** を選ぶと既定オン、**No, keep browser tools off** で既定オフになります。
