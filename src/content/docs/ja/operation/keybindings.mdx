@@ -1,11 +1,11 @@
 ---
 title: "キーバインド"
-description: "~/.claude/keybindings.json で、UI のコンテキストごとにキーとアクションの対応を変える仕組みです。この章では、ファイルの構造とコンテキスト、キー表記とコード（連続キー）、変えられないキー・優先関係・検証を扱います。"
+description: "~/.claude/keybindings.json で、UI のコンテキストごとにキーとアクションの対応を変える仕組みです。この章では、ファイルの構造とコンテキスト、アクションの一覧、キー表記とコード（連続キー）、変えられないキー・優先関係・検証を扱います。"
 sidebar:
   order: 14
 ---
 
-`~/.claude/keybindings.json` で、UI のコンテキストごとにキーとアクションの対応を変える仕組みです。この章では、ファイルの構造とコンテキスト、キー表記とコード（連続キー）、変えられないキー・優先関係・検証を扱います。
+`~/.claude/keybindings.json` で、UI のコンテキストごとにキーとアクションの対応を変える仕組みです。この章では、ファイルの構造とコンテキスト、アクションの一覧、キー表記とコード（連続キー）、変えられないキー・優先関係・検証を扱います。
 
 <span id="ch14-schema" />
 
@@ -33,18 +33,62 @@ sidebar:
 
 `$schema`（補完用）と `$docs` は任意です。`bindings` の各要素は `context` と、キー → アクション（または `null`）の表です。
 
-| 場面                  | コンテキスト（27）                                                                                                     |
+| 場面 | コンテキスト |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | 入力                  | `Global` `Chat` `Autocomplete` `HistorySearch` `Task` `Attachments` `Footer`                                           |
-| ダイアログ            | `Settings` `Confirmation` `Tabs` `Help` `ThemePicker` `ModelPicker` `EffortSlider` `Select` `MessageSelector` `Plugin` |
+| ダイアログ | `Settings` `Confirmation` `PermissionPrompt` `Tabs` `Help` `ThemePicker` `ModelPicker` `EffortSlider` `Select` `MessageSelector` `Plugin` |
 | 表示                  | `Transcript` `Scroll` `DiffDialog` `DiffPanel`                                                                         |
 | Mods                  | `AbovePrompt` `AbovePromptInput` `AbovePromptSelect` `Pane` `PaneField`                                                |
 | Agent view（Preview） | `Agents`                                                                                                               |
 
-`MessageSelector`（`/rewind` の一覧）は固有のアクションを持たず、`select:*` をこの一覧だけで変えるために使います。`Scroll` はフルスクリーン描画（[表示とアクセシビリティ](/claude-code-deep-dive/ja/operation/display/)、Preview）専用です。
+`MessageSelector`（`/rewind` の一覧）は固有のアクションを持たず、`select:*` をこの一覧だけで変えるために使います。`Scroll` はフルスクリーン描画（[表示とアクセシビリティ](/claude-code-deep-dive/ja/operation/display/)、Preview）専用です。 `PermissionPrompt` は、不要だと報告できる権限プロンプトと、`Blocked by auto mode` のプロンプトで有効です。
 
 <div class="src">
   出典: [keybindings#configuration-file](https://code.claude.com/docs/en/keybindings#configuration-file) · [#contexts](https://code.claude.com/docs/en/keybindings#contexts) · [#available-actions](https://code.claude.com/docs/en/keybindings#available-actions) · [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · [claude-directory#file-reference](https://code.claude.com/docs/en/claude-directory#file-reference) · changelog 2.1.18
+</div>
+
+<span id="ch14-actions" />
+
+## 主なアクションと既定のキー
+
+`Chat` の入力操作と `Global` の制御キーは [キーボードと入力](/claude-code-deep-dive/ja/operation/keyboard/) にあります。この節は、割り当てを変えるときに名前が要るアクションをコンテキスト別に並べます。
+
+| コンテキスト | アクション | 既定のキー |
+| --- | --- | --- |
+| `Global` | `app:redraw` | なし |
+| `Global` | `app:openArtifact`（直近の artifact を開き直す） | `ctrl+]` |
+| `Chat` | `chat:increaseEffort` | `shift+up` `ctrl+x =` `ctrl+x ctrl+=` |
+| `Chat` | `chat:decreaseEffort` | `shift+down` `ctrl+x -` `ctrl+x ctrl+-` `ctrl+x ctrl+_` |
+| `Chat` | `chat:workflowKeywordToggle`（プロンプト中の `ultracode` を無効・有効にする） | `meta+w` |
+| `Chat` | `voice:pushToTalk`（音声入力） | `space` |
+| `Confirmation` | `confirm:yes` / `confirm:no` | `enter` / `escape` |
+| `Confirmation` | `confirm:toggle` / `confirm:cycleMode` | `space` / `shift+tab` |
+| `PermissionPrompt` | `permissionPrompt:reportUnwanted`（不要なプロンプトとして報告。v2.1.335 以降） | `ctrl+x r` `ctrl+x ctrl+r` |
+| `PermissionPrompt` | `permissionPrompt:allowBlocked`（auto mode が止めたコマンドを許可。継続許可の選択肢があればそれを選ぶ。v2.1.345 以降） | `ctrl+x y` |
+| `PermissionPrompt` | `permissionPrompt:allowBlockedOnce`（1 回だけ許可。v2.1.345 以降） | `ctrl+x o` |
+| `Select` | `select:next` / `select:previous` | `down` `j` `ctrl+n` / `up` `k` `ctrl+p` |
+| `Select` | `select:first` / `select:last`、`select:pageUp` / `select:pageDown` | `home` / `end`、`pageup` / `pagedown` |
+| `Select` | `select:accept` / `select:cancel` | `enter` / `escape` |
+| `ModelPicker` `EffortSlider` | `modelPicker:thisSessionOnly` / `effortSlider:thisSessionOnly`（現在のセッションだけに適用） | `s` |
+| `EffortSlider` | `effortSlider:toggleUltracode` | `tab` |
+| `ThemePicker` | `theme:toggleSyntaxHighlighting` / `theme:editCustom` | `ctrl+t` / `ctrl+e` |
+| `Settings` | `settings:search`、`settings:fixUsage`（`/usage` の改善案をセッションに送る。v2.1.305 以降） | `/`、`f` |
+| `Footer` | `footer:openSelected` / `footer:close`（選んだエージェントか Workflow を止める） | `enter` / `x` |
+| `DiffPanel` `Global` | `app:cycleDiffBase`、`app:diffFileListUp` / `app:diffFileListDown` | `ctrl+x b`、`ctrl+up` `meta+up` / `ctrl+down` `meta+down` |
+| `Pane` | `pane:grow` / `pane:shrink` / `pane:close` | `ctrl+x left` `ctrl+x up` / `ctrl+x right` `ctrl+x down` / `ctrl+x x` |
+| `Scroll` | `scroll:pageUp` / `scroll:pageDown`、`scroll:top` / `scroll:bottom` | `pageup` / `pagedown`、`ctrl+home` / `ctrl+end` |
+| `Scroll` | `selection:copy` / `selection:clear` | `ctrl+shift+c` `cmd+c` / なし |
+| `Scroll` | `selection:extendLeft`（空の入力ではカーソルを会話に出す。v2.1.348 以降） / `selection:openLink`（カーソル位置のリンクを開く。v2.1.348 以降） | `shift+left` / `ctrl+]` |
+| `Agents` | `agents:switchView` / `agents:togglePin` | `ctrl+s` / `ctrl+t` |
+| `Agents` | `agents:find` / `agents:rename`（v2.1.288 以降） | `ctrl+f` / `ctrl+r` |
+| `Agents` | `agents:previousGroup` / `agents:nextGroup`（v2.1.288 以降） | `ctrl+up` `meta+up` / `ctrl+down` `meta+down` |
+
+- `permissionPrompt:*` は `PermissionPrompt` コンテキストに書き、先頭のキーに Ctrl か Alt を付けます。`reportUnwanted` は文字キーだけを使えます。
+- `select:*` は多くの一覧で共通です。1 つの一覧だけで変えるときは、`MessageSelector` や `DiffDialog` のブロックに書きます。
+- `historySearch:*`・`transcript:*`・`scroll:*` の一部は、片方の描画方式だけで効きます（[履歴](/claude-code-deep-dive/ja/operation/keyboard/#ch13-history)、[トランスクリプト](/claude-code-deep-dive/ja/operation/keyboard/#ch13-transcript)）。
+
+<div class="src">
+  出典: [keybindings#available-actions](https://code.claude.com/docs/en/keybindings#available-actions) · [#permission-actions](https://code.claude.com/docs/en/keybindings#permission-actions) · [#select-actions](https://code.claude.com/docs/en/keybindings#select-actions) · [#scroll-actions](https://code.claude.com/docs/en/keybindings#scroll-actions) · [#agents-actions](https://code.claude.com/docs/en/keybindings#agents-actions)
 </div>
 
 <span id="ch14-syntax" />
@@ -67,8 +111,9 @@ sidebar:
 
 | コンテキスト | 既定の `ctrl+x` コード                                                                                                                      |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Chat`       | `ctrl+x ctrl+k` `ctrl+x ctrl+e` `ctrl+x enter`（v2.1.247） `ctrl+x ctrl+a`（v2.1.260） `ctrl+x tab`（v2.1.260） `ctrl+x ctrl+s`（v2.1.275） |
+| `Chat` | `ctrl+x ctrl+k` `ctrl+x ctrl+e` `ctrl+x enter`（v2.1.247） `ctrl+x ctrl+a`（v2.1.260） `ctrl+x tab`（v2.1.260） `ctrl+x ctrl+s`（v2.1.275） `ctrl+x ctrl+=` `ctrl+x ctrl+-` `ctrl+x ctrl+_` `ctrl+x =` `ctrl+x -` |
 | `Task`       | `ctrl+x ctrl+b`                                                                                                                             |
+| `PermissionPrompt` | `ctrl+x r`（v2.1.335） `ctrl+x ctrl+r`（v2.1.337） `ctrl+x y`（v2.1.345） `ctrl+x o`（v2.1.345） |
 | `DiffPanel`  | `ctrl+x b`（v2.1.260）                                                                                                                      |
 | `Pane`       | `ctrl+x left` `ctrl+x right` `ctrl+x up` `ctrl+x down` `ctrl+x x`                                                                           |
 | `PaneField`  | `ctrl+x x`                                                                                                                                  |
@@ -94,7 +139,7 @@ sidebar:
 
 - 端末側との衝突: <kbd>Ctrl</kbd>+<kbd>B</kbd>（tmux の prefix。2 回押す）、<kbd>Ctrl</kbd>+<kbd>A</kbd>（GNU screen）、<kbd>Ctrl</kbd>+<kbd>Z</kbd>（SIGTSTP）。
 - アクションが無く変えられないもの: 単語系の編集キー、vim のキー、フルスクリーンの履歴検索ダイアログの <kbd>Enter</kbd>/<kbd>Tab</kbd>/<kbd>Esc</kbd>、`/effort` スライダーの <kbd>Enter</kbd>/<kbd>Esc</kbd>。
-- 検証の警告は `--debug` のログに出ます（構造の誤り、不正なコンテキスト、予約キーとの衝突、同一コンテキスト内の重複など）。`ctl+k` は `k` に割り当てられ、`ctrl+ k` は発火しないコードになります。未知のアクションはその行を飛ばし、既定を残します。
+- 検証の警告は `--debug` のログに出ます（構造の誤り、不正なコンテキスト、予約キーとの衝突、同一コンテキスト内の重複など）。`ctl+k` のような修飾キーの誤記は、割り当て全体を無視します（v2.1.323 以降）。`ctrl+ k` は発火しないコードになります。未知のアクションはその行を飛ばし、既定を残します。 `/status` にも割り当ての誤りが出ます（v2.1.327 以降）。
 
 ### 優先関係
 
@@ -108,5 +153,5 @@ sidebar:
 - 旧名 `messageSelector:*`・`diff:viewDetails`（v2.1.283 より前）は対応する `select:*` として動きます。`confirm:previousField`・`permission:toggleDebug`・`footer:dismiss` は何もしませんが、書いても有効です。
 
 <div class="src">
-  出典: [keybindings#reserved-shortcuts](https://code.claude.com/docs/en/keybindings#reserved-shortcuts) · [#text-fields](https://code.claude.com/docs/en/keybindings#text-fields) · [#agents-actions](https://code.claude.com/docs/en/keybindings#agents-actions) · [#validation](https://code.claude.com/docs/en/keybindings#validation) · [interactive-mode](https://code.claude.com/docs/en/interactive-mode#word-boundaries-in-editing-shortcuts) · changelog 2.1.283・2.1.293（検証の警告）
+  出典: [keybindings#reserved-shortcuts](https://code.claude.com/docs/en/keybindings#reserved-shortcuts) · [#text-fields](https://code.claude.com/docs/en/keybindings#text-fields) · [#agents-actions](https://code.claude.com/docs/en/keybindings#agents-actions) · [#validation](https://code.claude.com/docs/en/keybindings#validation) · [interactive-mode](https://code.claude.com/docs/en/interactive-mode#word-boundaries-in-editing-shortcuts) · changelog 2.1.283・2.1.293・2.1.323・2.1.327（検証の警告）
 </div>

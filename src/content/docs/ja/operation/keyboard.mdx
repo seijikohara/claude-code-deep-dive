@@ -1,11 +1,11 @@
 ---
 title: "キーボードと入力"
-description: "対話セッションのプロンプトで使うキーと入力の仕組みです。この章では、制御キー、readline 編集、入力プレフィックスと複数行、シェルモード、キューイングと履歴、貼り付け、Vim モード、/btw・トランスクリプト・/diff を扱います。キーの割り当て変更は「キーバインド」です。"
+description: "対話セッションのプロンプトで使うキーと入力の仕組みです。この章では、制御キー、readline 編集、入力プレフィックスと複数行、シェルモード、キューイングと履歴、貼り付け、入力候補とスペルチェック、Vim モード、/btw・トランスクリプト・/diff、使用量上限での待機とフッターのリンクを扱います。キーの割り当て変更は「キーバインド」です。"
 sidebar:
   order: 13
 ---
 
-対話セッションのプロンプトで使うキーと入力の仕組みです。この章では、制御キー、readline 編集、入力プレフィックスと複数行、シェルモード、キューイングと履歴、貼り付け、Vim モード、`/btw`・トランスクリプト・`/diff` を扱います。キーの割り当て変更は [キーバインド](/claude-code-deep-dive/ja/operation/keybindings/) です。
+対話セッションのプロンプトで使うキーと入力の仕組みです。この章では、制御キー、readline 編集、入力プレフィックスと複数行、シェルモード、キューイングと履歴、貼り付け、入力候補とスペルチェック、Vim モード、`/btw`・トランスクリプト・`/diff`、使用量上限での待機とフッターのリンクを扱います。キーの割り当て変更は [キーバインド](/claude-code-deep-dive/ja/operation/keybindings/) です。
 
 <span id="ch13-control" />
 
@@ -16,10 +16,10 @@ sidebar:
 | <kbd>Ctrl</kbd>+<kbd>C</kbd>                                          | `app:interrupt`（予約）                                        | 実行中なら中断。何も動いていなければ 1 回目で入力を消し、2 回目で終了。多くのダイアログでは 2 回で閉じる                                                                                                                                               |
 | <kbd>Ctrl</kbd>+<kbd>D</kbd>                                          | `app:exit`（予約）                                             | 1 回目でヒント、800ms 以内の 2 回目で終了。入力があるときはカーソル後の 1 文字を削除                                                                                                                                                                   |
 | <kbd>Esc</kbd>                                                        | `chat:cancel`                                                  | 応答やツール呼び出しを止める（作業は残り、キュー済みメッセージを次に送る）。ダイアログを閉じ、フッター項目の選択を外す。権限プロンプトではコメントなしの No                                                                                            |
-| <kbd>Esc</kbd> <kbd>Esc</kbd>                                         | —                                                              | 入力があれば消して履歴に保存。空なら rewind メニュー（[チェックポイント](/claude-code-deep-dive/ja/fundamentals/checkpoints/)）                                                                                                                                     |
-| <kbd>Shift</kbd>+<kbd>Tab</kbd>                                       | `chat:cycleMode`                                               | `default`（表示は Manual）→ `acceptEdits` → `plan` →（使えるとき）`bypassPermissions` → `auto`。`auto` の次は `default`。VT 入力のない Windows では <kbd>Alt</kbd>+<kbd>M</kbd>。モードは [パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/) |
+| <kbd>Esc</kbd> <kbd>Esc</kbd> | — | 入力があれば消して履歴に保存。空なら rewind メニュー（[チェックポイント](/claude-code-deep-dive/ja/fundamentals/checkpoints/)）。Vim モードでは NORMAL からだけメニューを開く |
+| <kbd>Shift</kbd>+<kbd>Tab</kbd> | `chat:cycleMode` | `default`（表示は Manual）→ `acceptEdits` → 使えるときは `plan`・`bypassPermissions`・`auto`。VT 入力のない Windows では <kbd>Alt</kbd>+<kbd>M</kbd>。ファイルの権限プロンプトでは、開いているコメント欄を閉じるか、セッション中の許可を選ぶ。計画の承認画面では計画を承認する。モードは [パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/) |
 | <kbd>Tab</kbd>                                                        | `autocomplete:accept`                                          | 補完候補を確定。権限プロンプトで Yes/No にフォーカスがあるときはコメント欄を開閉                                                                                                                                                                       |
-| <kbd>↑</kbd> <kbd>↓</kbd> / <kbd>Ctrl</kbd>+<kbd>P</kbd> <kbd>N</kbd> | `history:previous` `history:next`（<kbd>↑</kbd> <kbd>↓</kbd>） | 複数行の入力ではまず行内を移動し、先頭・末尾の行で履歴へ。キューがあれば <kbd>↑</kbd> で取り戻す                                                                                                                                                       |
+| <kbd>↑</kbd> <kbd>↓</kbd> / <kbd>Ctrl</kbd>+<kbd>P</kbd> <kbd>N</kbd> | `history:previous` `history:next`（<kbd>↑</kbd> <kbd>↓</kbd>） | 折り返しを含めて複数行に見える入力ではまず行間を移動し、先頭・末尾の行で履歴へ。キューがあれば <kbd>↑</kbd> で取り戻す |
 | <kbd>←</kbd> <kbd>→</kbd>                                             | `tabs:previous` `tabs:next`                                    | ダイアログやメニューのタブを切り替え                                                                                                                                                                                                                   |
 | <kbd>?</kbd>（空の入力）                                              | —                                                              | ショートカット一覧の表示を切り替え。入力がある場合は文字として入る                                                                                                                                                                                     |
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd>                                          | —                                                              | Unix でサスペンド。`fg` で再開                                                                                                                                                                                                                         |
@@ -36,20 +36,28 @@ sidebar:
 | キー                                                                                                    | アクション                               | 動作                                                                                                                                                                                                                     |
 | ------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | <kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>X</kbd> <kbd>Ctrl</kbd>+<kbd>B</kbd>                | `task:background`                        | 実行中の Bash とエージェントをバックグラウンドへ。tmux では 2 回押す                                                                                                                                                     |
-| <kbd>Ctrl</kbd>+<kbd>O</kbd>                                                                            | `app:toggleTranscript`                   | トランスクリプト表示の切り替え（後述）                                                                                                                                                                                   |
+| <kbd>Ctrl</kbd>+<kbd>O</kbd> | `app:toggleTranscript` | [トランスクリプト表示](/claude-code-deep-dive/ja/operation/keyboard/#ch13-transcript)の切り替え |
 | <kbd>Ctrl</kbd>+<kbd>T</kbd>                                                                            | `app:toggleTodos`                        | Claude の ToDo チェックリスト（最大 5 件、`/tasks` とは別）。既定で埋まるのは Opus 4.7・Sonnet 4.6・Haiku 4.5 以前で、他は `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` が要る（[組み込みツール](/claude-code-deep-dive/ja/settings/tools/)） |
 | <kbd>Ctrl</kbd>+<kbd>G</kbd> / <kbd>Ctrl</kbd>+<kbd>X</kbd> <kbd>Ctrl</kbd>+<kbd>E</kbd>                | `chat:externalEditor`                    | プロンプトを外部エディタで編集。`/config` の Show last response in external editor で直前の返答を `#` コメントで添える                                                                                                   |
 | <kbd>Ctrl</kbd>+<kbd>X</kbd> <kbd>Ctrl</kbd>+<kbd>K</kbd>                                               | `chat:killAgents`                        | バックグラウンドのサブエージェントを全停止し、artifact の自動返信を切る。3 秒以内に 2 回                                                                                                                                 |
 | <kbd>Ctrl</kbd>+<kbd>X</kbd> <kbd>Ctrl</kbd>+<kbd>A</kbd> / <kbd>Ctrl</kbd>+<kbd>X</kbd> <kbd>Tab</kbd> | `abovePrompt:toggle` `abovePrompt:focus` | Mods が描くプロンプト上の帯を畳む / 帯とペインへフォーカスを移す                                                                                                                                                         |
 | <kbd>Option</kbd>+<kbd>P</kbd>（他 OS は <kbd>Alt</kbd>）                                               | `chat:modelPicker`                       | 入力を消さずにモデルを切り替え                                                                                                                                                                                           |
-| <kbd>Option</kbd>+<kbd>T</kbd>                                                                          | `chat:thinkingToggle`                    | 拡張思考の切り替え。Opus 5.5・Sonnet 5.5・Haiku 5.5・Fable は常に思考するため効果なし                                                                                                                                    |
+| <kbd>Option</kbd>+<kbd>T</kbd> | `chat:thinkingToggle` | 拡張思考の切り替え。Opus 5.5 以降・Sonnet 5.5 以降・Haiku 5.5・Fable では無効にできず、`Thinking can't be turned off` と表示する |
+| <kbd>Shift</kbd>+<kbd>↑</kbd> / <kbd>Shift</kbd>+<kbd>↓</kbd>、または <kbd>Ctrl</kbd>+<kbd>X</kbd> の後に <kbd>=</kbd> / <kbd>-</kbd> | `chat:increaseEffort` `chat:decreaseEffort` | effort を 1 段上げる / 下げる。現在のセッションだけに効く |
 | <kbd>Option</kbd>+<kbd>O</kbd>                                                                          | `chat:fastMode`                          | fast mode の切り替え（[Fast mode](/claude-code-deep-dive/ja/fundamentals/fast-mode/)）                                                                                                                                         |
 
 - macOS の <kbd>Option</kbd>/<kbd>Alt</kbd> ショートカットは、端末で Option as Meta を有効にしないと届きません（[表示とアクセシビリティ](/claude-code-deep-dive/ja/operation/display/)）。<kbd>Option</kbd>+<kbd>T</kbd> は設定なしでも動きます。
 - ほかのキーは各節で扱います: <kbd>Ctrl</kbd>+<kbd>R</kbd>・<kbd>Ctrl</kbd>+<kbd>S</kbd>（履歴）、<kbd>Ctrl</kbd>+<kbd>V</kbd>（貼り付け）、<kbd>Ctrl</kbd>+<kbd>Enter</kbd>・<kbd>Ctrl</kbd>+<kbd>X</kbd> <kbd>Enter</kbd>（キューイング）、<kbd>Ctrl</kbd>+<kbd>J</kbd>（複数行）、<kbd>Space</kbd>（音声入力、[表示とアクセシビリティ](/claude-code-deep-dive/ja/operation/display/)）。
 
+### effort のキーが使える条件
+
+- Claude サブスクリプションか Anthropic API キーでは、feature flag を取得するセッションで v2.1.311 以降、<kbd>Ctrl</kbd>+<kbd>X</kbd> から始まるキーは v2.1.323 以降です。
+- Bedrock などのクラウドプロバイダでは v2.1.354 以降で、Fable 5.1 以降か、5.5 以降の Opus・Sonnet・Haiku が対象です。`CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` を設定した場合と、Claude apps gateway では使えません。
+- Apple Terminal・Git Bash・Konsole は <kbd>Shift</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> を渡さないことがあります。<kbd>Ctrl</kbd>+<kbd>X</kbd> を押して離してから <kbd>=</kbd> か <kbd>-</kbd> を押します。
+- **Change effort level?** と確認が出た場合、変更するとプロンプトキャッシュが外れ、次の応答が遅く高くなることがあります。レベルの意味は [Effort と思考](/claude-code-deep-dive/ja/fundamentals/effort/) にあります。
+
 <div class="src">
-  出典: [interactive-mode#general-controls](https://code.claude.com/docs/en/interactive-mode#general-controls) · [keybindings#chat-actions](https://code.claude.com/docs/en/keybindings#chat-actions) · [#above-prompt-actions](https://code.claude.com/docs/en/keybindings#above-prompt-actions) · [interactive-mode#task-list](https://code.claude.com/docs/en/interactive-mode#task-list)
+  出典: [interactive-mode#general-controls](https://code.claude.com/docs/en/interactive-mode#general-controls) · [keybindings#chat-actions](https://code.claude.com/docs/en/keybindings#chat-actions) · [#above-prompt-actions](https://code.claude.com/docs/en/keybindings#above-prompt-actions) · [interactive-mode#task-list](https://code.claude.com/docs/en/interactive-mode#task-list) · [model-config#change-the-effort-level-with-keyboard-shortcuts](https://code.claude.com/docs/en/model-config#change-the-effort-level-with-keyboard-shortcuts) · [#where-you-cant-turn-thinking-off](https://code.claude.com/docs/en/model-config#where-you-cant-turn-thinking-off)
 </div>
 
 <span id="ch13-readline" />
@@ -85,7 +93,7 @@ sidebar:
 
 | 入力            | 意味                                                                                                                                            |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`（先頭）     | コマンドか Skill。途中での補完は [スラッシュコマンド完全ガイド](/claude-code-deep-dive/ja/operation/commands/)                                                          |
+| `/`（先頭） | コマンドか Skill。文中での補完は [スラッシュコマンド完全ガイド](/claude-code-deep-dive/ja/operation/commands/#ch12-parsing) |
 | `!`（先頭）     | シェルモード（次の節）                                                                                                                          |
 | `@`             | ファイルパスの補完。セッション間メッセージングが有効なら、1 文字以上で他の稼働中セッションも候補に出る（v2.1.232 以降）                         |
 | `:`             | 絵文字ショートコード。`:heart:` は閉じた時点で置換し、`:`＋2 文字で候補を出す。入力の先頭か空白の後だけ。`emojiCompletionEnabled: false` で無効 |
@@ -96,9 +104,9 @@ sidebar:
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `\` の後に <kbd>Enter</kbd>                    | すべての端末                                                                                                                                                                |
 | <kbd>Ctrl</kbd>+<kbd>J</kbd>（`chat:newline`） | すべての端末、設定不要                                                                                                                                                      |
-| <kbd>Shift</kbd>+<kbd>Enter</kbd>              | Ghostty・Kitty・iTerm2・WezTerm・Warp・Apple Terminal・Windows Terminal はそのまま。foot や Alacritty 0.16 以降など Kitty プロトコル対応端末は v2.1.269 以降                |
-| <kbd>Shift</kbd>+<kbd>Enter</kbd>（要設定）    | VS Code・Cursor・Devin Desktop・Alacritty 0.16 未満・Zed は `/terminal-setup` を 1 回。tmux は extended-keys の設定（[表示とアクセシビリティ](/claude-code-deep-dive/ja/operation/display/)） |
-| 使えない                                       | gnome-terminal、PyCharm などの JetBrains IDE                                                                                                                                |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd> | Ghostty・Kitty・iTerm2・WezTerm・Warp・Windows Terminal 1.25 以降はそのまま。foot や Alacritty 0.16 以降など Kitty プロトコル対応端末は v2.1.269 以降 |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd>（要設定） | VS Code・Cursor・Devin Desktop・Alacritty 0.16 未満・Zed は `/terminal-setup` を 1 回。tmux は extended-keys の設定（[表示とアクセシビリティ](/claude-code-deep-dive/ja/operation/display/)） |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd> が使えない | gnome-terminal、Windows Terminal 1.25 未満、PyCharm や Android Studio などの JetBrains IDE。<kbd>Ctrl</kbd>+<kbd>J</kbd> か `\` を使う |
 | <kbd>Option</kbd>+<kbd>Enter</kbd>             | macOS で Option as Meta を有効にした端末                                                                                                                                    |
 
 <kbd>Enter</kbd> で改行し <kbd>Shift</kbd>+<kbd>Enter</kbd> で送信したい場合は、`chat:newline` と `chat:submit` を割り当て直します。
@@ -115,19 +123,21 @@ sidebar:
 - コマンドと出力は会話のコンテキストに入り、Claude は続けて自動で応答します。費用は通常のプロンプトと同じです。応答させずに足すだけなら `respondToBashCommands: false` にします。
 - <kbd>Tab</kbd> で、このプロジェクトの過去の `!` コマンドから補完します。`/` を含むトークンではパス補完が出ます（Windows でも `/`）。
 - 空の入力で <kbd>Esc</kbd>・<kbd>Backspace</kbd>・<kbd>Ctrl</kbd>+<kbd>U</kbd> を押すと抜けます。`!` で始まる文を空の入力に貼り付けても、シェルモードに入ります。
-- strict sandbox mode の対象セッションを除き、サンドボックスの外で動きます。サンドボックスは Claude が実行するコマンドに掛かるためです（[サンドボックス](/claude-code-deep-dive/ja/settings/sandbox/)）。
+- サンドボックスを有効にしていても、ほとんどのセッションでサンドボックスの外で動きます。サンドボックスは Claude が実行するコマンドに掛かるためです（[サンドボックス](/claude-code-deep-dive/ja/settings/sandbox/)）。
 - Claude の作業中に送った `!` コマンドはターン終了まで待ち、順に 1 つずつ実行します。
 
 ### <kbd>Ctrl</kbd>+<kbd>B</kbd> とバックグラウンドのコマンド
 
 - 実行中の Bash をバックグラウンドへ移すとタスク ID が返り、出力はファイルに書かれます。Claude は Read ツールで読みます。
-- タイムアウトしたコマンドは、`sleep` で始まるものを除き、止めずにバックグラウンドへ移ります。
-- 出力が 5GB を超えると打ち切ります。macOS・Linux では、30 分以上アイドルでメモリ逼迫が報告されると止めます（`CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP=1` で無効）。
-- 終了時に後片付けします。セッションをバックグラウンドに回した場合は、そのセッションで動き続けます（Preview、[Agent View とバックグラウンド](/claude-code-deep-dive/ja/parallel/agent-view/)）。
+- タイムアウトしたコマンドは、止めずにバックグラウンドへ移ります。長い `sleep` を含むコマンドも、タイムアウト時かメッセージを送った時点で移ります（v2.1.349 以降）。
+- 端末・Desktop・VS Code で操作するローカルセッションには、バックグラウンドのコマンドの時間制限がありません。`-p`・Agent SDK・CI・クラウドセッションでは制限時間で止まります。
+- フォアグラウンドのサブエージェントが始めたコマンドは、そのサブエージェントの終了とともに止まります。
+- 出力が 5GB を超えると打ち切ります。macOS・Linux では、OS が深刻なメモリ逼迫を報告し、30 分以上アイドルで、ターンもサブエージェントも動いていないときに止めます（`CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP=1` で無効）。
+- 終了時に後片付けします。macOS・Linux では、`setsid` や `timeout` で切り離されたプロセスも止まります。セッションをバックグラウンドに回した場合は、そのセッションで動き続けます（Preview、[Agent View とバックグラウンド](/claude-code-deep-dive/ja/parallel/agent-view/)）。
 - `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` か `--bare` で、バックグラウンド化と <kbd>Ctrl</kbd>+<kbd>B</kbd> が無効になります。
 
 <div class="src">
-  出典: [interactive-mode#shell-mode-with-prefix](https://code.claude.com/docs/en/interactive-mode#shell-mode-with-prefix) · [#background-bash-commands](https://code.claude.com/docs/en/interactive-mode#background-bash-commands) · [settings-reference#respondtobashcommands](https://code.claude.com/docs/en/settings-reference#respondtobashcommands)
+  出典: [interactive-mode#shell-mode-with-prefix](https://code.claude.com/docs/en/interactive-mode#shell-mode-with-prefix) · [#background-bash-commands](https://code.claude.com/docs/en/interactive-mode#background-bash-commands) · [settings-reference#respondtobashcommands](https://code.claude.com/docs/en/settings-reference#respondtobashcommands) · [sandbox-reference#what-runs-outside-the-sandbox](https://code.claude.com/docs/en/sandbox-reference#what-runs-outside-the-sandbox) · [tools-reference#time-limit-for-background-commands](https://code.claude.com/docs/en/tools-reference#time-limit-for-background-commands) · changelog 2.1.349
 </div>
 
 <span id="ch13-queue" />
@@ -164,6 +174,8 @@ sidebar:
 - 貼り付けを含む入力を呼び戻して送ると、貼り付けた全文を再送します（次の節）。
 - <kbd>Ctrl</kbd>+<kbd>C</kbd> で消した下書きは、直後に空の入力で <kbd>↑</kbd> を押すと戻ります（v2.1.288 以降）。送信後でも、セッション内で直近 10 件を貼り付けや画像ごと <kbd>↑</kbd> で辿れ、終了時に破棄されます（v2.1.292 以降）。
 - <kbd>Ctrl</kbd>+<kbd>S</kbd>（`chat:stash`）は入力を退避して空にし、空の入力で押すと文字・カーソル位置・貼り付け・入力モードごと戻します。
+- 権限プロンプトと質問は、未送信の下書きがある間は待ちます（v2.1.339 以降）。答えるには、下書きを送るか、消すか、<kbd>Ctrl</kbd>+<kbd>S</kbd> で退避します。
+- 貼り付けた長文の中の語でも検索できます。エラーログの一部を <kbd>Ctrl</kbd>+<kbd>R</kbd> に打つと、そのログを貼った入力が見つかります（v2.1.314 以降）。
 
 | <kbd>Ctrl</kbd>+<kbd>R</kbd> | クラシック描画                                                    | フルスクリーン描画（Preview）                                   |
 | ---------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -177,7 +189,7 @@ sidebar:
 Vim の NORMAL モードでは <kbd>/</kbd> が <kbd>Ctrl</kbd>+<kbd>R</kbd> と同じ検索を開きます。フルスクリーン描画は [表示とアクセシビリティ](/claude-code-deep-dive/ja/operation/display/)。
 
 <div class="src">
-  出典: [interactive-mode#command-history](https://code.claude.com/docs/en/interactive-mode#command-history) · [#bring-back-a-cleared-draft](https://code.claude.com/docs/en/interactive-mode#bring-back-a-cleared-draft) · [keybindings#history-search-actions](https://code.claude.com/docs/en/keybindings#history-search-actions)
+  出典: [interactive-mode#command-history](https://code.claude.com/docs/en/interactive-mode#command-history) · [#bring-back-a-cleared-draft](https://code.claude.com/docs/en/interactive-mode#bring-back-a-cleared-draft) · [keybindings#history-search-actions](https://code.claude.com/docs/en/keybindings#history-search-actions) · changelog 2.1.339
 </div>
 
 <span id="ch13-paste" />
@@ -186,17 +198,64 @@ Vim の NORMAL モードでは <kbd>/</kbd> が <kbd>Ctrl</kbd>+<kbd>R</kbd> と
 
 - 画像は <kbd>Ctrl</kbd>+<kbd>V</kbd>（iTerm2 は <kbd>Cmd</kbd>+<kbd>V</kbd>、Windows と WSL は <kbd>Alt</kbd>+<kbd>V</kbd>。WSL は両方）で、カーソル位置に `[Image #N]` チップとして入ります。選択ダイアログでは `Attachments` コンテキストで移動・削除します。
 - 800 文字超か 3 行超の貼り付けは `[Pasted text #1 +120 lines]` のように畳まれ、送信時は全文を送ります。ファイル丸ごとや長いログは、ファイルに書いて Claude に読ませるほうが会話を読みやすく保てます。
-- 送信時、Claude には貼り付け部分が「入力ではなく貼り付けた文」として示されます。中の指示には、入力した文が求めた場合だけ従うよう伝えます。feature flag を取得しないセッションでは示しません。
+- 送信時、Claude には貼り付け部分が「入力ではなく貼り付けた文」として示されます。中の指示には、入力した文が求めた場合だけ従うよう伝えます。インストール直後の最初のセッションなど、示されないまま届く場合もあります。
 - VS Code の統合ターミナルは、非常に大きな貼り付けで文字を落とすことがあります。
 
 * 貼り付けた中身は `~/.claude/paste-cache/` に残り、履歴から呼び戻すと後のセッションでも全文を再送します。`cleanupPeriodDays` を過ぎたキャッシュは消えます。
 * キャッシュが消えていた場合、`[Pasted text #N]` の文字列はそのまま送りません。通常の入力ではプレースホルダーを外して残りを送ります。`!` や `/` のコマンド、または空になる入力では、送信を取りやめて入力を残します。
 * <kbd>Enter</kbd> 時に、タグ文字・双方向制御文字・ゼロ幅スペースなど表示されない文字を取り除きます（ペルシア文字やインド系文字の結合子、絵文字の異体字セレクタは残す）。
-* 何か取り除いた場合、その <kbd>Enter</kbd> では送らず、`Removed 3 invisible characters · review and press Enter to send` のような通知とともに入力欄へ戻します。
+* 何か取り除いた場合は、通知の文で送信の有無を見分けます。`Removed 3 invisible characters · review your prompt · enter to send` なら未送信で、確かめてから <kbd>Enter</kbd> で送ります。`Removed 3 invisible characters from your prompt` なら、入力欄が空のときは送信済み、残っているときは未送信です。
 * `claude "fix the login bug"` のようにコマンドラインで渡した入力は、通知を出して除去後に送ります。除去後に `/` で始まる場合だけ入力欄に置きます。
 
 <div class="src">
   出典: [terminal-config#paste-large-content](https://code.claude.com/docs/en/terminal-config#paste-large-content) · [interactive-mode#invisible-characters-in-prompts](https://code.claude.com/docs/en/interactive-mode#invisible-characters-in-prompts) · [#general-controls](https://code.claude.com/docs/en/interactive-mode#general-controls) · [keybindings#attachments-actions](https://code.claude.com/docs/en/keybindings#attachments-actions)
+</div>
+
+<span id="ch13-suggestions" />
+
+## 入力候補: 次のプロンプトの提案と You should know
+
+### プロンプト候補
+
+- セッションを開いた直後は、git の履歴から作った入力例を薄い文字で表示します。応答の後は、会話から次のプロンプトを提案することがあります。<kbd>Tab</kbd> か <kbd>→</kbd> で入力欄に入れ、<kbd>Enter</kbd> で送ります。打ち始めると消えます。
+- 応答後の提案は、セッションと同じモデルへの短いリクエストで作り、使用量か API 費用に数えます。大半はプロンプトキャッシュの読み取りです。
+- キャッシュが冷えているとき、plan mode の間、直前の応答がエラーのとき、使用量の上限が近いときなどは提案しません。使わずに放置し続けると頻度が下がります。feature flag を取得しないセッションでは既定で無効です。
+- 無効にするには `/config` の Prompt suggestions、設定 `promptSuggestionEnabled: false`、環境変数 `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false` のどれかを使います。環境変数は設定より優先します。
+
+### You should know（組み込み mod、既定で無効）
+
+- Claude が黙って選んだトレードオフや、誤っているかもしれない結果など、見落としていそうな点を 1 つ、入力欄の上に短く表示します（v2.1.287 以降）。数字キーで詳細を開くか、閉じます。
+- 有効化は `/plugin enable cc-plugin-you-should-know@builtin` です。対象は、claude.ai アカウントか Console の API キーで Claude API に直接つなぎ、feature flag を取得するセッションです。
+- 点検のたびに会話全体と数千トークンの指示を同じモデルに送り、使用量に数えます。メインの Claude は、**Chat in main session** で送らない限りメモを見ません。
+
+<div class="src">
+  出典: [interactive-mode#prompt-suggestions](https://code.claude.com/docs/en/interactive-mode#prompt-suggestions) · [#you-should-know-suggestions](https://code.claude.com/docs/en/interactive-mode#you-should-know-suggestions) · [settings-reference#promptsuggestionenabled](https://code.claude.com/docs/en/settings-reference#promptsuggestionenabled)
+</div>
+
+<span id="ch13-spellcheck" />
+
+## スペルチェック
+
+入力欄で打っている語のうち、辞書に無いものへ下線を引きます。既定は無効です。
+
+```json
+{
+  "spellcheck": {
+    "enabled": true,
+    "checker": "hunspell",
+    "language": "en_GB",
+    "color": "yellow"
+  }
+}
+```
+
+- 必要なもの: `aspell`・`hunspell`・`ispell` のどれか。`PATH` 上でこの順に探します。`checker`・`language`・`color` は省略できます。
+- 読み込む場所: 管理設定、`--settings`、ユーザー設定の順で最初に見つかった 1 つだけを使い、項目は混ぜません。プロジェクトの設定からは読みません。
+- 対象外: コマンド、`@` メンション、URL、パス、フラグ、数字や `_` を含む語、バッククォート内、日本語・中国語・韓国語などの文字です。シェルモード、<kbd>Ctrl</kbd>+<kbd>R</kbd> の検索、音声入力、スクリーンリーダーモードの間は調べません。
+- 下線が出ないときは `claude --debug` で起動し、デバッグログの `[spellcheck]` の行を見ます。語を除外するには、チェッカー側の個人辞書に加えて再起動します。
+
+<div class="src">
+  出典: [interactive-mode#check-spelling-as-you-type](https://code.claude.com/docs/en/interactive-mode#check-spelling-as-you-type) · [settings-reference#spellcheck](https://code.claude.com/docs/en/settings-reference#spellcheck)
 </div>
 
 <span id="ch13-vim" />
@@ -237,21 +296,24 @@ Vim の NORMAL モードでは <kbd>/</kbd> が <kbd>Ctrl</kbd>+<kbd>R</kbd> と
 
 - `/btw what was the name of that config file again?` のように、会話履歴に残さずに今のセッションについて尋ねます。
 - 答えは会話に既にあるもの（メッセージ、返答、ツール結果）だけから作ります。ツールは使えません。ツール呼び出しを文字で書いた場合は、何も実行していない旨の注記が付きます。
-- 作業中も割り込まずに使え、書きかけの返答以外はすべて見えます。毎回、直近 20 件の過去のやり取りも渡します。スレッドはメモリ上だけにあり、終了で消えます。
+- 作業中も割り込まずに使え、書きかけの返答以外はすべて見えます。毎回、直近 20 件の過去のやり取りも渡します。オーバーレイのスレッドはメモリ上だけにあり、終了で消えます。
+- 会話のプロンプトキャッシュが温かい間は、答えの分を除いてほとんど費用がかかりません。
 - 返答は 1 回きりです。ツール付きで続けるには <kbd>f</kbd> でフォークし、バックグラウンドのサブエージェントにします（ローカルのみ）。
-- 引数なしの `/btw` は直近のやり取りでオーバーレイを開き直します。
-- サブエージェントのトランスクリプトを開いているとそちらから答えます（v2.1.314 以降）。VS Code 拡張では追加の質問ができるパネルになります（v2.1.227 以降）。
+- 引数なしの `/btw` は直近のやり取りでオーバーレイを開き直します。答えの上には、過去の質問が新しい順に 5 件と、それより古いものの件数が並びます。
+- サブエージェントのトランスクリプトを開いているとそちらから答えます（v2.1.314 以降）。エージェントチームのメンバーのトランスクリプトでは、メインの会話から答えます。
+- VS Code 拡張では追加の質問ができるパネルになります（v2.1.227 以降）。スレッドはウィンドウの再読み込み後も残り、直近 20 件を `cleanupPeriodDays` の期間だけ保持します。
+- 接続中のバックグラウンドセッションでは、<kbd>←</kbd> で agent view に戻れます。質問は動き続け、次に接続したときに答えが出ます（v2.1.257 以降）。
 
 | オーバーレイのキー                                                                     | 動作                                                                                |
 | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | <kbd>Space</kbd> <kbd>Enter</kbd> <kbd>Esc</kbd>                                       | 閉じてプロンプトへ戻る                                                              |
 | <kbd>↑</kbd> <kbd>↓</kbd>                                                              | 答えをスクロール                                                                    |
-| <kbd>Shift</kbd>+<kbd>←</kbd> <kbd>→</kbd>、<kbd>\[</kbd> <kbd>]</kbd>、<kbd>Tab</kbd> | 過去の答えを行き来（v2.1.257 以降。v2.1.187〜2.1.256 は <kbd>←</kbd> <kbd>→</kbd>） |
+| <kbd>Shift</kbd>+<kbd>←</kbd> <kbd>→</kbd>、<kbd>\[</kbd> <kbd>]</kbd>、<kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> | 過去の答えを行き来（v2.1.257 以降） |
 | <kbd>c</kbd>                                                                           | 答えを Markdown のままコピー                                                        |
 | <kbd>f</kbd>                                                                           | 質問と答えを含めてフォーク                                                          |
 | <kbd>x</kbd>                                                                           | 過去のやり取りの一覧を消す                                                          |
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p "/btw what is 2+2"
 /btw isn't available in this environment.
 ```
@@ -261,7 +323,7 @@ changelog 2.1.299 は「non-interactive sessions」の `/btw` に触れていま
 :::
 
 <div class="src">
-  出典: [interactive-mode#side-questions-with-/btw](https://code.claude.com/docs/en/interactive-mode#side-questions-with-%2Fbtw) · [commands](https://code.claude.com/docs/en/commands) · changelog 2.1.299 · 実機確認 2.1.321
+  出典: [interactive-mode#side-questions-with-/btw](https://code.claude.com/docs/en/interactive-mode#side-questions-with-%2Fbtw) · [commands](https://code.claude.com/docs/en/commands) · changelog 2.1.299 · 実機確認 2.1.354
 </div>
 
 <span id="ch13-transcript" />
@@ -275,11 +337,73 @@ changelog 2.1.299 は「non-interactive sessions」の `/btw` に触れていま
 - 設定 `viewMode`（`default`/`verbose`/`focus`）は `/focus` の選択と `verbose` より優先します。`/focus` は 2.1.110 で <kbd>Ctrl</kbd>+<kbd>O</kbd> から分かれました。
 
 * `/diff` はフルスクリーン描画（Preview）では会話の横に diff パネルを開き、クラシック描画ではプロンプトの上に diff ダイアログを開きます。どちらも組み込み mod `cc-plugin-diff` が描き、`/plugin` で無効にすると旧ビューアになります。
-* パネルの要件は git リポジトリ、幅 110 桁以上、v2.1.287 以降です。144 桁以上なら Claude の編集開始で自動で開き、閉じると次に `/diff` を実行するまで閉じたままです。
-* 編集のたびに更新し、ターンごとの `T1` `T2` … を選べます。ターン表示は Claude のファイル編集から作るので、シェル経由の変更は `Current` にだけ出ます。
-* `ask` はそのファイルの diff を次のプロンプトに添付します。<kbd>Ctrl</kbd>+<kbd>X</kbd> <kbd>B</kbd>（`app:cycleDiffBase`）で比較対象をセッション → 未コミット → ブランチ分岐点と切り替え、リポジトリごとに記憶します。
-* テストと生成ファイルは一覧から外れ、セッション前の変更は 1 行に畳まれます。サブモジュールは指すコミットが変わったときだけ 1 項目で出ます。
+* パネルの要件は git リポジトリ、幅 110 桁以上、v2.1.287 以降です。144 桁以上なら Claude の編集開始で自動で開きます。`/diff` で一度開くと、以後のセッションでは収まる幅なら編集時に開きます。閉じると次に `/diff` を実行するまで閉じたままです。
+* Claude がファイルを編集するかシェルコマンドを実行するたびに更新し、`source` からターンごとの `T1` `T2` … を選べます。ターン表示は Claude のファイル編集から作るので、シェル経由の変更は `Current` にだけ出ます。
+* `/add-dir` で加えたリポジトリなど、セッションが複数のリポジトリを扱うときは、パネルにリポジトリごとのタブが並びます。複数のリポジトリを含むフォルダーで始めたセッションでも使えます（v2.1.352 以降）。
+* `ask` はそのファイルの diff を次のプロンプトに添付します。別のファイルで押すと置き換わります。<kbd>Ctrl</kbd>+<kbd>X</kbd> <kbd>B</kbd>（`app:cycleDiffBase`）で比較対象をセッション → 未コミット → ブランチ分岐点と切り替え、リポジトリごとに記憶します。
+* ファイル一覧が長いときは <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> か <kbd>Ctrl</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> でスクロールします。
+* テストと生成ファイルは一覧から外れ、セッション前の変更は 1 行に畳まれます。件数の行をクリックすると開きます。サブモジュールは指すコミットが変わったときだけ 1 項目で出ます。
+* merge・rebase・cherry-pick・revert の途中は、直前に読んだ変更を表示し続け、操作の終了後に更新します。
+* クラシック描画のダイアログでは、<kbd>↑</kbd>/<kbd>↓</kbd> でファイルを選び、<kbd>Enter</kbd> で開き、<kbd>Esc</kbd> で戻ります。<kbd>Tab</kbd> で `source` と `ask` へ移ります。
 
 <div class="src">
-  出典: [interactive-mode#transcript-viewer](https://code.claude.com/docs/en/interactive-mode#transcript-viewer) · [#review-changes-with-/diff](https://code.claude.com/docs/en/interactive-mode#review-changes-with-%2Fdiff) · [commands](https://code.claude.com/docs/en/commands) · [settings-reference#viewmode](https://code.claude.com/docs/en/settings-reference#viewmode) · [keybindings#diff-panel-actions](https://code.claude.com/docs/en/keybindings#diff-panel-actions) · [fullscreen#search-and-review-the-conversation](https://code.claude.com/docs/en/fullscreen#search-and-review-the-conversation) · changelog 2.1.110
+  出典: [interactive-mode#transcript-viewer](https://code.claude.com/docs/en/interactive-mode#transcript-viewer) · [#review-changes-with-/diff](https://code.claude.com/docs/en/interactive-mode#review-changes-with-%2Fdiff) · [commands](https://code.claude.com/docs/en/commands) · [settings-reference#viewmode](https://code.claude.com/docs/en/settings-reference#viewmode) · [keybindings#diff-panel-actions](https://code.claude.com/docs/en/keybindings#diff-panel-actions) · [fullscreen#search-and-review-the-conversation](https://code.claude.com/docs/en/fullscreen#search-and-review-the-conversation) · changelog 2.1.110・2.1.352
+</div>
+
+<span id="ch13-away" />
+
+## 離席と使用量上限: 要約・待機・自動継続
+
+### 離席後の要約
+
+- 最後のターンから 3 分以上たち、端末がフォーカスを失っている間に、1 行の要約を作ります。戻ったときに表示します。3 ターン以上のセッションが対象で、続けて 2 回は出しません。
+- すぐに要約するには `/recap` を使います。どちらも 400 文字までです。自動の要約は `/config` の Session recap で無効にできます。`-p` では出ません。
+
+### 使用量の上限に達したとき
+
+- claude.ai プランの 5 時間の上限に作業中で達すると、区切りのよいところまで短く続けられる場合があります。その分は週の上限に数えます。フッターに `wrapping up` と表示します。
+- その後は、開いたままのセッションで上限のリセットを待ち、続きを自動で始めます（v2.1.234 以降、既定で有効）。リセットまで 24 時間以内の場合が対象です。
+
+```text
+Usage limit reached · limit resets 3:45pm
+Continuing automatically at 3:45pm · esc to cancel
+```
+
+| 操作・状況 | 結果 |
+| --- | --- |
+| 空の入力で <kbd>Esc</kbd>、または <kbd>Ctrl</kbd>+<kbd>C</kbd> | 待機を取り消す。同じリセットまでの間は自動で待たない |
+| プロンプトを送る | 待たずにそのプロンプトを送る |
+| `/usage-credits` で追加、`/upgrade` 後に再サインイン、`/model` で切り替え | 使えるようになっていればすぐに続ける |
+| 30 分を超えるスリープ中にリセットした | `Your usage limit has reset` と表示し、<kbd>Enter</kbd> を待つ |
+| 自動継続が 3 回続いた | 自動継続を止める。`/rate-limit-options` で次の動作を選ぶ |
+| 終了、`/clear`、`/resume`、`/login`、`/tui` など | 待機が終わる |
+
+- 続きの作業でも権限の確認は通常どおり出るので、離席中に止まることがあります。
+- 無効にするには `/config` の Continue automatically at usage limit、または `autoContinueAtUsageLimit: false` を使います。
+- バックグラウンドセッション、`-p`、API キー、クラウドプロバイダでは待機しません。Remote Control とエージェントチームのメンバーのセッションでは、`/rate-limit-options` から自分で始めます。
+
+<div class="src">
+  出典: [interactive-mode#session-recap](https://code.claude.com/docs/en/interactive-mode#session-recap) · [#keep-working-briefly-past-a-usage-limit](https://code.claude.com/docs/en/interactive-mode#keep-working-briefly-past-a-usage-limit) · [#wait-for-a-usage-limit-to-reset](https://code.claude.com/docs/en/interactive-mode#wait-for-a-usage-limit-to-reset) · [settings-reference#autocontinueatusagelimit](https://code.claude.com/docs/en/settings-reference#autocontinueatusagelimit)
+</div>
+
+<span id="ch13-links" />
+
+## フッターの PR 表示と Issue のリンク
+
+- 開いた PR のあるブランチでは、フッターに `PR #446` のようなリンクを出します。GitLab では `MR !N` です（v2.1.234 以降）。マージかクローズで消えます。
+- `git push` や、PR を変える `gh pr`・`glab mr` のコマンドがセッション内で成功すると、すぐに更新します。
+
+| 下線の色 | GitHub の PR | GitLab の MR |
+| --- | --- | --- |
+| 緑 | 承認済み | マージ可能 |
+| 黄 | レビュー待ち | その他の未マージ |
+| 赤 | 変更の要求あり | — |
+| 灰 | ドラフト | ドラフト |
+
+- GitHub では `GH_TOKEN`・`GITHUB_TOKEN` か `gh auth login` のトークンが必要です。GitLab では `glab auth login` が必要で、`GITLAB_TOKEN` だけでは表示しません。
+- Claude の返答の `owner/repo#123` は、クリックで Issue を開くリンクになります。`#123` だけの表記とコード内の表記はリンクになりません。リンク先のホストは、参照先ではなく、手元のリポジトリの remote から決まります。
+- 端末のハイパーリンク対応を検出できないときは `FORCE_HYPERLINK=1` でリンクを有効に、`0` で文字のままにします。
+
+<div class="src">
+  出典: [interactive-mode#pr-review-status](https://code.claude.com/docs/en/interactive-mode#pr-review-status) · [#gitlab-merge-requests](https://code.claude.com/docs/en/interactive-mode#gitlab-merge-requests) · [#issue-reference-links](https://code.claude.com/docs/en/interactive-mode#issue-reference-links)
 </div>
