@@ -1,7 +1,7 @@
 # Data files
 
 The JSON files in this directory feed the generated catalog and appendix slides (design §9, Part X) and the coverage lint.
-`tools/extract.mjs` builds them mechanically from the docs mirror and the raw `claude --help` captures of Claude Code 2.1.354.
+`tools/extract.mjs` builds them mechanically from the docs mirror and the raw `claude --help` captures of Claude Code 2.1.356.
 Agents then add the Japanese descriptions in batches (see [Japanese descriptions](#japanese-descriptions)).
 
 ## Files
@@ -66,7 +66,7 @@ Every row has these fields:
   - `args`: the argument part of the command cell. The docs row `/design consent`, `/design revoke` becomes two rows.
   - `kind`: `bundled-skill` (26) when the Purpose cell starts with **Skill**, `bundled-workflow` (1, `/deep-research`) when it starts with **Workflow**, otherwise `builtin` (104). The **Skill**/**Workflow** marker is removed from `desc_en`.
   - `removed`: true for `/design consent`, `/design revoke`, `/design-login`, `/pr-comments`, `/ultraplan`, and `/vim`, whose rows open with "Removed".
-  - `in_init`: whether the name is in the `slash_commands` array of the safe-mode `system/init` capture. `/design consent` matches `design-consent`. 51 rows match. The init names `__remote-workflow`, `workflow-launch-exec`, and `extra-usage` have no docs row.
+  - `in_init`: whether the name is in the `slash_commands` array of the safe-mode `system/init` capture. `/design consent` matches `design-consent`. 52 rows match. The init names `__remote-workflow`, `workflow-launch-exec`, and `extra-usage` have no docs row.
 
 ## Status
 

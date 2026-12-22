@@ -142,7 +142,7 @@
     "args": "[area or idea]",
     "kind": "builtin",
     "removed": false,
-    "in_init": false
+    "in_init": true
   },
   {
     "name": "/branch",
