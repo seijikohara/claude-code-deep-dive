@@ -178,7 +178,7 @@ system reminder は、ハーネスである Claude Code が会話に差し込む
 | タスクの催促、ファイル変更の通知、Skill 一覧              | `CLAUDE_CODE_DISABLE_ATTACHMENTS=1`。`@` メンションも展開されず平文で送られる。サブエージェント一覧と背景タスクの通知は届く                                                            |
 | `@` メンションの展開だけ                                  | `CLAUDE_CODE_DISABLE_FILE_MENTIONS=1`（v2.1.299 以降）。パスと「ファイルツールで読む」旨の注記が届く                                                                                   |
 
-- `CLAUDE_CODE_DISABLE_ATTACHMENTS`、`CLAUDE_CODE_DISABLE_FILE_MENTIONS`、`OTEL_LOG_RAW_API_BODIES` は、プロジェクト設定とローカル設定の `env` に書いても無視されます。シェルかユーザー設定で指定します。
+- `CLAUDE_CODE_DISABLE_ATTACHMENTS`、`CLAUDE_CODE_DISABLE_FILE_MENTIONS`、`OTEL_LOG_RAW_API_BODIES` は、プロジェクト設定とローカル設定の `env` に書いても無視されます。シェルかユーザー設定で指定します。`OTEL_LOG_RAW_API_BODIES` は managed settings でも指定できます。
 - SDK のメッセージストリームには reminder が含まれません。Claude が実際に受け取った内容は、リクエストを記録して確かめます。
 - `OTEL_LOG_RAW_API_BODIES=file:<dir>` は、各リクエストの本文をディレクトリに書き出します。自分で管理するゲートウェイなら、`ANTHROPIC_BASE_URL` を本文を記録するプロキシに向けます。
 
