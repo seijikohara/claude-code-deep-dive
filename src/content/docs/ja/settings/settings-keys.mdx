@@ -20,11 +20,11 @@ import { Badge } from "@astrojs/starlight/components";
 | `availableModels`        | 未設定（全モデル）               | メイン・サブエージェント・Skill・advisor で選べるモデルを制限                                           |
 | `modelOverrides`         | 未設定                           | Anthropic のモデル ID を、Bedrock の ARN などプロバイダ固有の ID に対応付け                             |
 | `modelSettings`          | 未設定                           | モデルごとに effort を保存（2.1.251 以降）                                                              |
-| `effortLevel`            | 未設定                           | `"low"`・`"medium"`・`"high"`・`"xhigh"`。保存の無いモデルの既定                                        |
+| `effortLevel`            | 未設定                           | `"low"`・`"medium"`・`"high"`・`"xhigh"`。保存の無いモデルの既定。user 設定の値は、Opus 5.5・Sonnet 5.5・Haiku 5.5・Fable 5.2 とそれより新しいモデルでは無視                                      |
 | `maxEffortLevel`         | 未設定（上限なし）               | effort の上限。全スコープで最も低い上限が効く                                                           |
 | `alwaysThinkingEnabled`  | 未設定（対応モデルで思考オン）   | `false` で拡張思考をオフ。常に思考するモデル（Opus 5.5・Sonnet 5.5・Haiku 5.5・Fable など）では効かない |
 | `advisorModel`           | 未設定（advisor オフ）           | advisor のモデル <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" /> 2027 年 1 月に終了（[Advisor](/claude-code-deep-dive/ja/fundamentals/advisor/)） |
-| `promptCacheTtl`         | 未設定                           | メイン会話のキャッシュ TTL。`"5m"` か `"1h"`                                                            |
+| `promptCacheTtl`         | 未設定                           | メイン会話のキャッシュ TTL。`"5m"` か `"1h"`（2.1.242 以降） |
 | `subagentPromptCacheTtl` | 未設定                           | サブエージェント、workflow、圧縮などメイン会話以外のキャッシュ TTL。`"5m"` か `"1h"`（2.1.242 以降）    |
 | `language`               | 未設定                           | 既定の応答言語。音声入力とセッション名にも使う。固定の一覧は無く、値をそのまま Claude に渡す            |
 
@@ -41,14 +41,14 @@ import { Badge } from "@astrojs/starlight/components";
 | `permissions.allow` / `ask` / `deny`               | 未設定                          | `Tool(specifier)` ルールの配列。全ファイルの要素を結合（[権限ルール](/claude-code-deep-dive/ja/settings/permission-rules/)） |
 | `permissions.defaultMode`                          | 未設定                          | 新規セッションのモード。`auto`・`bypassPermissions` は project・local では無視                                               |
 | `permissions.additionalDirectories`                | 未設定                          | 追加の作業ディレクトリ。共有ファイルでは trust 待ち                                                                          |
-| `permissions.blockReadsOutsideWorkingDirectories`  | 未設定                          | 作業ディレクトリ外の読み取りを全モードで拒否。`true` はどこからでも効く                                                      |
+| `permissions.blockReadsOutsideWorkingDirectories`  | 未設定                          | `Read`・`Grep`・`Glob`・`LSP` による作業ディレクトリ外の読み取りを全モードで拒否。`true` はどこからでも効く                                                      |
 | `permissions.blockWritesOutsideWorkingDirectories` | 未設定                          | `Write`・`Edit`・`NotebookEdit` の外部書き込みを全モードで拒否                                                               |
 | `permissions.denyInsteadOfPrompting`               | User or managed                 | 承認待ちになる呼び出しを拒否して、セッションを止めない（2.1.319 以降）                                                       |
 | `permissions.disableBypassPermissionsMode`         | 未設定                          | `"disable"` で `bypassPermissions` を禁止                                                                                    |
 | `disableAutoMode`                                  | 未設定                          | `"disable"` で auto mode を <kbd>Shift</kbd>+<kbd>Tab</kbd> の巡回から外し、`default` で開始する                             |
 | `autoMode`                                         | User or managed                 | auto mode の分類器に独自のルールを追加（[Auto mode](/claude-code-deep-dive/ja/settings/auto-mode/)）                         |
 | `useAutoModeDuringPlan`                            | User, local, or managed・`true` | plan mode でも分類器がシェルコマンドを審査                                                                                   |
-| `allowManagedPermissionRulesOnly`                  | Managed                         | user・project・local・`--settings` の権限ルールと `--allowedTools` を無視                                                    |
+| `allowManagedPermissionRulesOnly`                  | Managed                         | user・project・local・`--settings` の権限ルールと `--allowedTools` を無視。サンドボックスでは `Edit`・`WebFetch(domain:...)` の allow が残る                                                    |
 
 <div class="src">
   出典: [settings-reference#permission-settings](https://code.claude.com/docs/en/settings-reference#permission-settings) · 全キーは [設定キー全件](/claude-code-deep-dive/ja/appendix/settings/)
@@ -61,7 +61,7 @@ import { Badge } from "@astrojs/starlight/components";
 | キー                                               | 既定                         | 要点                                                                                                                        |
 | -------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `hooks`                                            | 未設定                       | イベントごとのフック定義。全ファイルでマージ（[Hooks](/claude-code-deep-dive/ja/extensions/hooks/)）                        |
-| `disableAllHooks`                                  | 未設定                       | フック、カスタムステータスライン、ファイル候補コマンドを止める。user の `true` は project の `false` に勝つ（2.1.353 以降） |
+| `disableAllHooks`                                  | 未設定                       | フック、カスタムステータスライン、ファイル候補コマンドを止める。managed のフックを止められるのは managed の値だけ。user の `true` は project の `false` に勝つ（2.1.353 以降） |
 | `allowedHttpHookUrls`                              | 未設定（全 URL）             | HTTP フックの送信先を制限                                                                                                   |
 | `enableAllProjectMcpServers`                       | 未設定（サーバーごとに確認） | project の `.mcp.json` の全サーバーを承認                                                                                   |
 | `enabledMcpjsonServers` / `disabledMcpjsonServers` | 未設定                       | `.mcp.json` のサーバーを個別に承認・拒否                                                                                    |
@@ -110,7 +110,7 @@ import { Badge } from "@astrojs/starlight/components";
 | キー                                         | スコープ・既定                | 要点                                                                                           |
 | -------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------- |
 | `sandbox.enabled`                            | `false`                       | Bash コマンドのサンドボックス（[サンドボックス](/claude-code-deep-dive/ja/settings/sandbox/)） |
-| `sandbox.autoAllowBashIfSandboxed`           | `false`                       | `true` でサンドボックス内のコマンドを確認なしで実行。2.1.324 より前の既定は `true`             |
+| `sandbox.autoAllowBashIfSandboxed`           | `false`                       | `true` でサンドボックス内のコマンドを確認なしで実行。auto mode では承認に使わない（2.1.345 以降）。2.1.324 より前の既定は `true`             |
 | `sandbox.filesystem.allowWrite` / `denyRead` | 未設定                        | サンドボックス内の書き込み先を追加、読み取りを禁止                                             |
 | `sandbox.filesystem.ask`                     | 未設定                        | サンドボックス内のコマンドが使う前に承認するパス（2.1.354 以降）                               |
 | `sandbox.credentials.preset`                 | User or managed・`"standard"` | `~/.ssh` や `~/.aws` などの認証情報の場所を隠す。`"none"` で読める（2.1.341 以降）             |
@@ -124,7 +124,7 @@ import { Badge } from "@astrojs/starlight/components";
 | `includeGitInstructions`                     | `true`                        | git の手順と git status のスナップショットを Claude に渡す                                     |
 | `apiKeyHelper`                               | 未設定                        | 認証情報を出力するコマンド。`/bin/sh`（Windows は `cmd`）で実行                                |
 | `customHeadersHelper`                        | User or managed               | モデルへのリクエストに加える HTTP ヘッダーを JSON で出力するコマンド（2.1.341 以降）           |
-| `forceLoginMethod`                           | 未設定                        | `"claudeai"`・`"console"`・`"gateway"` に限定                                                  |
+| `forceLoginMethod`                           | 未設定                        | `"claudeai"`・`"console"`・`"gateway"` に限定。`"gateway"` は project・local では無視                                                  |
 | `disableRemoteControl`                       | `false`                       | Remote Control を止める。`true` はどこからでも効く（2.1.339 以降）                             |
 | `autoUpdatesChannel`                         | `"latest"`                    | `"stable"` は通常 1 週間ほど前の版                                                             |
 | `env`                                        | 未設定                        | セッションとサブプロセスの環境変数（[環境変数](/claude-code-deep-dive/ja/settings/env-vars/)） |

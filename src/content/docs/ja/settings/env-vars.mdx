@@ -56,7 +56,7 @@ env-vars リファレンスに載る環境変数から、上級者がよく使�
 - 起動と同期: `CLAUDE_CODE_PROCESS_WRAPPER`、`CLAUDE_CODE_SYNC_SKILLS`、`CLAUDE_CODE_SYNC_PLUGINS`、`CLAUDE_CODE_PLUGIN_CACHE_DIR` ほか
 - サインインほか: `CLAUDE_CODE_OAUTH_TOKEN`、`CLAUDE_AX_*`、`CLAUDE_CODE_DISABLE_ATTACHMENTS`、`CLAUDE_CODE_DISABLE_FILE_MENTIONS` ほか
 
-上の変数は、シェル、user・managed 設定、`--settings` では効きます。
+上の変数は、シェルと user・managed 設定では効きます。OTel exporter の変数は、`--settings` のファイルでも効きます。
 
 `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` の `1` は、シェル、user 設定、`--settings` でだけ Code Mode をオンにします（[組み込みツール](/claude-code-deep-dive/ja/settings/tools/#ch21-code-mode)）。
 
@@ -109,7 +109,7 @@ env-vars リファレンスに載る環境変数から、上級者がよく使�
 | 変数                                       | 要点                                                                                                                            |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
 | `API_TIMEOUT_MS`                           | 各試行がレスポンスヘッダーを受け取るまでの時間。既定 600000（10 分）。`0` で解除（2.1.305 以降）                                |
-| `CLAUDE_CODE_MAX_RETRIES`                  | 失敗したリクエストの再試行回数。既定 10、上限 15。`529` では早めに止まる。無人実行で長く待つには `CLAUDE_CODE_RETRY_WATCHDOG=1` |
+| `CLAUDE_CODE_MAX_RETRIES`                  | 失敗したリクエストの再試行回数。既定 10、上限 15。`529` では早めに止まることがある。無人実行で長く待つには `CLAUDE_CODE_RETRY_WATCHDOG=1` |
 | `CLAUDE_CODE_DISABLE_RESPONSE_COMPRESSION` | `1` で非圧縮の応答を求める。圧縮された応答を途中で切るプロキシ向け。project・local では無視。2.1.331 以降                       |
 | `HTTPS_PROXY`・`NO_PROXY`                  | プロキシと、プロキシを通さない宛先（[ネットワークとゲートウェイ](/claude-code-deep-dive/ja/enterprise/network-gateways/)）      |
 | `CLAUDE_CODE_CERT_STORE`                   | CA 証明書の取得元。`bundled`・`system` をカンマ区切り                                                                           |
@@ -142,7 +142,7 @@ env-vars リファレンスに載る環境変数から、上級者がよく使�
 | `CLAUDE_CODE_ENABLE_TODO_TOOLS`                  | `1` で全モデルに Task 系ツールを出す（[組み込みツール](/claude-code-deep-dive/ja/settings/tools/#ch21-init-diff)）                                      |
 | `CLAUDE_CODE_DISABLE_WEB_FETCH`                  | `1` で WebFetch を外す。WebSearch は残る（2.1.285 以降）                                                                                                |
 | `CLAUDE_CODE_WEB_SEARCH_MODEL`                   | WebSearch の検索と要約に使うモデル。エイリアス、モデル ID、`inherit`。2.1.349 以降                                                                      |
-| `MCP_TIMEOUT`・`MCP_TOOL_TIMEOUT`                | MCP サーバーの起動 30000、ツール実行 100000000（約 28 時間）                                                                                            |
+| `MCP_TIMEOUT`・`MCP_TOOL_TIMEOUT`                | MCP サーバーの起動 30000、ツール実行 100000000（約 28 時間）。HTTP・SSE・claude.ai コネクタはリクエストごとに 60 秒でも切れ、`MCP_TOOL_TIMEOUT` を 60000 より大きくすると延びる                                                                                            |
 | `MAX_MCP_OUTPUT_TOKENS`                          | MCP ツール応答の上限。既定 25000。10,000 を超えると警告                                                                                                 |
 | `ENABLE_TOOL_SEARCH`                             | 未設定か `true` で MCP ツールを遅延読み込み。`auto`、`auto:N`、`false`                                                                                  |
 | `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`           | 同時に動くサブエージェントの上限。既定 64、メモリ 4 GB 以下では 32（2.1.349 より前は 20 まで下がることがあった）                                        |
@@ -185,7 +185,7 @@ env-vars リファレンスに載る環境変数から、上級者がよく使�
 | `CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR`                           | `1` で、auto mode が審査できない操作があっても、成功した `-p` の `is_error` を false に保つ。2.1.337 以降                                   |
 | `CLAUDE_CODE_SKIP_PROMPT_HISTORY`                                       | 入力履歴とトランスクリプトを書かない                                                                                                        |
 
-Claude Code は自分が起動するサブプロセス（Bash、フック、stdio MCP など）に `CLAUDECODE=1` と `CLAUDE_CODE_SESSION_ID` を設定します。スクリプトは、`CLAUDECODE` の有無で Claude Code の中かどうかを判定できます。
+Claude Code は自分が起動するサブプロセス（Bash、フック、stdio MCP など）に `CLAUDECODE=1` と `CLAUDE_CODE_SESSION_ID` を設定します。スクリプトは、`CLAUDECODE` の有無で Claude Code の中かどうかを判定できます。ただし、IDE 拡張機能も統合ターミナルに `CLAUDECODE` を設定します。
 
 <div class="src">
   出典: [env-vars#variables](https://code.claude.com/docs/en/env-vars#variables) · 全件は [環境変数全件](/claude-code-deep-dive/ja/appendix/env/)
@@ -247,9 +247,10 @@ Claude Code は自分が起動するサブプロセス（Bash、フック、stdi
 - `/ship` と `/steward`。サードパーティのプロバイダと Claude apps gateway では、2.1.331 以降なら使える
 - `claude --cloud` でのローカルリポジトリのアップロード
 - claude.ai の Skill とプラグインの同期。`DISABLE_TELEMETRY` か `DO_NOT_TRACK` だけで止めた場合は、2.1.341 以降なら同期できる
-- channels、MCP イベント、MCP サーバーの Skill、手元のセッションからコネクタへのファイル送信
+- channels、MCP イベント、手元のセッションからコネクタへのファイル送信
+- MCP サーバーの Skill。クラウドプロバイダでは、管理者が有効にした場合、2.1.347 以降なら使える
 - 対話ターミナル以外のセッションとサブエージェントでの MCP タスク（[MCP](/claude-code-deep-dive/ja/extensions/mcp/)）
-- advisor。Anthropic API では `CLAUDE_CODE_ENABLE_DEPRECATED_ADVISOR=1` で使える
+- advisor。Anthropic API では `CLAUDE_CODE_ENABLE_DEPRECATED_ADVISOR=1` で使える。Claude Platform on AWS と Claude Models on Google Cloud では、2.1.300 以降なら使える
 - Git Bash のある Windows で、PowerShell ツールが既定で有効になる動作
 
 <div class="src">
@@ -270,7 +271,7 @@ Claude Code は自分が起動するサブプロセス（Bash、フック、stdi
 | `CLAUDE_CODE_MAX_SUBAGENTS_PER_SESSION` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.224 |
 | `CLAUDE_SUBAGENT_BG_SHELL_MAX_MS` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.260 |
 | `TASK_MAX_OUTPUT_LENGTH` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.277 |
-| `CLAUDE_CODE_AUTO_BACKGROUND_WORKER_CHECKIN_SECONDS` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.283 |
+| `CLAUDE_CODE_AUTO_BACKGROUND_WORKER_CHECKIN_SECONDS` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.283。`CLAUDE_CODE_WORKER_CHECKIN_SCHEDULE` へ |
 | `CLAUDE_CODE_ENABLE_XAA` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.352（changelog） |
 | `CLAUDE_CODE_SEND_FEEDBACK` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2026-12-07 |
 
@@ -287,7 +288,7 @@ Claude Code は自分が起動するサブプロセス（Bash、フック、stdi
 | `subagentStatusLine` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.323（changelog） |
 | `feedbackDrafts` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2026-12-07 |
 
-- Removed の変数とキーは、書いても効果がありません。Deprecated のキーは今も読まれますが、新しい設定では置き換え先を使います。
+- Removed の変数とキーは、書いても効果がありません。Deprecated のキーは、効果のない `keybindingFlavor` を除いて今も読まれますが、新しい設定では置き換え先を使います。
 - `CLAUDE_CODE_ENABLE_AUTO_MODE` も互換のために受け付けるだけで、効果はありません。
 
 <div class="src">
