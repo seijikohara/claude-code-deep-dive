@@ -16,9 +16,22 @@ JavaScript か TypeScript のイベントハンドラーで、Claude Code の動
 - Mod は、`hooks/hooks.json` の `modules` にフックモジュールを 1 つ書いたプラグインです。インストールと配布は普通のプラグインと同じです（[プラグイン](/claude-code-deep-dive/ja/extensions/plugins/)）。
 - フック（ハンドラー）はイベントを観察する、書き換える、自分で応答する、のどれかをします。ファイル・プロセス・ネットワーク・描画には mods API `$` を通してだけ触れます。
 - 既定で有効です。ターミナルは v2.1.287 以降、Desktop は v2.1.286 以降です。
-- 止め方: 1 つなら `/plugin` で無効化、1 セッションなら `--safe-mode`、常に全部なら `"disableAllHooks": true`（設定フックとステータスラインも止まる）。
-- サンドボックスはありません。ユーザーとしてファイル・プロセス・ネットワークに触れ、プロンプトやツール呼び出しを書き換え、承認もできます。権限プロンプトの表示だけは変えられません。
-- フックはプラグインが読み込まれる全セッション（Bedrock などの全プロバイダー、`-p`、SDK、クラウドセッション）で動きます。描画はターミナル、Desktop、VS Code 拡張（2.1.299 以降）だけです。
+- 止め方: 1 つなら `/plugin` で無効化、1 セッションなら `--safe-mode`（組織の Mod は v2.1.326 から残る）、常に全部なら `"disableAllHooks": true`（設定フックとステータスラインも止まるが、同じプラグインの Skill や MCP サーバーは残る）。
+- サンドボックスはありません。ユーザーとしてファイル・プロセス・ネットワークに触れ、プロンプトやツール呼び出しを書き換え、承認もできます。権限プロンプト自体は Claude Code が描きます。
+- フックは、モデルのプロバイダーに関係なく動きます。
+
+| 動かす場所                         | フック                                     | 描画                                                                       |
+| ---------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------- |
+| ターミナル（JetBrains を含む）     | 動く                                       | 出る                                                                       |
+| Desktop の Code タブ               | 動く                                       | 出る（ターミナル専用の要素を除く）                                         |
+| Desktop の WSL セッション          | 動かない（プラグイン自体が使えない）       | 出ない                                                                     |
+| Desktop の SSH セッション          | 手元だけに入れた Mod は動かない            | 出ない                                                                     |
+| VS Code 拡張のパネル               | 動く                                       | 拡張 2.1.299 以降（feature flag を取得しないセッションでは 2.1.304 以降） |
+| `claude -p`・Agent SDK             | 動く                                       | 出ない                                                                     |
+| Remote Control                     | 手元のセッションで動く                     | 手元のターミナルに出る                                                     |
+| クラウドセッション                 | セッションに届いたプラグインなら動く       | 出ないセッションがある                                                     |
+
+Mod と設定フックの違いは次のとおりです。
 
 |                | Mod                                                | 設定フック                                     |
 | -------------- | -------------------------------------------------- | ---------------------------------------------- |
@@ -27,12 +40,25 @@ JavaScript か TypeScript のイベントハンドラーで、Claude Code の動
 | 描画           | できる                                             | できない                                       |
 | 書くもの       | JavaScript・TypeScript                             | スクリプトと `settings.json`                   |
 
-内蔵の Mod は `cc-plugin-agents-md`・`cc-plugin-diff`・`cc-plugin-plugin-authoring`・`cc-plugin-sec-default`・`cc-plugin-telemetry`・`cc-plugin-you-should-know` です。`disableAllHooks`・`--bare`・`--safe-mode` では止まりません。
+### 内蔵の Mod
 
-<span class="undocumented">`-p` の init の `plugins` には、docs に無い `cc-plugin-privacy@builtin` も出ます。 <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" /></span>
+Claude Code の機能の一部も Mod です。`/plugin` の **Built-in** タブ（v2.1.333 より前は **Installed**）に並び、`disableAllHooks`・`--bare`・`--safe-mode` では止まりません。
+
+| 名前                         | 役割                                                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `cc-plugin-agents-md`        | `AGENTS.md` をプロジェクトの指示として読み込む                                                                |
+| `cc-plugin-diff`             | `/diff` のペインを描く                                                                                        |
+| `cc-plugin-plan`             | `/plan` の計画をサイドバーに出す（一部のフルスクリーンのターミナル）                                          |
+| `cc-plugin-plugin-authoring` | Mod を書くための Skill `plugin-authoring` を加える                                                            |
+| `cc-plugin-sec-default`      | 組織が管理するものをユーザーの Mod から守る。無効にできない                                                   |
+| `cc-plugin-telemetry`        | Mod が記録した分析データを送る                                                                                |
+| `cc-plugin-you-should-know`  | 見落としの候補をプロンプトの上に出す。既定は無効                                                              |
+| `cc-plugin-easel`            | グラフを描くツールを加える（claude.ai のサブスクリプション。v2.1.321 以降、Team・Enterprise は v2.1.326 以降。WSL を除く macOS と Linux） |
+
+<span class="undocumented">docs の表は一部です。`claude plugin list` と `-p` の init の `plugins` には、`cc-plugin-privacy@builtin`・`cc-plugin-verbs@builtin` なども出ます。 <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" /></span>
 
 <div class="src">
-  出典: [plugins/mods/overview](https://code.claude.com/docs/en/plugins/mods/overview) · [#where-mods-run](https://code.claude.com/docs/en/plugins/mods/overview#where-mods-run) · [#mods-built-into-claude-code](https://code.claude.com/docs/en/plugins/mods/overview#mods-built-into-claude-code) · 実機確認 2.1.321
+  出典: [plugins/mods/overview](https://code.claude.com/docs/en/plugins/mods/overview) · [#where-mods-run](https://code.claude.com/docs/en/plugins/mods/overview#where-mods-run) · [#mods-built-into-claude-code](https://code.claude.com/docs/en/plugins/mods/overview#mods-built-into-claude-code) · changelog 2.1.326 · 実機確認 2.1.354
 </div>
 
 <span id="ch33-anatomy" />
@@ -62,14 +88,15 @@ export function register(on) {
 }
 ```
 
-- ファイルは `.claude-plugin/plugin.json`、`hooks/hooks.json`（`"modules": ["./register.js"]`）、フックモジュールの 3 つです。
-- モジュールは ES module で、`register(on, options)` を export します。`options` は `userConfig` の値です。
+- ファイルは `.claude-plugin/plugin.json`、`hooks/hooks.json`（`"modules": ["./register.js"]`）、フックモジュールの 3 つです。`$.state` を使うか mods API に名前空間を加えるときは、型を宣言する `types/index.d.ts` も必要です。
+- モジュールは ES module（`.js`・`.ts`・`.jsx`・`.tsx` など）で、`register(on, options)` を export します。`options` は `userConfig` の値です。
 - `e` は凍結されたデータです。変えるときは複製を `next` に渡します。
 - `next(e)` はミドルウェアの次段です。呼ばずに値を返すと、その場で応答したことになります。
 - matcher は値・配列・正規表現で絞ります。`'*'` は telemetry 以外の全イベントです。
+- 他の Mod のペインやボタンに届くフックには、matcher に `{ plugin: '*' }` を書きます（v2.1.323 以降）。
 
 <div class="src">
-  出典: [plugins/mods/overview#how-a-mod-works](https://code.claude.com/docs/en/plugins/mods/overview#how-a-mod-works) · [plugins/mods/reference#files](https://code.claude.com/docs/en/plugins/mods/reference#files) · [#the-hook-function](https://code.claude.com/docs/en/plugins/mods/reference#the-hook-function) · [plugins/mods/events#filter-which-events-a-hook-handles](https://code.claude.com/docs/en/plugins/mods/events#filter-which-events-a-hook-handles)
+  出典: [plugins/mods/overview#how-a-mod-works](https://code.claude.com/docs/en/plugins/mods/overview#how-a-mod-works) · [plugins/mods/reference#files](https://code.claude.com/docs/en/plugins/mods/reference#files) · [plugins/mods/events#how-a-hook-handles-an-event](https://code.claude.com/docs/en/plugins/mods/events#how-a-hook-handles-an-event) · [#filter-which-events-a-hook-handles](https://code.claude.com/docs/en/plugins/mods/events#filter-which-events-a-hook-handles) · [#hook-other-mods-drawings-and-controls](https://code.claude.com/docs/en/plugins/mods/events#hook-other-mods-drawings-and-controls)
 </div>
 
 <span id="ch33-events" />
@@ -78,67 +105,97 @@ export function register(on) {
 
 | 分類             | イベント（返せるもの）                                                                                                        |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| ツール           | `tool.call`（`{ deny }`・`{ result }`）、`tool.check`（`{ decision }`）、`tool.describe`                                      |
-| プロンプト       | `prompt.submit`（`{ drop }`）、`prompt.section`、`prompt.context`、`prompt.attachment`、`prompt.mention`、`skill.prompt` ほか |
-| コマンド・設定   | `command.run`（`{ text }`）、`config.set`、`settings.read`                                                                    |
+| ツール           | `tool.call`（`{ deny }`・`{ result }`）、`tool.check`（`{ decision }`）、`tool.run`、`tool.describe`、`tool.offer`            |
+| プロンプト       | `prompt.submit`（`{ drop }`）、`prompt.change`、`prompt.section`、`prompt.context`、`prompt.attachment`、`skill.prompt` ほか  |
+| コマンド・設定   | `command.run`（`{ text }`）、`config.set`（`{ deny }`）、`settings.read`（`{ value }`・`{ deny }`）                           |
 | ターン           | `turn.start`、`turn.step`（`model`・`effort` を差し替え）、`turn.complete`                                                    |
-| セッション       | `session.start`、`session.end`、`session.compact`（`{ skip }`）、`session.append`                                             |
-| サブエージェント | `agent.offer`、`agent.spawn`（`{ deny }`）                                                                                    |
-| 画面             | `ui.render`、`ui.press`、`ui.input`、`ui.select`、`ui.close` ほか                                                             |
+| セッション       | `session.start`、`session.end`、`session.compact`（`{ skip }`）、`session.append`、`session.receive`（`{ consumed }`）ほか    |
+| サブエージェント | `agent.offer`、`agent.spawn`（`{ deny }`）、`agent.report`（`{ consumed }`）                                                  |
+| 画面             | `ui.render`、`ui.press`、`ui.input`、`ui.select`、`ui.key`（v2.1.333 以降）、`ui.close` ほか                                  |
 | 他の Mod         | `plugin.register`（`{ refuse }`）、`engine.create`                                                                            |
 | その他           | `classic.<Event>`（設定フック）、`$` の各メソッド（`fs.read` など）                                                           |
 
-1. 内蔵ガード `sec-default@builtin`（読み込まれる場合）と managed の `prependPlugins`
+イベントと引数の完全な一覧は、Claude Code のリポジトリの型定義 `mods/types/claude-code.d.ts` にあります。
+
+Mod は次の順に動きます。
+
+1. 内蔵ガード `sec-default@builtin`（読み込まれる場合）、managed の `prependPlugins`、その他の組織の Mod
 2. ユーザーがインストールした Mod（依存先より先に動く）
 3. managed の `appendPlugins`
 4. その他の内蔵 Mod、最後に Claude Code 本体
 
-- 先頭ほど外側で、後ろの Mod が見るかどうかを決めます。managed の `PreToolUse` は最初の `tool.call` より前、他の `PreToolUse` は最後の `next` の後に動きます。
+- 先頭ほど外側で、後ろの Mod が見るかどうかを決めます。managed の `PreToolUse` は最初の `tool.call` より前（Mod が呼び出しを書き換えるともう一度）、他の `PreToolUse` は最後の `next` の後に動きます。
 - `tool.check` は `PreToolUse` の後、権限プロンプト・auto mode の分類器・`PermissionRequest` の前に発火します。
 - `.catch` の無いフックが例外かタイムアウトになると飛ばされ、`my-mod: tool.call hook skipped: threw Error: boom` と記録されます。止める側に倒すなら `.catch` で拒否を返します。
-- changelog だけにある追加: `prompt.change` フック（2.1.300）、`tool.check` の `decider: "person"`（2.1.304）。
 
 <div class="src">
-  出典: [plugins/mods/reference#events](https://code.claude.com/docs/en/plugins/mods/reference#events) · [plugins/mods/events#the-order-mods-run-in](https://code.claude.com/docs/en/plugins/mods/events#the-order-mods-run-in) · [#handle-a-hook-that-fails](https://code.claude.com/docs/en/plugins/mods/events#handle-a-hook-that-fails) · changelog 2.1.300, 2.1.304（リファレンス未掲載）
+  出典: [plugins/mods/events#hook-what-claude-is-doing](https://code.claude.com/docs/en/plugins/mods/events#hook-what-claude-is-doing) · [#the-order-mods-run-in](https://code.claude.com/docs/en/plugins/mods/events#the-order-mods-run-in) · [#handle-a-hook-that-fails](https://code.claude.com/docs/en/plugins/mods/events#handle-a-hook-that-fails) · [plugins/mods/reference#look-up](https://code.claude.com/docs/en/plugins/mods/reference#look-up) · [claude-code.d.ts（v2.1.354）](https://github.com/anthropics/claude-code/blob/v2.1.354/mods/types/claude-code.d.ts)
 </div>
 
 <span id="ch33-api" />
 
 ## mods API と描画
 
-| 名前空間                | 主なメソッドと上限                                                          |
-| ----------------------- | --------------------------------------------------------------------------- |
-| `$.ui`                  | `open`・`invalidate`・`place`・`toast`・`status`・`log`・`ask`・`view` ほか |
-| `$.command`・`$.tool`   | `register`・`run`・`call`・`list`。登録したツールは `mcp__<plugin>__<name>` |
-| `$.model`               | `complete`（`maxTokens` 既定 1024）・`fork`・`classify`                     |
-| `$.prompt`・`$.session` | `submit`（`asUser: true`）、`messages`・`usage` ほか                        |
-| `$.fs`・`$.process`     | 1 ファイル 4 MiB。`run` はシェルなしで 30 秒（最大 10 分）                  |
-| `$.http`・`$.mcp`       | `fetch` は 30 秒・リダイレクト 5 回。`call`・`connect`                      |
-| `$.store`・`$.state`    | 端末共通の KV（4 MiB）、リアクティブな状態                                  |
+| 名前空間                | 主なメソッドと上限                                                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `$.ui`                  | `open`・`close`・`invalidate`・`place`・`toast`・`status`・`log`・`ask`・`copy`・`view` ほか                              |
+| `$.command`・`$.tool`   | `register`・`run`・`call`・`list`。登録したツールは `mcp__<plugin>__<name>`                                               |
+| `$.model`               | `complete`（`maxTokens` 既定 1024、64,000 かモデルの上限まで）・`stream`・`fork`・`classify`                              |
+| `$.prompt`・`$.session` | `submit`（`asUser: true`）・`fill`・`suggest`。`messages`（最新の 4,096 件まで）・`usage`・`send`・`append` ほか      |
+| `$.agent`               | `spawn`・`list`・`register`                                                                                               |
+| `$.fs`                  | `read`・`write`・`list`・`stat`・`remove` ほか。1 ファイル 4 MiB。`read` は `offset`・`length` で分割可（v2.1.326 以降） |
+| `$.process`             | `run`（シェルなし、既定 30 秒、最大 10 分）・`spawn`・`open`（v2.1.336 以降）                                             |
+| `$.http`・`$.mcp`       | `fetch`（30 秒・リダイレクト 5 回・本文 4 MiB）・`stream`。`call`・`connect`                                              |
+| `$.store`・`$.state`    | 端末に残る KV（合計 4 MiB）、セッションが終わるか `/clear` まで残るリアクティブな状態                                     |
+| `$.settings`・`$.env`   | 設定の `read`、環境変数の `get`・`set`                                                                                    |
+| `$.clock`               | `every`・`after`・`now`・`sleep`                                                                                          |
+| `$.theme`               | `set`・`clear`（v2.1.319 以降）                                                                                           |
+| `$.wasm`                | `compile`（v2.1.326 以降）                                                                                                |
 
-モジュールには Node.js API も `setTimeout` もありません（`$.clock.after` を使う）。フックの実行時間は 10 秒、`prompt.edit` は 50 ms、`.catch` は 1 秒までです。
+モジュールには Node.js API も `setTimeout` もありません（`$.clock.after` を使う）。
 
-- 描画先は `Pane`（`$.ui.open`）、`AbovePrompt`（帯）、`Placed`（ターミナル）、`Backdrop`（Desktop・モバイル）と、`Spinner`・`ToolUse` など本体の部品です。
-- 要素は `$.ui.resolve(e)` から得る `Box`・`Text`・`Button`・`Input`・`Select`・`Markdown`・`Code` などです。木は 20,000 要素・深さ 32 まで、再描画は毎秒 10 回（ターミナルの表示中のペインなどは 30 回）までです。
-- changelog だけにある追加: `$.ui.view({ agentId })`（2.1.300。reference の `$.ui` 行にはメソッド名 `view` だけがある）、`virtualText`（2.1.300）。
+| 対象                                    | 実行時間の上限                                     |
+| --------------------------------------- | -------------------------------------------------- |
+| フック 1 回（`next` と API の待ちを除く） | 40 秒（v2.1.339 より前は 10 秒）                   |
+| `.catch`                                | 15 秒（v2.1.339 より前は 1 秒）                    |
+| `prompt.edit`                           | 50 ms                                              |
+| `ui.key`                                | 1 回のキー入力につき、全フックの合計で 50 ms       |
+| `session.end`                           | 全フックの合計で 1.5 秒（SessionEnd フックの予算） |
 
-:::danger[食い違い]
+### 描画先と要素
 
-- **changelog 2.1.321**: Mod 自身の `$.tool.call`・`$.mcp.call` は、自分の ask ルール、`dontAsk`、`-p` でも確認を出さない。deny ルールと組織ポリシーは効く。
-- **mods/admin**: `$.mcp.call` は「セッションの権限ルールの下で」MCP ツールを呼ぶ。
+| 描画先                                                                 | 描く場所                                       |
+| ---------------------------------------------------------------------- | ---------------------------------------------- |
+| `Pane`（`$.ui.open`）、`AbovePrompt`（帯）                             | ターミナル・Desktop・VS Code                   |
+| `BesidePrompt`（プロンプトの右、v2.1.331 以降）                        | フルスクリーンのターミナル・Desktop            |
+| `Underlay`（空白部分の背景、v2.1.331 以降）                            | フルスクリーンのターミナル                     |
+| `Placed`（会話の中の行）                                               | ターミナル                                     |
+| `Backdrop`（会話の背景）                                               | Desktop                                        |
+| `UserMessage`・`AssistantMessage`・`ToolUse`・`ToolResult`・`Spinner`  | ターミナル・Desktop・VS Code（本体の部品）     |
+| `AskUserQuestion`                                                      | ターミナル・Desktop・VS Code。上に足すだけ     |
+| `AgentRow`（v2.1.326 以降）                                            | ターミナル・VS Code の Focus view              |
 
-本資料は新しい changelog の記述を 2.1.321 の動作とします。
-:::
+- 要素は `$.ui.resolve(e)` から得ます。`Box`・`Text`・`Button`・`Link`・`Code`・`Markdown`・`Input`・`Select` はターミナル、Desktop、VS Code で使えます。`Raster` はターミナル、`Shader` は Desktop だけです。
+- 木は 20,000 要素・深さ 32・100,000 文字まで、再描画は毎秒 10 回（ターミナルの表示中のペインなどは 30 回）までです。
+- 利用者が開いていないペインは、ターミナルの幅が 144 桁（一度開いた後は 110 桁）以上あるときに出ます。
+
+### 権限ルールとの関係
+
+Mod 自身の呼び出しには、権限ルールの保護を当てにできません。
+
+- `$.tool.call` と `$.mcp.call` は、権限ルール、権限プロンプト、フックの `ask`、auto mode の分類器を飛ばすことがあります。`$.mcp.call` は確認を出しません。
+- `$.fs` と `$.process` は、ユーザーの権限でファイルを読み書きし、プログラムを起動します。
+- 入れる前に `claude plugin validate <dir>` を実行し、`hooks:` と `calls:` の行で、使うイベントと API を確かめます。
 
 <div class="src">
-  出典: [mods/reference](https://code.claude.com/docs/en/plugins/mods/reference#mods-api-methods) · [mods/api](https://code.claude.com/docs/en/plugins/mods/api) · [mods/admin](https://code.claude.com/docs/en/plugins/mods/admin#review-what-a-mod-can-do) · changelog 2.1.300（`virtualText` などはリファレンス未掲載）· changelog 2.1.321
+  出典: [plugins/mods/api](https://code.claude.com/docs/en/plugins/mods/api) · [plugins/mods/reference#limits](https://code.claude.com/docs/en/plugins/mods/reference#limits) · [#render-sites](https://code.claude.com/docs/en/plugins/mods/reference#render-sites) · [plugins/mods/interface#build-a-tree-from-elements](https://code.claude.com/docs/en/plugins/mods/interface#build-a-tree-from-elements) · [plugins/mods/admin#know-which-controls-still-apply](https://code.claude.com/docs/en/plugins/mods/admin#know-which-controls-still-apply) · [#review-what-a-mod-can-do](https://code.claude.com/docs/en/plugins/mods/admin#review-what-a-mod-can-do) · [claude-code.d.ts（v2.1.354）](https://github.com/anthropics/claude-code/blob/v2.1.354/mods/types/claude-code.d.ts)
 </div>
 
 <span id="ch33-test-admin" />
 
 ## テスト・作成・組織での管理
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude plugin validate ./lab-mod
 …
   ❯ ./register.js hooks: session.start, tool.call, command.run{…}
@@ -150,26 +207,41 @@ $ claude plugin validate ./lab-mod
 
 $ claude plugin test ./lab-mod
 tests/lab-mod.test.ts:
-(pass) /labtally counts tool calls [37.03ms]
+(pass) /labtally counts tool calls [19.95ms]
 
  1 pass
  0 fail
-Ran 1 test across 1 file. [0.36s]
+Ran 1 test across 1 file. [0.12s]
 ```
 
 - キットは `claude-code/testing` です。セッション・サインイン・ネットワークは不要で、失敗すると exit 1 です。
-- Mod の無いディレクトリで実行すると、Mod を読み込めるか分かります（`no hooks module to load` なら可。実機は exit 1）。
+- Mod の無いディレクトリで実行すると、Mod を読み込めるか分かります。`no hooks module to load` なら可です（実機は exit 1）。
 
-* Claude に頼むと内蔵 Skill `plugin-authoring` が使われ、`~/.claude/dev-mods/` の下に書かれます。
-* 組織: managed settings か `managed-mcp.json` があるか、Team・Enterprise の `/login` なら内蔵ガードが先頭で動き、ユーザーの Mod は deny・ask ルールを越えて承認できません。`$.fs`・`$.process` は権限ルールの対象外です。
-* ユーザーの Mod を止めるのは `pluginConfigs` の `cc-plugin-sec-default@builtin` にある `allowManagedModsOnly` です。組織の Mod の順序は `prependPlugins`・`appendPlugins` で決めます。
+### Claude に書かせる
 
-:::danger[食い違い]
+内蔵 Skill `plugin-authoring` が、Mod を `~/.claude/dev-mods/<session id>/<mod>/` に書きます。置き場所は `cleanupPeriodDays` を過ぎると消えるので、残す Mod は別の場所へ移します。
 
-- **changelog 2.1.321**: Claude が書いた Mod は auto と bypass モードでは確認なしで有効になり、`dontAsk` では読み込まれない。headless でも `.claude/skills` の Mod を変更時に再読み込みする（`CLAUDE_CODE_PLUGIN_DIR_WATCH=0` で停止）。
-- **docs**: mods/create は hot reload を有効にするか確認すると記載。env-vars は、`--plugin-dir` の Mod を非対話で再読み込みするには `1` が必要と記載。
-  :::
+| 権限モード・セッション                                                                        | 読み込み                                                               |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `default`・`acceptEdits`                                                                      | 最初のファイルを保存すると、hot reload を有効にするか尋ねる            |
+| `auto`・`bypassPermissions`                                                                   | 尋ねずに、ターンの終わりに読み込む                                     |
+| `dontAsk`、信頼していないフォルダ、`--safe-mode`・`--bare`・`disableAllHooks`                 | 読み込まない                                                           |
+| `default`・`acceptEdits` の `claude -p`                                                       | その実行では読み込まない                                               |
+
+`CLAUDE_CODE_PLUGIN_DIR_WATCH`（v2.1.287 以降）は、ディスク上の変更の再読み込みを決めます。未設定なら、skills-dir の Mod は複数のプロンプトを受けるセッションで、`--plugin-dir` の Mod は対話ターミナルだけで再読み込みします。`1` で `--plugin-dir` も skills-dir と同じ扱いになり、`0` で全部止まります。
+
+### 組織での管理
+
+- managed settings か `managed-mcp.json` があるか、Team・Enterprise の `/login` なら、内蔵ガードが先頭で動きます。ユーザーの Mod は、deny・ask ルールと `PreToolUse` の拒否を越えて承認できません。
+- ガードがあると、ユーザーの Mod の `prompt.section`・`skill.prompt`・`settings.read`・`session.compact`・`classic.*` などのフックは飛ばされます。
+- ガードの設定は、managed settings の `pluginConfigs` の `cc-plugin-sec-default@builtin` にある `options` に書きます。`allowManagedModsOnly` はユーザーの Mod を止め、`allowModsToOverrideDenyRules` は deny ルールを越える承認を許します。
+- 組織の Mod の順序は `prependPlugins`・`appendPlugins` で決めます。`prependPlugins` を書くときは、ガードを残すために `sec-default@builtin` も並べます。
+- リモートのマーケットプレイスの Mod を組織のものとして扱うには、managed settings で次の全部を満たします（v2.1.324 以降）。
+
+  - `enabledPlugins` で `true` にする
+  - `extraKnownMarketplaces` でマーケットプレイスを宣言する
+  - `prependPlugins` か `appendPlugins` に ID を書く
 
 <div class="src">
-  出典: [plugins/mods/test](https://code.claude.com/docs/en/plugins/mods/test) · [mods/troubleshoot](https://code.claude.com/docs/en/plugins/mods/troubleshoot#check-whether-mods-can-load) · [mods/create](https://code.claude.com/docs/en/plugins/mods/create#ask-claude-for-a-mod) · [mods/admin](https://code.claude.com/docs/en/plugins/mods/admin) · [env-vars](https://code.claude.com/docs/en/env-vars) · changelog 2.1.321 · 実機確認 2.1.321
+  出典: [plugins/mods/test](https://code.claude.com/docs/en/plugins/mods/test) · [plugins/mods/troubleshoot#check-whether-mods-can-load](https://code.claude.com/docs/en/plugins/mods/troubleshoot#check-whether-mods-can-load) · [plugins/mods/create#ask-claude-for-a-mod](https://code.claude.com/docs/en/plugins/mods/create#ask-claude-for-a-mod) · [plugins/mods/admin](https://code.claude.com/docs/en/plugins/mods/admin) · [env-vars](https://code.claude.com/docs/en/env-vars) · 実機確認 2.1.354
 </div>
