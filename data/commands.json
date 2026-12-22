@@ -1,5 +1,16 @@
 [
   {
+    "name": "/access",
+    "desc_ja": "Cyber Verification Program など、アカウントが参加している検証プログラムを読み取り専用で一覧表示する。",
+    "status": "ga",
+    "anchor": "https://code.claude.com/docs/en/commands#all-commands",
+    "aliases": [],
+    "args": "",
+    "kind": "builtin",
+    "removed": false,
+    "in_init": false
+  },
+  {
     "name": "/add-dir",
     "desc_ja": "現在のセッションでファイルにアクセスできる作業ディレクトリを追加する。",
     "status": "ga",
@@ -8,20 +19,18 @@
     "args": "<path>",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/advisor",
-    "desc_ja": "別のモデルに助言を求めるアドバイザーツールを有効化・無効化し、`fable`・`opus`・`sonnet` か完全なモデル ID を指定する。",
-    "status": "ga",
+    "desc_ja": "非推奨で 2027 年 1 月から順次停止する、別のモデルに助言を求めるアドバイザーツールを有効化・無効化する。",
+    "status": "deprecated",
     "anchor": "https://code.claude.com/docs/en/commands#all-commands",
     "aliases": [],
     "args": "[model|off]",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "RAN (no arg prints current advisor + usage)"
+    "in_init": true
   },
   {
     "name": "/agents",
@@ -32,8 +41,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "RAN (prints reminder text)"
+    "in_init": true
   },
   {
     "name": "/artifact-capabilities",
@@ -44,8 +52,7 @@
     "args": "",
     "kind": "bundled-skill",
     "removed": false,
-    "in_init": false,
-    "headless": "not run"
+    "in_init": false
   },
   {
     "name": "/artifact-diagramming",
@@ -56,8 +63,7 @@
     "args": "",
     "kind": "bundled-skill",
     "removed": false,
-    "in_init": false,
-    "headless": "not run"
+    "in_init": false
   },
   {
     "name": "/artifacts",
@@ -68,8 +74,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/auto-mode-setup",
@@ -80,8 +85,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": true
   },
   {
     "name": "/autocompact",
@@ -92,8 +96,7 @@
     "args": "[auto|<tokens>]",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "RAN (prints current window)"
+    "in_init": true
   },
   {
     "name": "/autofix-pr",
@@ -104,8 +107,7 @@
     "args": "[prompt]",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "not run (spawns cloud session)"
+    "in_init": false
   },
   {
     "name": "/background",
@@ -118,8 +120,7 @@
     "args": "[prompt]",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg (probed as `/bg`)"
+    "in_init": false
   },
   {
     "name": "/batch",
@@ -130,8 +131,18 @@
     "args": "<instruction>",
     "kind": "bundled-skill",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": true
+  },
+  {
+    "name": "/big-bets",
+    "desc_ja": "最も大きな利益や節約につながる作業を探すクラウドセッションを開始し、段階的に提供されている。",
+    "status": "ga",
+    "anchor": "https://code.claude.com/docs/en/commands#all-commands",
+    "aliases": [],
+    "args": "[area or idea]",
+    "kind": "builtin",
+    "removed": false,
+    "in_init": false
   },
   {
     "name": "/branch",
@@ -142,8 +153,7 @@
     "args": "[name]",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/btw",
@@ -154,8 +164,18 @@
     "args": "[question]",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
+  },
+  {
+    "name": "/buddy",
+    "desc_ja": "12 月 15 日から 1 月 3 日（UTC）まで、メッセージ入力欄の横に表示する仮想ペットを孵化させるか選ぶ。",
+    "status": "ga",
+    "anchor": "https://code.claude.com/docs/en/commands#all-commands",
+    "aliases": [],
+    "args": "",
+    "kind": "builtin",
+    "removed": false,
+    "in_init": false
   },
   {
     "name": "/bug",
@@ -168,8 +188,7 @@
     "args": "[report]",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg (probed as `/share`)"
+    "in_init": false
   },
   {
     "name": "/cd",
@@ -180,8 +199,20 @@
     "args": "<path>",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
+  },
+  {
+    "name": "/changelog",
+    "desc_ja": "バージョンごとのリリースノートを閲覧・検索し、別名 `/release-notes` でも実行できる。",
+    "status": "ga",
+    "anchor": "https://code.claude.com/docs/en/commands#all-commands",
+    "aliases": [
+      "/release-notes"
+    ],
+    "args": "",
+    "kind": "builtin",
+    "removed": false,
+    "in_init": false
   },
   {
     "name": "/chrome",
@@ -192,8 +223,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/claude-api",
@@ -201,11 +231,21 @@
     "status": "ga",
     "anchor": "https://code.claude.com/docs/en/commands#all-commands",
     "aliases": [],
-    "args": "[migrate|upgrade|api-version|managed-agents-onboard|managed-agents-secure|prompt-audit|cost-optimize|build-eval|hillclimb|preserved-thinking-migration]",
+    "args": "[migrate|upgrade|api-version|managed-agents-onboard|managed-agents-secure|prompt-audit|harness-audit|cost-optimize|latency-optimize|build-eval|hillclimb|preserved-thinking-migration]",
     "kind": "bundled-skill",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": true
+  },
+  {
+    "name": "/claude-approvals",
+    "desc_ja": "Claude Approvals のポリシーファイルや分類器を編集・説明・調整する。",
+    "status": "ga",
+    "anchor": "https://code.claude.com/docs/en/commands#all-commands",
+    "aliases": [],
+    "args": "[what to change or explain]",
+    "kind": "bundled-skill",
+    "removed": false,
+    "in_init": true
   },
   {
     "name": "/claude-in-chrome",
@@ -216,8 +256,7 @@
     "args": "[task]",
     "kind": "bundled-skill",
     "removed": false,
-    "in_init": false,
-    "headless": "not run"
+    "in_init": false
   },
   {
     "name": "/clear",
@@ -231,8 +270,7 @@
     "args": "[name]",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "RAN (empty output; `/reset`, `/new` same)"
+    "in_init": true
   },
   {
     "name": "/code-review",
@@ -240,13 +278,13 @@
     "status": "ga",
     "anchor": "https://code.claude.com/docs/en/commands#all-commands",
     "aliases": [
-      "/review"
+      "/review",
+      "/ship:review"
     ],
-    "args": "[low|medium|high|xhigh|max|ultra] [--fix] [--comment] [--max-findings n|all|default] [pr#|branch|path]",
+    "args": "[low|medium|high|xhigh|max|ultra] [--fix] [--comment] [--include-nits] [--include-pre-existing] [--max-findings n|all|default] [pr#|branch|path]",
     "kind": "bundled-skill",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": true
   },
   {
     "name": "/color",
@@ -257,8 +295,7 @@
     "args": "[color|default]",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "RAN (`Session color set to: <color>`)"
+    "in_init": true
   },
   {
     "name": "/compact",
@@ -269,8 +306,7 @@
     "args": "[instructions]",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": true
   },
   {
     "name": "/config",
@@ -283,8 +319,7 @@
     "args": "[key=value ...]",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "RAN (`/config --help` prints key list; `/settings --help` same)"
+    "in_init": true
   },
   {
     "name": "/context",
@@ -295,8 +330,7 @@
     "args": "[all]",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "RAN"
+    "in_init": true
   },
   {
     "name": "/copy",
@@ -307,8 +341,7 @@
     "args": "[N]",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/dataviz",
@@ -319,8 +352,7 @@
     "args": "[request]",
     "kind": "bundled-skill",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": true
   },
   {
     "name": "/debug",
@@ -331,8 +363,7 @@
     "args": "[description]",
     "kind": "bundled-skill",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": true
   },
   {
     "name": "/deep-research",
@@ -343,8 +374,7 @@
     "args": "<question>",
     "kind": "bundled-workflow",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": true
   },
   {
     "name": "/design",
@@ -355,60 +385,55 @@
     "args": "[brief]",
     "kind": "bundled-skill",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": false
   },
   {
     "name": "/design consent",
-    "desc_ja": "Claude Design へのアクセスを Claude に許可・撤回し、`/design consent` は求められたら自分で入力する。",
-    "status": "ga",
+    "desc_ja": "独立版 Claude Design の終了に伴い v2.1.349 で削除され、`/design-sync` での使用も不要になった。",
+    "status": "removed",
     "anchor": "https://code.claude.com/docs/en/commands#all-commands",
     "aliases": [],
     "args": "",
     "kind": "builtin",
-    "removed": false,
-    "in_init": true,
-    "headless": "not run (changes account access)"
+    "removed": true,
+    "in_init": false
   },
   {
     "name": "/design revoke",
-    "desc_ja": "Claude Design へのアクセスを Claude に許可・撤回し、`/design consent` は求められたら自分で入力する。",
-    "status": "ga",
+    "desc_ja": "独立版 Claude Design の終了に伴い v2.1.349 で削除され、`/design-sync` での使用も不要になった。",
+    "status": "removed",
     "anchor": "https://code.claude.com/docs/en/commands#all-commands",
     "aliases": [],
     "args": "",
     "kind": "builtin",
-    "removed": false,
-    "in_init": true,
-    "headless": "not run (changes account access)"
+    "removed": true,
+    "in_init": false
   },
   {
     "name": "/design-login",
-    "desc_ja": "`/design-sync` で使うデザインシステムへのアクセスを claude.ai アカウントで認可する。",
-    "status": "ga",
+    "desc_ja": "独立版 Claude Design の終了に伴い v2.1.349 で削除され、`/design-sync` での使用も不要になった。",
+    "status": "removed",
     "anchor": "https://code.claude.com/docs/en/commands#all-commands",
     "aliases": [],
     "args": "",
     "kind": "builtin",
-    "removed": false,
-    "in_init": false,
-    "headless": "not run"
+    "removed": true,
+    "in_init": false
   },
   {
     "name": "/design-sync",
-    "desc_ja": "リポジトリの React デザインシステムを変換して Claude Design にアップロードし、実際のコンポーネントでデザインさせる。",
+    "desc_ja": "リポジトリの React デザインシステムを、Design System アーティファクトとして claude.ai に公開する。",
     "status": "ga",
     "anchor": "https://code.claude.com/docs/en/commands#all-commands",
     "aliases": [],
     "args": "[hint]",
     "kind": "bundled-skill",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": true
   },
   {
     "name": "/desktop",
-    "desc_ja": "現在のセッションを Claude Code Desktop アプリで続行する（Claude サブスクリプションが必要）。",
+    "desc_ja": "現在のセッションを Claude Code Desktop アプリで続行し、別名 `/app` でも実行できる。",
     "status": "ga",
     "anchor": "https://code.claude.com/docs/en/commands#all-commands",
     "aliases": [
@@ -417,8 +442,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg (`/app` same)"
+    "in_init": false
   },
   {
     "name": "/diff",
@@ -429,8 +453,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/doctor",
@@ -443,8 +466,7 @@
     "args": "[prompt-audit [path]]",
     "kind": "bundled-skill",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": true
   },
   {
     "name": "/effort",
@@ -455,8 +477,18 @@
     "args": "[level|auto|status|ultracode [on|off]]",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "RAN (`/effort status` → `Effort level: auto (currently medium)`)"
+    "in_init": true
+  },
+  {
+    "name": "/eval-builder",
+    "desc_ja": "過去のバグで `/code-review` を試して `REVIEW.md` を調整するか、Claude Approvals の分類器を試す。",
+    "status": "ga",
+    "anchor": "https://code.claude.com/docs/en/commands#all-commands",
+    "aliases": [],
+    "args": "[question]",
+    "kind": "bundled-skill",
+    "removed": false,
+    "in_init": true
   },
   {
     "name": "/exit",
@@ -469,8 +501,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg (`/quit` same)"
+    "in_init": false
   },
   {
     "name": "/export",
@@ -481,8 +512,7 @@
     "args": "[filename]",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/fast",
@@ -493,8 +523,7 @@
     "args": "[on|off]",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "not run (toggles a persisted setting)"
+    "in_init": true
   },
   {
     "name": "/feedback",
@@ -505,8 +534,7 @@
     "args": "[report]",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "not run (could send a report)"
+    "in_init": false
   },
   {
     "name": "/fewer-permission-prompts",
@@ -517,20 +545,18 @@
     "args": "",
     "kind": "bundled-skill",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": true
   },
   {
     "name": "/focus",
-    "desc_ja": "直前のプロンプト・1 行のツール呼び出し要約・最終応答だけを表示するフォーカスビューを切り替え、フルスクリーン描画でのみ使える。",
+    "desc_ja": "直前のプロンプト・1 行のツール要約・最終応答だけの表示を切り替え、ターミナルではフルスクリーン描画を要する。",
     "status": "ga",
     "anchor": "https://code.claude.com/docs/en/commands#all-commands",
     "aliases": [],
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "not run (toggles persisted viewMode)"
+    "in_init": true
   },
   {
     "name": "/fork",
@@ -541,8 +567,7 @@
     "args": "[prompt]",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/goal",
@@ -553,8 +578,7 @@
     "args": "[condition|clear]",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "RAN (`No goal set. Usage: /goal <condition>`)"
+    "in_init": true
   },
   {
     "name": "/heapdump",
@@ -565,8 +589,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "not run (writes heap snapshot to ~/Desktop)"
+    "in_init": true
   },
   {
     "name": "/help",
@@ -577,8 +600,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/hooks",
@@ -589,8 +611,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/ide",
@@ -601,8 +622,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/import",
@@ -613,8 +633,7 @@
     "args": "[codex|gemini|cursor] [--dry-run] [--yes]",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "not run (reads other agents' config on this machine)"
+    "in_init": true
   },
   {
     "name": "/init",
@@ -625,8 +644,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": true
   },
   {
     "name": "/insights",
@@ -637,8 +655,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": true
   },
   {
     "name": "/install-github-app",
@@ -649,8 +666,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/install-slack-app",
@@ -661,8 +677,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "not run (opens browser OAuth)"
+    "in_init": false
   },
   {
     "name": "/keybindings",
@@ -673,8 +688,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "not run (would create/open ~/.claude/keybindings.json)"
+    "in_init": false
   },
   {
     "name": "/list-agents",
@@ -687,8 +701,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "RAN (`/peers` same)"
+    "in_init": true
   },
   {
     "name": "/login",
@@ -699,8 +712,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "not run"
+    "in_init": false
   },
   {
     "name": "/logout",
@@ -711,8 +723,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "not run (signs out)"
+    "in_init": false
   },
   {
     "name": "/loop",
@@ -725,8 +736,7 @@
     "args": "[interval] [prompt]",
     "kind": "bundled-skill",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": true
   },
   {
     "name": "/mcp",
@@ -734,11 +744,10 @@
     "status": "ga",
     "anchor": "https://code.claude.com/docs/en/commands#all-commands",
     "aliases": [],
-    "args": "[reconnect (<server>|all)|enable|disable [<server>|all]]",
+    "args": "[(reconnect|enable|disable) (<server>|all)]",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "RAN (text summary + usage line)"
+    "in_init": true
   },
   {
     "name": "/memory",
@@ -749,8 +758,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/mobile",
@@ -764,8 +772,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg (`/ios`, `/android` same)"
+    "in_init": false
   },
   {
     "name": "/model",
@@ -776,8 +783,29 @@
     "args": "[model]",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "RAN (prints current model + accepted names)"
+    "in_init": true
+  },
+  {
+    "name": "/motion",
+    "desc_ja": "概要をもとに Claude Motion のアーティファクトとしてアニメーションを作成し、ターミナルでは使えない。",
+    "status": "ga",
+    "anchor": "https://code.claude.com/docs/en/commands#all-commands",
+    "aliases": [],
+    "args": "[brief]",
+    "kind": "bundled-skill",
+    "removed": false,
+    "in_init": false
+  },
+  {
+    "name": "/notifications",
+    "desc_ja": "期限切れが近いログインやサインインが必要な MCP サーバーなど、このセッションの通知を一覧表示する。",
+    "status": "ga",
+    "anchor": "https://code.claude.com/docs/en/commands#all-commands",
+    "aliases": [],
+    "args": "",
+    "kind": "builtin",
+    "removed": false,
+    "in_init": false
   },
   {
     "name": "/output-style",
@@ -788,8 +816,7 @@
     "args": "[style]",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "RAN"
+    "in_init": true
   },
   {
     "name": "/passes",
@@ -800,8 +827,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/permissions",
@@ -814,20 +840,18 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg (`/allowed-tools` same)"
+    "in_init": false
   },
   {
     "name": "/plan",
-    "desc_ja": "プロンプトから直接プランモードに入り、説明を渡すとそのタスクにすぐ取りかかる。",
+    "desc_ja": "プランモードまたはサイドバーで作業前に Claude に計画を書かせ、説明を渡すとそのタスクから始める。",
     "status": "ga",
     "anchor": "https://code.claude.com/docs/en/commands#all-commands",
     "aliases": [],
-    "args": "[description]",
+    "args": "[open|description]",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/plugin",
@@ -838,8 +862,7 @@
     "args": "[subcommand]",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg (bare and `/plugin list`)"
+    "in_init": false
   },
   {
     "name": "/plugin-authoring",
@@ -850,8 +873,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": true
   },
   {
     "name": "/powerup",
@@ -862,8 +884,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/pr-comments",
@@ -874,8 +895,7 @@
     "args": "[PR]",
     "kind": "builtin",
     "removed": true,
-    "in_init": false,
-    "headless": "→ model (unregistered)"
+    "in_init": false
   },
   {
     "name": "/privacy-settings",
@@ -886,8 +906,18 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
+  },
+  {
+    "name": "/project",
+    "desc_ja": "このセッションの使用量レポートを紐づける claude.ai の Project を設定し、Enterprise プランで使える。",
+    "status": "ga",
+    "anchor": "https://code.claude.com/docs/en/commands#all-commands",
+    "aliases": [],
+    "args": "[id|address|clear] [--save]",
+    "kind": "builtin",
+    "removed": false,
+    "in_init": false
   },
   {
     "name": "/radio",
@@ -898,8 +928,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "not run (opens browser)"
+    "in_init": false
   },
   {
     "name": "/rate-limit-options",
@@ -910,8 +939,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/recap",
@@ -922,20 +950,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "RAN (`Nothing to recap yet — send a message first.`)"
-  },
-  {
-    "name": "/release-notes",
-    "desc_ja": "対話型のバージョンピッカーで変更履歴を表示し、特定バージョンまたは全バージョンのリリースノートを確認する。",
-    "status": "ga",
-    "anchor": "https://code.claude.com/docs/en/commands#all-commands",
-    "aliases": [],
-    "args": "",
-    "kind": "builtin",
-    "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": true
   },
   {
     "name": "/reload-plugins",
@@ -946,8 +961,7 @@
     "args": "[--force]",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "RAN"
+    "in_init": true
   },
   {
     "name": "/reload-skills",
@@ -958,8 +972,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "RAN"
+    "in_init": true
   },
   {
     "name": "/remote-control",
@@ -972,8 +985,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg (probed as `/rc`)"
+    "in_init": false
   },
   {
     "name": "/remote-env",
@@ -984,8 +996,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/rename",
@@ -996,8 +1007,7 @@
     "args": "[name]",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "RAN (`Session renamed to: <name>`)"
+    "in_init": true
   },
   {
     "name": "/restart",
@@ -1010,8 +1020,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "not run (restarts process)"
+    "in_init": false
   },
   {
     "name": "/resume",
@@ -1024,8 +1033,7 @@
     "args": "[session]",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg (`/continue` same)"
+    "in_init": false
   },
   {
     "name": "/rewind",
@@ -1039,8 +1047,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg (`/checkpoint`, `/undo` same)"
+    "in_init": false
   },
   {
     "name": "/run",
@@ -1051,8 +1058,7 @@
     "args": "",
     "kind": "bundled-skill",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": true
   },
   {
     "name": "/run-skill-generator",
@@ -1063,8 +1069,7 @@
     "args": "",
     "kind": "bundled-skill",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": true
   },
   {
     "name": "/sandbox",
@@ -1075,8 +1080,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/schedule",
@@ -1089,8 +1093,7 @@
     "args": "[description]",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "RAN via alias `/routines` (skill → model turn)"
+    "in_init": true
   },
   {
     "name": "/scroll-speed",
@@ -1101,8 +1104,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/security-review",
@@ -1113,8 +1115,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": true
   },
   {
     "name": "/setup-bedrock",
@@ -1125,8 +1126,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/setup-vertex",
@@ -1137,8 +1137,18 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
+  },
+  {
+    "name": "/ship",
+    "desc_ja": "作業をコミット・プッシュして PR を作成し、レビュー後も PR を監視して指摘や失敗したチェックを修正する。",
+    "status": "ga",
+    "anchor": "https://code.claude.com/docs/en/commands#all-commands",
+    "aliases": [],
+    "args": "[level] [pr] [+bot]",
+    "kind": "bundled-skill",
+    "removed": false,
+    "in_init": false
   },
   {
     "name": "/simplify",
@@ -1149,8 +1159,7 @@
     "args": "[target]",
     "kind": "bundled-skill",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": true
   },
   {
     "name": "/skill-doctor",
@@ -1161,8 +1170,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "RAN"
+    "in_init": true
   },
   {
     "name": "/skills",
@@ -1173,8 +1181,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/slides",
@@ -1185,8 +1192,7 @@
     "args": "[brief]",
     "kind": "bundled-skill",
     "removed": false,
-    "in_init": false,
-    "headless": "not run"
+    "in_init": false
   },
   {
     "name": "/status",
@@ -1197,8 +1203,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/statusline",
@@ -1209,20 +1214,31 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
+  },
+  {
+    "name": "/steward",
+    "desc_ja": "開いている PR を事前レビューなしでこのセッションから監視し、指摘や失敗したチェックの修正をプッシュする。",
+    "status": "ga",
+    "anchor": "https://code.claude.com/docs/en/commands#all-commands",
+    "aliases": [
+      "/ship:steward"
+    ],
+    "args": "[pr] [+bot]",
+    "kind": "bundled-skill",
+    "removed": false,
+    "in_init": false
   },
   {
     "name": "/stickers",
-    "desc_ja": "Claude Code のステッカーを注文する。",
+    "desc_ja": "Claude Code のステッカーを入手できるかどうか確認する。",
     "status": "ga",
     "anchor": "https://code.claude.com/docs/en/commands#all-commands",
     "aliases": [],
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "not run (opens browser)"
+    "in_init": false
   },
   {
     "name": "/stop",
@@ -1233,8 +1249,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/subtask",
@@ -1245,8 +1260,18 @@
     "args": "<task>",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
+  },
+  {
+    "name": "/tags",
+    "desc_ja": "管理者が用意したタグから、このセッションの使用量レポートに付けるものを最大 5 つ選ぶ。",
+    "status": "ga",
+    "anchor": "https://code.claude.com/docs/en/commands#all-commands",
+    "aliases": [],
+    "args": "[tag=value ...|clear]",
+    "kind": "builtin",
+    "removed": false,
+    "in_init": false
   },
   {
     "name": "/tasks",
@@ -1259,8 +1284,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg (`/bashes` same)"
+    "in_init": false
   },
   {
     "name": "/team-onboarding",
@@ -1271,12 +1295,11 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": true
   },
   {
     "name": "/teleport",
-    "desc_ja": "クラウドセッションをこのターミナルに取り込み、ピッカーで選んだセッションのブランチと会話を取得する。",
+    "desc_ja": "ピッカーで選んだクラウドセッションの会話をこのターミナルに取り込む（claude.ai のサブスクリプションが必要）。",
     "status": "ga",
     "anchor": "https://code.claude.com/docs/en/commands#all-commands",
     "aliases": [
@@ -1285,8 +1308,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg (probed as `/tp`)"
+    "in_init": false
   },
   {
     "name": "/terminal-setup",
@@ -1297,8 +1319,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/theme",
@@ -1309,8 +1330,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/tui",
@@ -1318,11 +1338,10 @@
     "status": "ga",
     "anchor": "https://code.claude.com/docs/en/commands#all-commands",
     "aliases": [],
-    "args": "[default|fullscreen]",
+    "args": "[classic|fullscreen]",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/ultraplan",
@@ -1333,8 +1352,7 @@
     "args": "<prompt>",
     "kind": "builtin",
     "removed": true,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/ultrareview",
@@ -1345,8 +1363,7 @@
     "args": "[PR or branch]",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "not run (billed cloud review)"
+    "in_init": true
   },
   {
     "name": "/update-config",
@@ -1357,8 +1374,7 @@
     "args": "[request]",
     "kind": "bundled-skill",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": true
   },
   {
     "name": "/upgrade",
@@ -1369,8 +1385,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "not run (opens browser)"
+    "in_init": false
   },
   {
     "name": "/usage",
@@ -1384,8 +1399,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "RAN (`/cost`, `/stats` same output)"
+    "in_init": true
   },
   {
     "name": "/usage-credits",
@@ -1396,8 +1410,7 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": true,
-    "headless": "not run (opens browser)"
+    "in_init": true
   },
   {
     "name": "/verify",
@@ -1408,8 +1421,7 @@
     "args": "",
     "kind": "bundled-skill",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": true
   },
   {
     "name": "/vim",
@@ -1420,8 +1432,7 @@
     "args": "",
     "kind": "builtin",
     "removed": true,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/voice",
@@ -1432,8 +1443,7 @@
     "args": "[hold|tap|off]",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   },
   {
     "name": "/web-setup",
@@ -1444,8 +1454,18 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "not run (uploads gh credentials)"
+    "in_init": false
+  },
+  {
+    "name": "/whiteboard",
+    "desc_ja": "概要をもとに Claude Whiteboards のアーティファクトとして新しいホワイトボードを作成する。",
+    "status": "ga",
+    "anchor": "https://code.claude.com/docs/en/commands#all-commands",
+    "aliases": [],
+    "args": "[brief]",
+    "kind": "bundled-skill",
+    "removed": false,
+    "in_init": false
   },
   {
     "name": "/workflow-authoring",
@@ -1456,8 +1476,7 @@
     "args": "",
     "kind": "bundled-skill",
     "removed": false,
-    "in_init": true,
-    "headless": "not run"
+    "in_init": true
   },
   {
     "name": "/workflows",
@@ -1468,7 +1487,6 @@
     "args": "",
     "kind": "builtin",
     "removed": false,
-    "in_init": false,
-    "headless": "N/A msg"
+    "in_init": false
   }
 ]

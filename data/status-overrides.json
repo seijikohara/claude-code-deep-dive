@@ -1,17 +1,19 @@
 {
   "_comment": "Feature-level status from docs/ledger.md §2 and §6, applied on top of the per-row status that tools/extract.mjs derives from each row's own text. Rows for settings and env vars that only exist for a non-GA feature carry that feature's status; flags and subcommands seen only in --help carry Undocumented.",
   "commands": {
-    "/advisor": "experimental",
     "/schedule": "preview",
     "/ultrareview": "preview",
     "/background": "preview",
     "/stop": "preview",
     "/focus": "preview",
     "/scroll-speed": "preview",
-    "/fork": "preview"
+    "/fork": "preview",
+    "/big-bets": "beta",
+    "/claude-approvals": "beta",
+    "/eval-builder": "beta"
   },
   "env": {
-    "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "experimental",
+    "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "deprecated",
     "ENABLE_BETA_TRACING_DETAILED": "beta",
     "BETA_TRACING_ENDPOINT": "beta",
     "CLAUDE_CODE_ALT_SCREEN_FULL_REPAINT": "preview",
@@ -28,10 +30,15 @@
     "CLAUDE_CODE_DISABLE_BG_EXIT_HANDOFF": "preview",
     "CLAUDE_CODE_DISABLE_BG_STABLE_PATH": "preview",
     "CLAUDE_JOB_DIR": "preview",
-    "CLAUDE_CODE_DISABLE_MCP_TASK_BACKGROUND": "beta"
+    "CLAUDE_CODE_ENABLE_DEPRECATED_ADVISOR": "deprecated",
+    "CLAUDE_CODE_DIM_BEHIND_DIALOGS": "preview",
+    "CLAUDE_CODE_IMAGE_THUMBNAILS": "preview",
+    "CLAUDE_CODE_NEW_VIRTUAL_LIST": "preview",
+    "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "experimental",
+    "CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS": "beta",
+    "CLAUDE_CODE_DISABLE_NESTED_SESSION_ID": "beta"
   },
   "settings": {
-    "advisorModel": "experimental",
     "teammateMode": "experimental",
     "tui": "preview",
     "autoScrollEnabled": "preview",
@@ -42,23 +49,42 @@
     "disableAgentView": "preview",
     "defaultToAgentsView": "preview",
     "leftArrowOpensAgents": "preview",
-    "worktree.bgIsolation": "preview"
+    "worktree.bgIsolation": "preview",
+    "allowMobileSimulatorToolsOutsideSandbox": "beta",
+    "allowNestedModelAccessUnderForceLogin": "beta",
+    "disableMobileSimulatorTools": "beta"
   },
   "tools": {
     "PowerShell": "preview",
-    "RemoteTrigger": "preview"
+    "RemoteTrigger": "preview",
+    "McpEvents": "beta",
+    "REPL": "experimental"
   },
   "cli-flags": {
-    "--advisor": "experimental",
     "--teammate-mode": "experimental",
     "--bg": "preview",
     "--brief": "undocumented",
-    "--file": "undocumented"
+    "--file": "undocumented",
+    "--correlation-id": "beta",
+    "--metadata": "beta",
+    "--exec": "preview",
+    "--dangerously-load-development-channels": "preview",
+    "--environment": "beta",
+    "--ref": "beta"
   },
   "cli-commands": {
     "claude agents": "preview",
     "claude ultrareview": "preview",
     "claude self-hosted-runner": "beta",
-    "claude plugin restore-set-aside": "undocumented"
+    "claude accept-program": "undocumented",
+    "claude attach": "preview",
+    "claude daemon logs": "preview",
+    "claude daemon run": "preview",
+    "claude daemon status": "preview",
+    "claude daemon stop": "preview",
+    "claude logs": "preview",
+    "claude respawn": "preview",
+    "claude rm": "preview",
+    "claude stop": "preview"
   }
 }

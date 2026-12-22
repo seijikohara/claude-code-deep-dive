@@ -28,6 +28,13 @@
     "can_block": true
   },
   {
+    "name": "PreSkillShellCommand",
+    "desc_ja": "スキルに埋め込まれたシェルコマンドの実行前に発火し、コマンドの実行をブロックできる。",
+    "status": "ga",
+    "anchor": "https://code.claude.com/docs/en/hooks#preskillshellcommand",
+    "can_block": true
+  },
+  {
     "name": "PreToolUse",
     "desc_ja": "ツール呼び出しの実行前に発火し、その呼び出しをブロックできる。",
     "status": "ga",
@@ -123,6 +130,13 @@
     "desc_ja": "API エラーでターンが終了したときに発火する。",
     "status": "ga",
     "anchor": "https://code.claude.com/docs/en/hooks#stopfailure",
+    "can_block": false
+  },
+  {
+    "name": "Interrupt",
+    "desc_ja": "割り込みによってメイン会話のターンが終了したときに発火する。",
+    "status": "ga",
+    "anchor": "https://code.claude.com/docs/en/hooks#interrupt",
     "can_block": false
   },
   {

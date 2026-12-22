@@ -1,23 +1,22 @@
 # Data files
 
 The JSON files in this directory feed the generated catalog and appendix slides (design §9, Part X) and the coverage lint.
-`tools/extract.mjs` builds them mechanically from the docs mirror and the raw `claude --help` captures of Claude Code 2.1.321.
+`tools/extract.mjs` builds them mechanically from the docs mirror and the raw `claude --help` captures of Claude Code 2.1.354.
 Agents then add the Japanese descriptions in batches (see [Japanese descriptions](#japanese-descriptions)).
 
 ## Files
 
-| File                | Rows | Source                                                                                                                       | One row per                                      |
-| :------------------ | ---: | :--------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------- |
-| `settings.json`     |  249 | `docs/settings-reference.md`                                                                                                 | `### \`key\`` heading                            |
-| `env.json`          |  402 | `docs/env-vars.md`, table under `## Variables`                                                                               | table row                                        |
-| `cli-flags.json`    |   83 | `docs/cli-reference.md`, `## CLI flags` table, merged with `raw/help/root.txt`                                               | flag (63 in both, 17 docs only, 3 help only)     |
-| `cli-commands.json` |   69 | `docs/cli-reference.md`, `## CLI commands` table, merged with the `Commands:` blocks of every `raw/help/*.txt`               | command (23 in both, 13 docs only, 33 help only) |
-| `hook-events.json`  |   33 | `docs/hooks.md`, event table under `## Hook lifecycle`                                                                       | event                                            |
-| `tools.json`        |   46 | `docs/tools-reference.md`, `Tool / Description / Permission required` table                                                  | tool                                             |
-| `commands.json`     |  119 | `docs/commands.md`, `## All commands` table; `raw/headless/safe_nousersettings_stream.redacted.json`; `notes/commands-ui.md` | slash command (116 current + 3 removed)          |
+| File                | Rows | Source                                                                                                         | One row per                                      |
+| :------------------ | ---: | :------------------------------------------------------------------------------------------------------------- | :----------------------------------------------- |
+| `settings.json`     |  265 | `docs/settings-reference.md`                                                                                   | `### \`key\`` heading                            |
+| `env.json`          |  455 | `docs/env-vars.md`, table under `## Variables`                                                                 | table row                                        |
+| `cli-flags.json`    |   86 | `docs/cli-reference.md`, `## CLI flags` table, merged with `raw/help/root.txt`                                 | flag (64 in both, 19 docs only, 3 help only)     |
+| `cli-commands.json` |   71 | `docs/cli-reference.md`, `## CLI commands` table, merged with the `Commands:` blocks of every `raw/help/*.txt` | command (24 in both, 14 docs only, 33 help only) |
+| `hook-events.json`  |   35 | `docs/hooks.md`, event table under `## Hook lifecycle`                                                         | event                                            |
+| `tools.json`        |   60 | `docs/tools-reference.md`, `Tool / Description` table                                                          | tool                                             |
+| `commands.json`     |  131 | `docs/commands.md`, `## All commands` table; `raw/headless/safe_nousersettings_stream.redacted.json`           | slash command (125 current + 6 removed)          |
 
 Paths in the Source column are relative to the research root in `$CCDD_RESEARCH`.
-The plan expected 41 tools; the 2.1.321 docs table has 46 rows.
 
 ## Shared fields
 
@@ -39,7 +38,7 @@ Every row has these fields:
   - `type`, `default`: the `* **Type**:` and `* **Default**:` bullets, links reduced. A type that ends with `one of:` lists the values from its sub-bullets.
   - `summary_en`: the key's one-line description from the Settings index table.
   - `desc_en` is the first paragraph. When the section opens with a `> [!WARNING]` callout, the callout text comes first. When the paragraph ends with `:` and introduces a list, the list items follow it, separated by `;` (`idleCompaction`, `strictPluginOnlyCustomization.hooks`, `disableDesktopLocalSessions`).
-  - `taskOutputMaxChars` has no Scope, Type, or Default bullets. Its `scope` comes from the index table; `type` and `default` are empty.
+  - The removed keys `taskOutputMaxChars` and `feedbackDrafts` have no Scope, Type, or Default bullets. Their `scope` comes from the index table; `type` and `default` are empty.
   - `anchor` uses the fragment from the index table link, for example `#attribution-commit`.
 - `env.json`: `desc_en` is the Purpose cell. Every `anchor` is `env-vars#variables`, because the docs give no per-variable fragment.
 - `cli-flags.json`
@@ -57,20 +56,17 @@ Every row has these fields:
   - `in_docs` means "in the cli-reference `## CLI commands` table", not "documented". Help-only commands such as `claude mcp add` and `claude plugin install` are covered on other docs pages (`mcp`, `plugins/cli-reference`). Do not badge them `Undocumented` on that basis.
   - `in_help` is true when the command appears in the `Commands:` block of `claude --help` or of a nested capture such as `claude mcp --help`. The parent comes from each capture's `Usage:` line. `help` entries are skipped.
 - `hook-events.json`
-  - `can_block` is true when the summary row says "Can block": `UserPromptExpansion`, `PreToolUse`, `PreModelSwitch`.
-  - The flag reflects only that summary row, not the per-event exit-code and decision-control sections of `hooks.md`.
+  - `can_block` comes from the "Can block?" column of the `### Exit code 2 behavior per event` table in `hooks.md`. An event that the table does not list falls back to its summary row.
 - `tools.json`
-  - `permission`: the "Permission required" cell (`Yes` 14, `No` 32).
   - `anchor` uses the tool's own section (`#bash-tool-behavior`) when the row links to one or a `## <Tool> tool` heading exists. Otherwise it is the page URL.
 - `commands.json`
-  - `aliases`: from "Alias:", "Aliases:", "Also available as", and "`/x` and `/y` are aliases" in the row, plus the three alias-only rows (`/cost`, `/stats` → `/usage`; `/review` → `/code-review`). There are 24 aliases in total.
+  - `aliases`: from "Alias:", "Aliases:", "Also available as", and "`/x` and `/y` are aliases" in the row, plus the three alias-only rows (`/cost`, `/stats` → `/usage`; `/review` → `/code-review`). There are 27 aliases in total.
   - Alias-only rows are folded into their targets and are not separate rows.
   - History such as `/bug`'s "were aliases of `/feedback`" is not folded.
   - `args`: the argument part of the command cell. The docs row `/design consent`, `/design revoke` becomes two rows.
-  - `kind`: `bundled-skill` (20) when the Purpose cell starts with **Skill**, `bundled-workflow` (1, `/deep-research`) when it starts with **Workflow**, otherwise `builtin` (98). The **Skill**/**Workflow** marker is removed from `desc_en`.
-  - `removed`: true for `/pr-comments`, `/ultraplan`, `/vim`, whose rows open with "Removed".
-  - `in_init`: whether the name is in the `slash_commands` array of the safe-mode `system/init` capture. `/design consent` matches `design-consent`. 52 rows match. The init names `__remote-workflow`, `workflow-launch-exec`, and `extra-usage` have no docs row.
-  - `headless`: the `` `-p` probe `` cell of the slash command catalog in `notes/commands-ui.md`, copied verbatim.
+  - `kind`: `bundled-skill` (26) when the Purpose cell starts with **Skill**, `bundled-workflow` (1, `/deep-research`) when it starts with **Workflow**, otherwise `builtin` (104). The **Skill**/**Workflow** marker is removed from `desc_en`.
+  - `removed`: true for `/design consent`, `/design revoke`, `/design-login`, `/pr-comments`, `/ultraplan`, and `/vim`, whose rows open with "Removed".
+  - `in_init`: whether the name is in the `slash_commands` array of the safe-mode `system/init` capture. `/design consent` matches `design-consent`. 51 rows match. The init names `__remote-workflow`, `workflow-launch-exec`, and `extra-usage` have no docs row.
 
 ## Status
 
@@ -82,7 +78,7 @@ Every row has these fields:
 | "public beta" or "(beta)"                                                               | `beta`         |
 | "Experimental" opening a sentence, "(experimental)", or "is/are experimental"           | `experimental` |
 | "[DEPRECATED]", "(deprecated)", "Deprecated" opening a sentence, or "is/are deprecated" | `deprecated`   |
-| A description that opens with "Removed" (`commands.json` only)                          | `removed`      |
+| A description that opens with "Removed"                                                 | `removed`      |
 | none of the above                                                                       | `ga`           |
 
 "The deprecated `X`" describes another key, so it does not count.
@@ -90,21 +86,17 @@ Every row has these fields:
 
 Current non-`ga` rows:
 
-- settings: 4 `deprecated`, 1 `experimental`.
-- env: 2 `deprecated`, 1 `experimental`, 1 `preview`, 1 `beta`.
-- cli-flags: 1 `preview`, 1 `deprecated`.
-- commands: 3 `removed`.
+- settings: 5 `deprecated`, 4 `removed`, 1 `experimental`.
+- env: 8 `removed`, 2 `deprecated`, 1 `experimental`, 1 `preview`, 1 `beta`.
+- cli-flags: 2 `deprecated`, 1 `preview`, 1 `removed`.
+- cli-commands: 1 `beta`.
+- tools: 2 `removed`.
+- commands: 6 `removed`, 1 `deprecated`.
 
 `CLAUDE_CODE_PROPAGATE_TRACEPARENT` is `beta` only because its row ends with "See Traces (beta)".
 
-Entries outside `commands.json` whose description opens with "Removed in vX" stay `ga` under the rule:
-
-- settings: `taskOutputMaxChars`, `permissionExplainerEnabled`, `teammateDefaultModel`.
-- env: 7 variables, such as `TASK_MAX_OUTPUT_LENGTH`.
-- tools: `TaskOutput`.
-- cli-flags: `--enable-auto-mode`.
-
-The extraction log lists all of them.
+`status-overrides.json` adds the feature-level labels of `docs/ledger.md` §2 to rows whose own text names no status.
+`DataTable.astro` applies them when it renders a table.
 
 ## Japanese descriptions
 
@@ -118,7 +110,7 @@ The extraction log lists all of them.
 - Batches apply in file-name order, so a later batch overrides an earlier one. Three corrective batches exist:
   - `settings.05.json` fixes three settings (`enableArtifact`, `idleCompaction`, `terminalProgressBarEnabled`) whose first paragraph does not say what the key does. Those rows follow `summary_en`.
   - `env.07.json` and `commands.03.json` fix three rows whose wording went beyond `desc_en`.
-- 49 rows have a `desc_ja` under 25 characters, all from short sources.
+- 46 rows have a `desc_ja` under 25 characters, all from short sources.
 - Translators shortened long sources to their main point. They added no facts.
 - Rerunning `tools/extract.mjs` keeps each `desc_ja` whose `desc_en` did not change. It drops and logs any `desc_ja` whose source changed.
 
