@@ -193,14 +193,14 @@ for await (const message of query({
 - TS では、`fallbackModel` に `model` と同じ値を渡すと起動時に例外になります。
 - `taskBudget`（API 側のトークン予算）、`loadTimeoutMs`（既定 60000）、`sessionStoreFlush` は docs が _Alpha_ と記しています。
 
-### CLI に対応するフラグがない主なオプション
+### 上の表にない主なオプション
 
 | オプション                          | 内容                                                                                                                  |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `askWhenAutoModeCannotCheck`        | auto mode の検査ができないとき、拒否せず `canUseTool` に回す（TS v0.3.339 以降。Python は `ask_when_auto_mode_cannot_check`） |
 | `verbatimPrompts`                   | プロンプトを書いたとおりに渡す。`@path` の展開と `/` のコマンドの実行をしない（TS v0.3.280 以降。Python は `verbatim_prompts`） |
 | `settingsDelivery`（TS）            | `settings` と `sandbox` を引数で渡すか（`argv`、既定）、stdin で渡すか（`initialize`）。v0.3.345 以降                   |
-| `projectConfigRoot`（TS）           | `cwd` が worktree のとき、設定・`.mcp.json`・`.claude/` を読む元の checkout                                           |
+| `projectConfigRoot`（TS）           | `cwd` が worktree のとき、プロジェクトの設定・`.mcp.json`・`.claude/` の skill やエージェントなどを読む元の checkout。CLAUDE.md と `.claude/rules/` は `cwd` から読む（v2.1.275 以降）                                           |
 | `managedSettings`（TS）             | ホストのプロセスが渡す managed 相当の設定。管理者の managed settings があると原則として無視される                     |
 | `planModeInstructions`（TS）        | plan mode の作業手順を置き換える文                                                                                    |
 | `toolAliases`（TS）                 | 組み込みツールの代わりに呼ぶ MCP ツール。例: `{ Bash: 'mcp__workspace__bash' }`                                       |
@@ -361,14 +361,14 @@ docs の例の冒頭部分です。1 通目の結果を待ってから、画像�
 1. **フック**: 拒否するか次へ渡す。`allow` を返しても deny・ask ルールは評価される
 2. **deny ルール**（`disallowedTools`・設定）: `bypassPermissions` でも拒否
 3. **ask ルール**: `canUseTool` へ回す。`AskUserQuestion`、`requiresUserInteraction` の MCP ツール、組織が `ask` にしたコネクタ、TS の `always_ask` もここで止まる
-4. **モード**: `bypassPermissions` は承認、`acceptEdits` はファイル操作を承認、`default`・`dontAsk` は次へ
+4. **モード**: `bypassPermissions` は、重要パスの `rm` などの例外を除いて承認、`acceptEdits` はファイル操作を承認、`default`・`dontAsk` は次へ
 5. **allow ルール**（`allowedTools`・設定）と、作業ディレクトリ内の読み取りなど自己承認する呼び出し
 6. **`canUseTool`**: `dontAsk` では呼ばれず拒否。`permissionPrompts: 'none'` でも呼ばれない
 
 </Flow>
 </Diagram>
 
-モード未指定の SDK は v2.1.302 以降 `default` で始まり、コールバックがなければ承認待ちは拒否です（[パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/)）。`bypassPermissions` や、`allowedTools` に書いたツール名だけの項目で `canUseTool` が呼ばれなくなる場合は、TS が `CLAUDE_SDK_CAN_USE_TOOL_SHADOWED` 警告を出します。
+モードを指定せず、設定の `permissions.defaultMode` もない SDK は、v2.1.302 以降 `default` で始まり、コールバックがなければ承認待ちは拒否です（[パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/)）。`bypassPermissions` や、`allowedTools` に書いたツール名だけの項目で `canUseTool` が呼ばれなくなる場合は、TS が `CLAUDE_SDK_CAN_USE_TOOL_SHADOWED` 警告を出します。
 
 Python の docs の例は、ストリーミングの `prompt` と、`{"continue_": True}` を返すダミーの `PreToolUse` フックを「必須の回避策」として併用しています。
 
@@ -446,7 +446,7 @@ async with ClaudeSDKClient(options=options) as client:
 
 ### コールバックの失敗
 
-- 既定では、例外や検証に通らない出力があっても処理は進み、`SDKInformationalMessage` の警告が届きます。
+- 既定では、ほとんどのイベントで、例外や検証に通らない出力があっても処理は進み、`SDKInformationalMessage` の警告が届きます。
 - `onFailure: "block"`（Python は `on_failure="block"`）で、失敗時に処理を止めます。TS SDK v0.3.317・Python SDK v0.2.177 以降、CLI 2.1.317 以降です。
 - 何も返さない経路も失敗に数えます。意見がないときは `{}` を返します。
 - `Stop`・`SubagentStop`・`TaskCompleted`・`TeammateIdle` は `onFailure` を無視します。`PostToolUse` ではツールが実行済みのため、失敗を Claude に伝えるだけです。
@@ -465,7 +465,7 @@ async with ClaudeSDKClient(options=options) as client:
 - ツール名は `mcp__{server_name}__{tool_name}` です。`{server_name}` は `mcpServers` のキーで、`.` や空白は `_` に置き換えます。
 - ハンドラーは `content`（`text`・`image`・`audio`・`resource`・`resource_link`）と任意の `isError` を返します。
 - 捕まえない例外は生のメッセージのままエラー結果になり、ループは続きます。文面を決めるなら `isError: true` を返します。
-- TS だけ、`createSdkMcpServer()` の戻り値の `tools` 配列に `permission_policy` を書けます（v0.3.301 以降）。`always_ask` は `allowedTools` の承認を無効にして `canUseTool` へ回し（`destructiveHint: true` を明示）、`always_deny` は deny ルールの段階で拒否します。
+- TS だけ、`createSdkMcpServer()` の戻り値の `tools` 配列に `permission_policy` を書けます（v0.3.301 以降）。`always_ask` は `allowedTools` の承認を無効にして `canUseTool` へ回します（`auto`・`plan` モードでは `destructiveHint: true` も明示）。`always_deny` は、すべての権限モードでツールを Claude のコンテキストから外します（v2.1.324 以降）。
 - TS は `structuredContent` で構造化した結果も返せます。Python が渡すのは `content` と `is_error` だけです。
 - 注釈はメタデータで、強制ではありません。
 
@@ -518,7 +518,7 @@ for await (const message of query({
 | プラグイン・設定ファイルのサーバー（上記以外）                                                                                        | 名前を挙げたサーバーと `alwaysLoad: true` のサーバーは 2 秒まで。他は待たない    |
 
 - サーバーの名前は、`allowedTools` の `mcp__github__*` や、`settings` の allow ルールで挙げます（v2.1.284 以降）。
-- 待ち時間は `CLAUDE_CODE_MCP_STARTUP_WAIT_MS` で変えます（v2.1.274 以降）。SDK サーバーと `permissionPromptToolName` のサーバーには効きません。
+- 待ち時間は `CLAUDE_CODE_MCP_STARTUP_WAIT_MS` で変えます（v2.1.274 以降）。SDK サーバーと `permissionPromptToolName` のサーバーには効きません。名前を挙げたサーバーは、2 秒より短くできません。
 
 ### tool search（既定で有効）
 
@@ -550,14 +550,14 @@ for await (const message of query({
 
 ### skills
 
-- skill はファイル（`SKILL.md`）だけで、登録 API はありません。`skills` に `"all"`・名前の配列・`[]` を渡すと、`Skill` が `allowedTools` に加わります。`tools` も指定する場合は、`"Skill"` を一覧に含めます。
+- skill はファイル（`SKILL.md`）だけで、登録 API はありません。`skills` に `"all"`・名前の配列・`[]` を渡すと、有効にした skill が `allowedTools` に加わります。`tools` も指定する場合は、`"Skill"` を一覧に含めます。
 
 ### システムプロンプト
 
 - 既定（指定なし）は最小のプロンプトです。Claude Code のものを使うには `{ type: "preset", preset: "claude_code" }` を渡し、`append` で追記します。
 - `excludeDynamicSections: true` は利用者固有の文脈を最初のユーザーメッセージへ移し、同じプロンプトのキャッシュを共有します。プリセット形だけで、TS v0.2.98・Python v0.1.58 以降です。
 - TS の独自プロンプトは文字列の配列にでき、`SYSTEM_PROMPT_DYNAMIC_BOUNDARY` で静的部と動的部を分けます。
-- プロンプトは会話の最初に記録し、再開後も使い回します。毎回組み立て直すには `snapshot: false` を渡します（TS v0.3.257・Python v0.2.153 以降）。
+- プロンプトは会話の最初に記録し、圧縮するまで再開後も使い回します。毎回組み立て直すには `snapshot: false` を渡します（TS v0.3.257・Python v0.2.153 以降）。
 - CLAUDE.md や出力スタイル、フックの `additionalContext` などの system reminder は会話に入るため、独自プロンプトでも多くが届きます。
 
 ### plugins とコマンド
@@ -626,7 +626,7 @@ docker run \
   --network none \
   --memory 2g \
   --cpus 2 \
-  --pids-limit 100 \
+  --pids-limit 600 \
   --user 1000:1000 \
   -v /path/to/code:/workspace:ro \
   -v /var/run/proxy.sock:/var/run/proxy.sock:ro \
@@ -646,7 +646,7 @@ docker run \
 | `CLINotFoundError`（`Claude Code not found at: …`）                                        | Python | CLI が見つからない。インストールするか、`cli_path` と `PATH` を確かめる                                                                |
 | `Native CLI binary for <platform>-<arch> not found`                                        | TS     | optional dependencies を省いて入れた。入れ直すか、`pathToClaudeCodeExecutable` を指定する                                              |
 | `Refusing to execute batch script`                                                         | Python | Windows の `.bat`・`.cmd` を拒否した（0.2.124 以降）。`claude.exe` を指定する                                                          |
-| `Failed to start Claude Code`、`exists but failed to launch`                               | 両方   | 実行権限、アーキテクチャ、libc、`cwd` の存在を確かめる                                                                                 |
+| `Failed to start Claude Code`、`exists but failed to launch`                               | 両方   | 実行権限、アーキテクチャ、libc を確かめる。TS では `cwd` の存在も確かめる                                                                                 |
 | `Not connected. Call connect() first.`                                                     | Python | `ClaudeSDKClient` を `async with` で開く                                                                                               |
 | `ProcessError`                                                                             | Python | エラー結果を出さずに CLI が終了した。`stderr` コールバックで出力を読む                                                                 |
 | `ResultError`（`ProcessError` の派生。0.2.140 以降）                                       | Python | CLI がエラー結果を返した。`data` 属性に結果全体が入る                                                                                  |

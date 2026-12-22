@@ -20,7 +20,7 @@ sidebar:
 
 ### `-p` でのスラッシュコマンド
 
-- ユーザーが呼び出す skill とカスタムコマンドは使えます。プロンプトに `/skill-name` を含めます。
+- ユーザーが呼び出す skill とカスタムコマンドは使えます。プロンプトを `/skill-name` で始めます。
 - `/login` など、端末 UI 専用の組み込みコマンドは使えません。MCP サーバーが提供する skill も使えません。
 - `/mcp` は、引数なしでサーバーの状態の要約を文字列で返します。
 - `/model`・`/effort`・`/fast`・`/color`・`/rename` は、`/model sonnet` のように値を引数で受け取ります。
@@ -47,7 +47,7 @@ stdin にデータが 3 秒届かないと、この警告を出して先に進�
 | `--output-format`            | `text`（既定）・`json`・`stream-json`                                      | print モード                    | あり     |
 | `--input-format`             | `text`・`stream-json`                                                      | print モード                    | あり     |
 | `--json-schema`              | 作業完了後、JSON Schema で検証した出力を返す。不正なスキーマは起動時に終了 | print モード                    | あり     |
-| `--max-turns`                | ターン数の上限。既定は無制限。実行中に届いたメッセージは別の上限で数える   | print モード                    | なし     |
+| `--max-turns`                | ターン数の上限。既定は無制限。`--input-format stream-json` では、上限に達したとき順番待ちのメッセージが、別の上限を持つ新しいターンを始める   | print モード                    | なし     |
 | `--max-budget-usd`           | 推定支出が達したら停止。サブエージェント分も計上し、上限を超えることがある。再開前の支出は数えない | print モード                    | あり     |
 | `--include-partial-messages` | 部分ストリーミングイベントを含める                                         | stream-json 出力                | あり     |
 | `--include-hook-events`      | フックのイベントを含める。`SessionStart`・`Setup` は指定なしでも出る       | stream-json 出力                | あり     |
@@ -73,9 +73,9 @@ cli-reference は「`--help` は全フラグを載せない。載っていない
 | `--fallback-model`                                    | 過負荷・利用不可のとき順に試すモデル（カンマ区切り）。`fallbackModel` 設定より優先                                                                                   | なし                   | あり                       |
 | `--exclude-dynamic-system-prompt-sections`            | ユーザー・マシン固有の文脈を最初のユーザーメッセージへ移し、キャッシュを共有しやすくする                                                                             | 既定のプロンプト使用時 | あり                       |
 | `--init` / `--maintenance`                            | `init` / `maintenance` matcher の Setup フックをセッション前に実行                                                                                                   | print モード           | なし                       |
-| `--allow-account-switch`                              | 別のサインインで始めた会話を `--resume`・`--continue` で続ける。付けないと `This session was started with` で始まるメッセージを出して止まる                          | v2.1.341 以降          | あり                       |
+| `--allow-account-switch`                              | 別のサインインで始めた会話を `--resume`・`--continue` で続ける。付けないと `This session was started with` で始まるメッセージを出して止まる（段階的に展開中）                          | v2.1.341 以降          | あり                       |
 | `--correlation-id <id>`                               | `--environment` と併用。ID を `spawn-runner` フックに `CLAUDE_RUNNER_CORRELATION_ID` で渡す                                                                          | v2.1.328 以降          | なし                       |
-| `--metadata <key=value>`                              | `--environment` と併用。`spawn-runner` フックに渡す値。複数回指定できる。秘密情報を書かない                                                                          | v2.1.328 以降          | なし                       |
+| `--metadata <key=value>`                              | `--environment` と併用。セッションに付けるラベル。オーケストレーターの `--hook-label` で指定したラベルだけが `CLAUDE_RUNNER_META_<LABEL>` として `spawn-runner` フックに渡る。複数回指定できる。秘密情報を書かない                                                                          | v2.1.328 以降          | なし                       |
 | `--mcp-config`                                        | `-p` では保留中のサーバーを `MCP_TIMEOUT` まで待ってから最初のターンを始める                                                                                         | v2.1.221 以降          | あり                       |
 | <span class="undocumented">`--file <specs...>`</span> | 起動時にファイルリソースを取得。書式は `file_id:relative_path`                                                                                                       | docs 未掲載            | あり                       |
 
@@ -109,7 +109,7 @@ claude -p "Run the build" --environment ccpool_abc123 --correlation-id build-482
 | `--max-turns 1` と `--json-schema` | 1    | `error_max_turns`・`max_turns`・`"num_turns":2`                                                                                             |
 | `--permission-prompts none` で拒否 | 0    | `success`。拒否は `permission_denials` に残る                                                                                               |
 | skill・コマンドの展開に失敗（docs） | 1    | `text`・`json` 出力でプロンプトを組み立てられない（v2.1.346 以降）                                                                          |
-| auto mode の検査ができない（docs） | 1    | `"is_error":true`（v2.1.337 以降）。`CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR=1` で無効                                                  |
+| auto mode の検査ができない（docs） | 1    | `"is_error":true`（v2.1.337 以降）。`CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR=1` で `is_error` は false のままになるが、`text`・`json` 出力では終了コード 1 になることがある                                                  |
 | SIGTERM（docs）                    | 143  | 実行中のターンは未完のまま、結果を記録しない                                                                                                |
 
 - docs は「成功 0・失敗は非ゼロ」と SIGTERM の 143 を定めています。不正なフラグは実行前に stderr へ、実行中の失敗（認証なしなど）は stdout の result に出ます。
@@ -162,15 +162,15 @@ docs は `--bare` を「フックが不要なスクリプトと SDK 呼び出し
 | 用途                         | スクリプト・CI の再現性と起動速度                                                         | 壊れた設定の切り分け                                                                               | 共有マシンで評価ハーネスが動かす                                                             |
 | 設定                         | 設定ファイルと権限ルールは読む。フック・skill などの自動検出はしない                      | カスタマイズをすべて無効。managed は適用                                                           | managed と `--settings` だけ                                                                 |
 | 認証                         | API キーか `apiKeyHelper`。OAuth 不可                                                     | 通常どおり                                                                                         | docs に記載なし                                                                              |
-| ツール（実測 init）          | `Bash`・`Edit`・`Read` だけ                                                               | 組み込みツールは通常どおり                                                                         | `Bash`・`Monitor`・`CronCreate`・`RemoteTrigger`・`WebFetch`・`Workflow` が消え、`Glob`・`Grep` が現れる |
-| skill・コマンド（実測 init） | skill 19・コマンド 50（`--setting-sources project`）。既定の `-p` から `schedule`・`usage-credits`・`extra-usage` が消える | user・project の skill とカスタムコマンドを読まない。同梱分は残る（init は skill 20・コマンド 53） | 既定の `-p` と同じ（skill 20・コマンド 53）                                                  |
-| その他                       | フックは動かない                                                                          | managed のフック・ステータスラインは動く。managed のプラグイン・skill・CLAUDE.md・MCP は読まない   | ファイルツールを作業ディレクトリに限定。`bypassPermissions` とクラウドセッション作成を拒否。フラグで渡したフック・プラグイン・MCP はコマンドを実行できる |
+| ツール（実測 init）          | `Bash`・`Edit`・`Read` だけ                                                               | 組み込みツールは通常どおり                                                                         | `Bash`・`Monitor`・`CronCreate`・`RemoteTrigger`・`Workflow` が消え、`Glob`・`Grep` が現れる |
+| skill・コマンド（実測 init） | skill 19・コマンド 50（`--setting-sources project`）。既定の `-p` から `schedule`・`usage-credits`・`extra-usage`・`ultrareview` が消える | user・project の skill とカスタムコマンドを読まない。同梱分は残る（init は skill 20・コマンド 54） | 既定の `-p` と同じ（skill 20・コマンド 54）                                                  |
+| その他                       | フックは動かない                                                                          | managed のフック・ステータスラインと、組織が強制的に有効にしたプラグインのフック（v2.1.326 以降）は動く。managed の skill・CLAUDE.md・MCP と、同じプラグインの skill・エージェント・コマンド・MCP は読まない   | ファイルツールを作業ディレクトリに限定。`bypassPermissions` とクラウドセッション作成を拒否。フラグで渡したフック・プラグイン・MCP はコマンドを実行できる |
 | 環境変数・版                 | `CLAUDE_CODE_SIMPLE`                                                                      | `CLAUDE_CODE_SAFE_MODE`                                                                            | v2.1.248 以降                                                                                |
 
-`--restricted` の docs は「コマンドやコードを実行する組み込みツールと WebFetch を外す」という一般的な表現だけです。外れるツール名は実測です。コマンドの数は、ログインの状態とアカウントで変わります。`--tools` で個別に名前を挙げれば残せます（`default` プリセットでは戻りません）。詳細は [セキュリティ](/claude-code-deep-dive/ja/settings/security/) と [診断](/claude-code-deep-dive/ja/settings/diagnostics/) です。
+`--restricted` の docs は「コマンドやコードを実行する組み込みツールと WebFetch を外す」という一般的な表現だけです。外れるツール名は実測です。`--safe-mode`・`--restricted` と既定の `-p` の数は、ログイン済みで API に接続できる環境で測りました。API に接続できない環境では `ultrareview` が一覧から消えてコマンドは 53 になり、既定の init に `WebFetch` が加わります（`--restricted` では外れます）。コマンドの数は、ログインの状態とアカウントで変わります。`--tools` で個別に名前を挙げれば残せます（`default` プリセットでは戻りません）。詳細は [セキュリティ](/claude-code-deep-dive/ja/settings/security/) と [診断](/claude-code-deep-dive/ja/settings/diagnostics/) です。
 
 <div class="src">
-  出典: [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags)（`--bare`・`--safe-mode`・`--restricted`） · [headless#start-faster-with-bare-mode](https://code.claude.com/docs/en/headless#start-faster-with-bare-mode) · 実機確認 2.1.354
+  出典: [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags)（`--bare`・`--safe-mode`・`--restricted`） · [headless#start-faster-with-bare-mode](https://code.claude.com/docs/en/headless#start-faster-with-bare-mode) · [debug-your-config#test-against-a-clean-configuration](https://code.claude.com/docs/en/debug-your-config#test-against-a-clean-configuration) · 実機確認 2.1.354
 </div>
 
 <span id="ch44-result" />
@@ -233,7 +233,7 @@ $ claude -p --model haiku --output-format json "Reply with OK"
 | `error_max_structured_output_retries` | 再試行の上限内に有効な構造化出力が得られない。モデルの切り替えで出力が取り消された場合を含む | なし     |
 
 - エラー側は `errors: string[]` を持ち、`result` と `structured_output` を持ちません。実測では `api_error_status`・`ttft_ms` などのタイミング系もありませんでした。
-- 既知の理由で起動を拒否した場合は、`error_during_execution` に `startup_failure_reason` が付きます（Agent SDK v0.3.274 以降）。`CLAUDE_CODE_STARTUP_FAILURE_RESULTS=1` で、すべての理由を result に出します。
+- 起動を拒否した場合、一部の理由では `error_during_execution` の result に `startup_failure_reason` が付きます（Agent SDK v0.3.274 以降）。`stream-json` 出力で `CLAUDE_CODE_STARTUP_FAILURE_RESULTS=1` を設定すると、既知のすべての理由を result に出します。未設定なら、stderr と終了コードでも確かめます。
 - `UserPromptSubmit` フックが止めたメッセージにも result が返ります。`success`・`"num_turns": 0` で、`terminal_reason` はありません。
 
 ### `terminal_reason` の値
@@ -397,11 +397,11 @@ jq -e 'select(.type == "system" and .subtype == "init")
 ## 無人実行の権限（実測）
 
 - モード未指定の `-p` は、v2.1.302 以降 Manual（設定値は `default`）で始まります。2.1.285〜2.1.301 は、サードパーティのプロバイダやテレメトリ無効時に auto で始まりました（[パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/)）。
-- Manual の `-p` では、承認が要る呼び出しは拒否されます。承認できるのは allow ルール、`PermissionRequest` フック、`--permission-prompt-tool` です。
+- Manual の `-p` では、承認が要る呼び出しは拒否されます。承認できるのは allow ルール、フック、Agent SDK の `canUseTool`、`--permission-prompt-tool` です。
 - `--allowedTools` は権限ルール構文です。`Bash(git commit*)` は `git commit-tree` にも一致するため、`*` の前に空白を入れます。auto で始まる実行では素の `Bash` が捨てられます。
-- 許可ルールは、`xargs` から起動するコマンドには効きません。SDK と GitHub Actions では、`$` や括弧などのシェル構文を含む読み取り専用の Bash コマンドにも許可が必要です（どちらも v2.1.347 以降）。
+- `Bash(rm *)` や `Bash(sed *)` などの許可ルールは、`xargs` から起動する同じコマンドには効きません。SDK と GitHub Actions では、`$` や括弧などのシェル構文を含む読み取り専用の Bash コマンドにも許可が必要です（どちらも v2.1.347 以降）。
 - Bash サンドボックスは、認証情報の一般的な置き場所を既定で隠します（v2.1.341 以降）。`aws` や SSH 署名付きの `git commit` が失敗する場合は、サンドボックスの設定で許可します。
-- `dontAsk`: 確認になる呼び出しをすべて拒否します。`AskUserQuestion`、組織が `ask` にしたコネクタ、`requiresUserInteraction` の MCP ツール、ネットワークパスの読み取りは、allow ルールがあっても拒否です。
+- `dontAsk`: 確認になる呼び出しをすべて拒否します（インストール済みの mod が承認する一部の呼び出しを除く）。`AskUserQuestion`、組織が `ask` にしたコネクタ、`requiresUserInteraction` の MCP ツール、ネットワークパスの読み取りは、allow ルールがあっても拒否です。
 - `--permission-prompts none`: ホスト（`canUseTool`・プロンプトツール）に問い合わせず待ちません。`AskUserQuestion` を外し、未応答の elicitation を取り消します。ルール・フック・モードが先に判定します。
 
 ```bash
