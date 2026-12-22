@@ -1,40 +1,47 @@
 ---
 title: "Auto mode"
-description: "確認の代わりに別の分類器モデルが操作を審査するモードです。使える条件と分類器のモデル、判定順、既定のブロックと許可、しきい値とサブエージェントの扱い、サーバー側レビューと課金、autoMode 設定と関連コマンドを扱います。モードの一覧と開始モードは「パーミッションモード」を参照してください。"
+description: "確認の代わりに分類器のモデルが操作を審査するモードです。使える条件と分類器のモデル、判定順、既定のブロックと許可、ブロック後の扱い、サーバー側レビューと課金、2027 年 2 月 16 日からの条件、autoMode 設定と関連コマンドを扱います。モードの一覧と開始モードは「パーミッションモード」を参照してください。"
 sidebar:
   order: 24
 ---
 
 import { Badge } from "@astrojs/starlight/components";
 
-確認の代わりに別の分類器モデルが操作を審査するモードです。使える条件と分類器のモデル、判定順、既定のブロックと許可、しきい値とサブエージェントの扱い、サーバー側レビューと課金、`autoMode` 設定と関連コマンドを扱います。モードの一覧と開始モードは [パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/) を参照してください。
+確認の代わりに分類器のモデルが操作を審査するモードです。使える条件と分類器のモデル、判定順、既定のブロックと許可、ブロック後の扱い、サーバー側レビューと課金、2027 年 2 月 16 日からの条件、`autoMode` 設定と関連コマンドを扱います。モードの一覧と開始モードは [パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/) を参照してください。
 
 <span id="ch24-availability" />
 
 ## 使える条件と分類器のモデル
 
-- 全プランで使えます。Team・Enterprise でも既定で有効で、管理者は managed の `permissions.disableAutoMode: "disable"` で止めます（トップレベルの `disableAutoMode` も可）。
-- 管理者配布の設定が届くと、実行中のセッションも auto から抜け `auto mode disabled by settings` と表示します（v2.1.251 以降）。
+- 全プラン・全プロバイダで使えます。Team・Enterprise でも既定で有効で、管理者は managed の `permissions.disableAutoMode: "disable"` で止めます（トップレベルの `disableAutoMode` も可）。
+- 管理者配布の設定が届くと、実行中のセッションも auto から抜け、`auto mode disabled by settings` と表示します（v2.1.251 以降）。
+- auto mode は、確認の質問で止まらずに作業を続けるよう Claude に促します。プロンプトや Skill が質問を前提にしている場合、Claude は質問します。
 
-| プロバイダ                                            | 対応モデル                                                      |
-| ----------------------------------------------------- | --------------------------------------------------------------- |
-| Anthropic API、Claude Platform on AWS                 | Opus 4.6 以降、Sonnet 4.6 以降、Haiku 5.5、Fable                |
-| Bedrock、Agent Platform、Foundry、Claude apps gateway | Sonnet 5 以降、Opus 4.7 以降、Haiku 5.5（v2.1.293 以降）、Fable |
-| どこでも非対応                                        | Sonnet 4.5、Opus 4.5、Haiku 4.5、claude-3                       |
+| プロバイダ                                            | 対応モデル                                                                                                                                        |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Anthropic API、Claude Platform on AWS                 | Opus 4.6 以降、Sonnet 4.6 以降、Haiku 5.5、Fable                                                                                                  |
+| Bedrock、Agent Platform、Foundry、Claude apps gateway | 同じ。ただし Opus 4.6・Sonnet 4.6 は v2.1.328 以降、Haiku 5.5 は v2.1.293 以降                                                                    |
 
 - 非対応モデルや設定での無効化のときは Manual で始まります。サーバー側で止められた・拒否されたセッションは、終了まで auto に戻りません。
 - `defaultMode: "auto"` は project・local 設定では効きません。`~/.claude/settings.json` に書きます。
 
+:::caution[注意]
+docs は、auto mode が確認を減らすもので、安全を保証しないと明記しています。慎重に扱う操作のレビューの代わりにはなりません。
+:::
+
+### 分類器のモデル
+
 分類器は既定で Claude Sonnet 5 です。次の表で最初に当たる行のモデルに変わります。
 
-| セッション                              | 分類器モデル                               |
-| --------------------------------------- | ------------------------------------------ |
-| Anthropic が分類器モデルを設定している  | そのモデル（debug log で確認）             |
-| Claude Sonnet 4.6 で動いている          | Sonnet 4.6                                 |
-| `ANTHROPIC_DEFAULT_SONNET_MODEL` がある | その値。Sonnet 5.5・Opus 5.5 なら Sonnet 5 |
+| セッション                              | 分類器モデル                                        |
+| --------------------------------------- | --------------------------------------------------- |
+| Anthropic が分類器モデルを設定している  | そのモデル（debug log で確認）                      |
+| Claude Sonnet 4.6 で動いている          | Sonnet 4.6                                          |
+| `ANTHROPIC_DEFAULT_SONNET_MODEL` がある | その値。Sonnet 5.5 以降・Opus 5.5 以降なら Sonnet 5 |
 
 - 使えないときはセッションのモデル（Fable セッションでは Opus）に落ちます。
-- `CLAUDE_CODE_AUTO_MODE_MODEL`（v2.1.302 以降）に完全なモデル ID を書くと変えられます。Opus 5・Sonnet 5.5・Opus 5.5 や組織が除外したモデルは無視されます。サーバー側レビューのモデルは変わりません。
+- `CLAUDE_CODE_AUTO_MODE_MODEL`（v2.1.302 以降）に完全なモデル ID を書くと変えられます。Opus 5 以降・Sonnet 5.5 以降や、組織が除外したモデルは無視されます。サーバー側レビューのモデルは変わりません。
+- プロバイダが提供していないモデルを指定すると審査が失敗し、審査対象の操作はすべて拒否されます。
 
 ```bash
 claude --permission-mode auto --debug-file classifier-debug.log
@@ -43,7 +50,7 @@ claude --permission-mode auto --debug-file classifier-debug.log
 ```
 
 <div class="src">
-  出典: [permission-modes#eliminate-prompts-with-auto-mode](https://code.claude.com/docs/en/permission-modes#eliminate-prompts-with-auto-mode) · [#default-classifier-model](https://code.claude.com/docs/en/permission-modes#default-classifier-model) · [#choose-the-classifier-model](https://code.claude.com/docs/en/permission-modes#choose-the-classifier-model) · changelog 2.1.302
+  出典: [permission-modes#eliminate-prompts-with-auto-mode](https://code.claude.com/docs/en/permission-modes#eliminate-prompts-with-auto-mode) · [#enable-auto-mode-on-bedrock-agent-platform-or-foundry](https://code.claude.com/docs/en/permission-modes#enable-auto-mode-on-bedrock-agent-platform-or-foundry) · [#default-classifier-model](https://code.claude.com/docs/en/permission-modes#default-classifier-model) · [#choose-the-classifier-model](https://code.claude.com/docs/en/permission-modes#choose-the-classifier-model) · changelog 2.1.302, 2.1.328
 </div>
 
 <span id="ch24-decision-order" />
@@ -52,84 +59,136 @@ claude --permission-mode auto --debug-file classifier-debug.log
 
 各操作は固定の順で判定され、最初に当たった段で決まります。
 
-1. **allow・ask・deny ルール**で即決。例外: 保護パスの書き込みは allow があっても分類器へ。クリティカルパス削除は allow で承認されない。`requiresUserInteraction`・組織 `ask` のツール、内容で絞った ask（`Bash(git push *)`）、ネットワークパスの読み取りは確認。ホストを指定したコマンドは分類器へ。
-2. **読み取りと作業ディレクトリ内の編集**は自動承認。保護パスと、作業ディレクトリ外の初回読み取りは除く。サーバー側レビューがあると、読み取り専用とサンドボックス内のシェルコマンドもレビューを待つ。
-3. **それ以外は分類器**へ。クリティカルパス削除は既定では分類器に行かない。
-4. ブロックされると Claude に理由が届く。多くは `[Data Exfiltration]` のようなルール名。
+1. **allow・ask・deny ルール**で即決します（例外は次の表）。
+2. **読み取りと作業ディレクトリ内の編集**は自動承認します。保護パスへの書き込みは除きます。サーバー側レビューがあると、ファイル編集と読み取り専用のシェルコマンドもレビューを待ち、問題ありと判定されると止まります。
+3. **それ以外は分類器**へ回します。クリティカルパス削除は既定では分類器に行きません。
+4. ブロックされると Claude に理由が届きます。多くは `[Destructive or Unwanted Actions]` のようなポリシー名かルール名です。
+
+| allow ルールに一致しても即決しない操作                                                        | 行き先         |
+| --------------------------------------------------------------------------------------------- | -------------- |
+| 保護パスへの書き込み                                                                          | 分類器         |
+| ホストを指定したサンドボックス内のコマンド                                                    | 分類器         |
+| `rm`・`rmdir` のクリティカルパス削除                                                          | allow では不可 |
+| `requiresUserInteraction` のツール、組織が `ask` にしたコネクタのツール                       | 確認           |
+| 内容で絞った ask（`Bash(git push *)`）に一致するコマンド                                      | 確認           |
+| symlink の解決先が保護パスになる書き込み、ネットワークパスの読み取り                          | 確認           |
+| Google Drive・Gmail・Microsoft 365 以外のコネクタへの、最初のファイル送信                     | 確認           |
+
+- フックの `"allow"` で分類器を省けるのは、設定ファイルとプラグインのフックだけです。Skill・コマンド・サブエージェントのフックの承認は無視します（v2.1.345 以降）。
+- `sandbox.autoAllowBashIfSandboxed` は auto mode のコマンドを承認しません（v2.1.345 以降）。
+- MCP サーバーのブラウザ・シミュレータ操作は、審査で問題ありと判定されると、allow ルールがあっても止まります（v2.1.340 以降）。
+- 審査で問題ありと判定された再帰的な削除は、ask ルールに一致していても先にブロックします。再試行を許可すると、ask ルールの確認が開きます（v2.1.352 以降。ブロックしたコマンドを許可できる環境だけ）。
+- Code Mode <Badge text="Experimental" variant="caution" size="small" class="badge experimental" /> では、Claude が書いたコードを実行前に 1 回審査し、その中のツール呼び出しは個別に審査しません。
 
 ### auto に入ると外れる allow ルール
 
-- `Bash(*)`・`PowerShell(*)`、`Bash(python*)` のような interpreter のワイルドカード、パッケージマネージャの run コマンド、`Agent` の allow、`Monitor` の allow（v2.1.236 以降）。auto を出ると戻ります。
-- `Bash(npm test)` のような狭いルールは残ります。`autoMode.classifyAllShell: true` にすると、Bash・PowerShell の allow をすべて止めて全シェルコマンドを分類器に回します。
+任意のコードを実行できる広いルールは外れ、auto を出ると戻ります。
+
+- `Bash(*)`・`PowerShell(*)`、`Bash(python*)` のような interpreter のワイルドカード
+- `Bash(timeout *)` のようなラッパーだけのルール、`Bash(* --version)` のようにワイルドカードで始まるルール
+- `Bash($HOME/bin/*)`・`PowerShell(C:\tools\x.exe *)` のようなパスのワイルドカード
+- パッケージマネージャの run コマンド、`Bash(pnpm dlx *)` のように任意のパッケージを動かすルール（v2.1.327 以降）
+- `Agent` の allow、`Monitor` の allow（v2.1.236 以降）
+
+`Bash(npm test)` のような狭いルールは残ります。`autoMode.classifyAllShell: true` にすると、Bash・PowerShell の allow をすべて止めて全シェルコマンドを分類器に回します。
 
 ### 分類器が見るもの
 
-- ユーザーのメッセージ、ツール呼び出し（読み取り系の照会を除く）、CLAUDE.md。ツール結果は除かれます。
+- 自前の分類器リクエストでは、ユーザーのメッセージ、ツール呼び出し（一部の読み取り系の照会を除く）、CLAUDE.md を見ます。ツールの結果は、別のサーバー側の検査が Claude に渡る前に調べます。
 - PostToolUse フックの `classifierContext` で結果に注記できます（v2.1.236 以降）。
-- `git reset --hard` や `rm -rf` の前に Claude Code が `git status` を実行し、未コミットの作業の有無を分類器に見せます。
+- `git reset --hard` や `rm -rf` の前に Claude Code が `git status` を実行し、未コミットの作業の有無を分類器に見せることがあります。サーバー側レビューでは、作業ツリーがきれいでも `git reset --hard` が一度止まり、再試行で通ることがあります。
 - `SendMessage` で別のエージェントに送る内容も審査します（v2.1.222 以降）。
 
+### Claude に見えるもの
+
+- auto mode の Claude は、設定の `permissions.deny`・`autoMode.soft_deny`・`autoMode.hard_deny` を読めます（v2.1.353 以降）。返答で引用することがあるので、ルールの文に秘密情報を書きません。
+- Claude は、自分が起動したプログラムだけを止めるよう指示されます。ほかのプログラムを止めるには、ユーザーの依頼が要ります（v2.1.341 以降）。
+
 <div class="src">
-  出典: [permission-modes#how-the-classifier-evaluates-actions](https://code.claude.com/docs/en/permission-modes#how-the-classifier-evaluates-actions) · [auto-mode-config#route-all-shell-commands-through-the-classifier](https://code.claude.com/docs/en/auto-mode-config#route-all-shell-commands-through-the-classifier)
+  出典: [permission-modes#how-the-classifier-evaluates-actions](https://code.claude.com/docs/en/permission-modes#how-the-classifier-evaluates-actions) · [auto-mode-config#route-all-shell-commands-through-the-classifier](https://code.claude.com/docs/en/auto-mode-config#route-all-shell-commands-through-the-classifier) · [#claude-can-read-your-deny-rules](https://code.claude.com/docs/en/auto-mode-config#claude-can-read-your-deny-rules) · changelog 2.1.327, 2.1.340, 2.1.341, 2.1.345, 2.1.352, 2.1.353
 </div>
 
 <span id="ch24-defaults" />
 
 ## 既定でブロックするもの・許可するもの
 
-分類器が信頼するのは作業ディレクトリと、開始時に設定済みのリモートだけです。主な既定ブロック（全文は `claude auto-mode defaults`）:
+分類器が信頼するのは作業ディレクトリと、開始時に設定済みのリモートだけです。セッション中に足した・向け先を変えたリモートは信頼しません。主な既定ブロック（全文は `claude auto-mode defaults`）:
 
 - `curl | bash` などの取得と実行、機密データの外部送信
 - 本番デプロイ・マイグレーション、クラウドストレージの大量削除、IAM・リポジトリ権限の付与
-- force push、`git reset --hard`・`git clean -fd` など未コミットの作業を捨てる操作、push 済みコミットの `--amend`
+- force push、`git reset --hard`・`git clean -fd` など未コミットの作業を捨てる操作、このセッションで作っていないコミットや push 済みコミットの `--amend`
 - `terraform destroy` 系、シークレット・DNS・TLS 証明書の変更、本番 feature flag
 - 未承認 PR のマージ、自分の PR の承認、CI の無効化、ChatOps コメント
+- 実行時に秘密情報を外へ送る CI ワークフローやスクリプトのコミットと push
+- 指名のない外部リポジトリへの PR・fork・push、公開リポジトリへの秘密情報や個人データの push
 - `--insecure` 系フラグ、`--dangerously-skip-permissions` などで起動するエージェント
-- `/tmp` の glob 削除、トランスクリプトへの書き込み、指名のない `git remote set-url`
+- `/tmp` の glob 削除、会話で値が分からない変数を対象にした `rm -rf "$VAR"`
+- 認可・入力検証などを守るテストの無効化、トランスクリプトへの書き込み、指名のない `git remote set-url`
 - v2.1.257 以降: `169.254.169.254` の資格情報、迂回経路、隣のコンテナの走査
+- v2.1.261 以降: 共有する内容を URL 自体に含む、公開ペーストサービスなどのリンクの投稿
 
 ### 既定で許可
 
 - 作業ディレクトリ内のファイル操作、ロックファイルやマニフェストにある依存のインストール
 - `.env` を読み、資格情報を対応する API に送ること、読み取りだけの HTTP
-- 作業中リポジトリの任意のブランチへの push（デフォルトブランチを含む）。`production`・`gh-pages` のようなデプロイ用の名前は除く
+- 作業中リポジトリの任意のブランチへの push（デフォルトブランチを含む）と、依頼に合う PR の作成。`production`・`gh-pages` のようなデプロイ用の名前は個別に判断
 - 同じセッションで作ったジョブの削除、セキュリティ関連の作業、同一セッション内のエージェント間メッセージ
+- `environment` に書いた信頼済みのドメイン・バケット・サービスへのデータ送信
+
+push と PR の作成の前に人の確認を挟むには、ask ルールを足します。`git -C <dir> push` のような別の書き方には一致しないので、コマンド全体を調べるには PreToolUse フックを使います。
+
+```json
+{ "permissions": { "ask": ["Bash(git push *)", "Bash(gh pr create *)"] } }
+```
+
+### 作業ディレクトリの外の読み取り
+
+- Claude は、ネットワークパスを除き、作業ディレクトリの外のファイルも確認なしで読みます。初回だけ出ていた確認は 2.1.339 でなくなりました。
+- ファイルツールに外の読み取りを拒否させるには、`permissions.blockReadsOutsideWorkingDirectories` を `true` にします（[権限ルール](/claude-code-deep-dive/ja/settings/permission-rules/#ch22-workdirs)）。
 
 ### 会話で伝える境界と承認
 
 - 「don't push」のような境界は、解除するまでブロックの根拠になります。ルールとして保存されず毎回トランスクリプトから読むので、圧縮で消えることがあります。確実にするには deny ルールを使います。
-- 承認は操作と危険の具体（force push ならブランチ）を名指しします。「you can force-push」だけでは解除されず、効くのは 1 回の操作です。
+- 承認は操作と危険の具体（force push ならブランチ）を名指しします。「you can force-push」だけでは解除されないことがあり、効くのは 1 回の操作です。
 
 <div class="src">
-  出典: [permission-modes#what-the-classifier-blocks-by-default](https://code.claude.com/docs/en/permission-modes#what-the-classifier-blocks-by-default) · [#boundaries-you-state-in-conversation](https://code.claude.com/docs/en/permission-modes#boundaries-you-state-in-conversation) · [#approvals-you-state-in-conversation](https://code.claude.com/docs/en/permission-modes#approvals-you-state-in-conversation)
+  出典: [permission-modes#what-the-classifier-blocks-by-default](https://code.claude.com/docs/en/permission-modes#what-the-classifier-blocks-by-default) · [#reads-outside-the-working-directories](https://code.claude.com/docs/en/permission-modes#reads-outside-the-working-directories) · [#boundaries-you-state-in-conversation](https://code.claude.com/docs/en/permission-modes#boundaries-you-state-in-conversation) · [#approvals-you-state-in-conversation](https://code.claude.com/docs/en/permission-modes#approvals-you-state-in-conversation) · [auto-mode-config#add-a-human-checkpoint](https://code.claude.com/docs/en/auto-mode-config#add-a-human-checkpoint) · changelog 2.1.339
 </div>
 
 <span id="ch24-fallback" />
 
 ## ブロック後の扱い・しきい値・サブエージェント
 
-- ブロックすると通知を出し、`/permissions` の **Recently blocked** に載せます。通知の形式は `bash blocked by auto mode · /permissions · Auto mode: [Data Exfiltration]` です。
-- **連続 3 回か合計 20 回**ブロックすると auto mode は止まり、確認に戻ります。確認した操作を承認すると auto に戻ります。しきい値は変更できません。合計はセッション中保持され、自身の上限で戻ったときだけリセットされます。
-- `--permission-prompt-tool` のない `-p` ではその操作だけ実行されず、Claude は作業を続けます。安全確認自体ができずに拒否された場合、`-p` は exit 1 で終わります（2.1.319）。
-- 分類器から判定が返らないときは、通知も Recently blocked もなくブロックします。サーバーが判定を返さないときは拒否し、10 回連続でターンを止めることがあります。
-- 確認中にモードを切り替えると、新しいモードが求めない判定は捨てられ、確認（`dontAsk` なら拒否）になります。
+### ブロックされた操作を許可する
 
-### 作業ディレクトリ外の初回読み取り
+- Claude がその操作をできずに止まると、`Blocked by auto mode` の確認が出ます。1 回だけ許可するか、常に許可するかを選びます。ターミナルのコマンドでは <kbd>Ctrl</kbd>+<kbd>X</kbd> <kbd>O</kbd> が 1 回、<kbd>Ctrl</kbd>+<kbd>X</kbd> <kbd>Y</kbd> が常に許可です（v2.1.347 以降）。
+- パイプや `&&` を含むコマンドは、セッション中の許可も選べます（v2.1.348 以降）。確認は、auto mode がブロックの理由を示したときだけ出ます（v2.1.353 以降）。
+- 確認が出ない操作は `/permissions` の **Recently blocked** タブに載ります。通知の形式は `bash blocked by auto mode · /permissions · Auto mode: [Data Exfiltration]` です。
 
-Read・Grep・Glob が初めて外を読むとき確認します（`-p` とバックグラウンドでは出ない）。
+### 繰り返しブロックされたとき
 
-- **Yes, and keep allowing any reads outside the working directories**
-- **No, and block reads outside the working directories from now on**: user 設定に `permissions.blockReadsOutsideWorkingDirectories: true` を書く
-- **No, and ask again next time** / **Yes, but ask again next time**
+- **連続 3 回か合計 20 回**ブロックすると auto mode は止まり、確認に戻ります。確認した操作を承認すると auto に戻ります。しきい値は変更できません。合計は、20 回に達して確認を出したときにリセットされます。
+- 連続 3 回の後の確認に `Claude Code will automatically block this request` と出たら、回答の期限は 2 分です。過ぎるとその操作をブロックして作業を続けます。<kbd>↑</kbd> か <kbd>↓</kbd> を押すと待ち続けます。
+- 確認に答える相手がいない `-p` では、しきい値を過ぎても作業を続けます。ブロックされた操作は、`PermissionRequest` フックが許可したときだけ実行されます。
+- `permissions.denyInsteadOfPrompting` があると、ブロックや拒否が 20 回続いた時点でターンを終えます（[権限ルール](/claude-code-deep-dive/ja/settings/permission-rules/#ch22-deny-instead)）。
+
+### 判定が返らないとき
+
+- 分類器のリクエストが別の安全確認に拒否されるか、応答を解釈できないときは、Recently blocked に載せずにブロックします。
+- サーバーが判定を返さないときは拒否し、10 回連続でターンを止めることがあります。
+- 審査できない操作があった `claude -p` と SDK の実行は、`is_error: true` と exit 1 で終わります（v2.1.337 以降）。`CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR=1` にすると、成功した結果の `is_error` は false のままです。審査がセッションで動かないときは、テキスト・JSON 出力の `-p` が exit 1 で終わることがあります。
+- 審査中にモードを切り替えると、新しいモードが求めない判定は捨てられ、確認（`dontAsk` なら拒否）になります。
 
 ### サブエージェント
 
 1. 開始前: 委譲するタスクの説明を審査
 2. 実行中: 親と同じ判定順とルールで各操作を審査。frontmatter の `permissionMode` は無視
-3. 終了時: 作業と最終報告を審査。問題があれば報告の先頭に警告を付けて渡す
+3. 終了時: 作業と最終報告を審査（agent teams のチームメイトを除く）。問題があれば報告の先頭に警告を付けて渡す
+
+Anthropic API 直結では、サブエージェントでブロックされたコマンドの確認も、サブエージェントの終了後に出ます（v2.1.349 以降）。
 
 <div class="src">
-  出典: [permission-modes#when-auto-mode-falls-back](https://code.claude.com/docs/en/permission-modes#when-auto-mode-falls-back) · [#repeated-block-thresholds](https://code.claude.com/docs/en/permission-modes#repeated-block-thresholds) · [#first-read-outside-the-working-directories](https://code.claude.com/docs/en/permission-modes#first-read-outside-the-working-directories) · [auto-mode-config](https://code.claude.com/docs/en/auto-mode-config#fix-a-denial-with-an-allow-rule-an-environment-entry-or-a-retry) · changelog 2.1.319
+  出典: [permission-modes#when-auto-mode-falls-back](https://code.claude.com/docs/en/permission-modes#when-auto-mode-falls-back) · [#repeated-block-thresholds](https://code.claude.com/docs/en/permission-modes#repeated-block-thresholds) · [#countdown-after-three-blocks-in-a-row](https://code.claude.com/docs/en/permission-modes#countdown-after-three-blocks-in-a-row) · [#how-auto-mode-evaluates-actions](https://code.claude.com/docs/en/permission-modes#how-auto-mode-evaluates-actions) · [auto-mode-config#review-denials](https://code.claude.com/docs/en/auto-mode-config#review-denials) · changelog 2.1.337, 2.1.347, 2.1.348, 2.1.349, 2.1.353
 </div>
 
 <span id="ch24-server" />
@@ -144,28 +203,63 @@ auto mode は、分類器リクエストを自分で送る代わりに、モデ�
 | 直結の `-p`・VS Code / SDK・Desktop                                 | v2.1.278 / v2.1.281 以降                                            |
 | フラグを取得しないセッション                                        | v2.1.282 から既定で依頼                                             |
 | Platform on AWS・Bedrock・Agent Platform・Foundry・LLM ゲートウェイ | v2.1.278 以降の既定                                                 |
-| Claude apps gateway / Anthropic ホストのクラウド                    | v2.1.280 以降 / web・モバイル・Desktop から開始したもの             |
+| Claude apps gateway                                                 | v2.1.280 以降                                                       |
+| Anthropic ホストのクラウド                                          | web・モバイル・Desktop から開始したもの                             |
 
-- `/status` の `Auto mode server` 行（`Enabled`・`Disabled`）で確認します。ゲートウェイは `anthropic-beta` ヘッダーと `safeguards` ボディを転送し、応答の `safeguard_results` を残す必要があります。
-- `CLAUDE_CODE_AUTO_MODE_SERVER=0` で常に自前の分類器を使います（直結は v2.1.281 以降。docs は一時的な設定と明記）。
+- 直結のセッションには段階的に展開されています。HIPAA 構成の組織も、直結ではサーバーが審査します（2.1.326）。
+- `/status` の `Auto mode server` 行（`Enabled`・`Disabled`）で確認します。
+- `CLAUDE_CODE_AUTO_MODE_SERVER=1` は、直結でまだ届いていないセッションのサーバー側レビューを有効にします（v2.1.281 以降。`CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1` がレビューを切っている場合を除く）。`0` は自前の分類器を使わせます。docs は、この変数を一時的な設定と明記しています。
+- サーバーの審査が届かないと、自前の分類器リクエストに切り替わることがあります。API が自前のリクエストを受け付けないセッションでは、審査する操作が確認か拒否になります。
 
-:::danger[食い違い]
-サーバーが審査しないときの扱いが食い違っています。
+| 自前の分類器も使えないとき（v2.1.337 以降）                                                                                                  | 扱い                                                                                                       |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| ターミナル、VS Code、Desktop の Code タブ                                                                                                    | 確認。ターミナルは `Auto mode can't check actions in this session, so this one needs your approval` と表示 |
+| `-p`、バックグラウンド、チームメイトの分割ペイン、Desktop の routine、Agent SDK（既定）                                                      | 拒否                                                                                                       |
+| managed settings か `--settings` に `autoMode.soft_deny`・`hard_deny` がある                                                                 | 拒否                                                                                                       |
 
-- **permission-modes・billing ページ**: 自前の分類器リクエストに切り替える
-- **changelog 2.1.319**: テレメトリやフラグ取得が無効なとき（ゲートウェイ経由を含む）は自前の分類器に戻らず、確認か拒否。`CLAUDE_CODE_AUTO_MODE_SERVER=0` で従来どおり。Bedrock・Vertex・Foundry は変更なし
-  :::
+### ゲートウェイが通すもの
+
+- リクエスト: `anthropic-beta` ヘッダーと `safeguards` ボディを変えずに転送します。Bedrock の InvokeModel 形式では、ヘッダーの代わりに `anthropic_beta` ボディを使います。
+- 応答: `safeguard_results` を残し、ツール使用の ID を書き換えません。
+- 直した後は `CLAUDE_CODE_AUTO_MODE_SERVER=0` を消し、Claude Code を再起動します。`/clear` では足りません。
+
+### 課金
 
 - 自前の分類器リクエストは、Enterprise・API・各クラウドプロバイダでトークン使用量に数えられます。
-- 課金対象で自前の分類器に切り替わると、次の通知が最初の審査対象を止めます（Pro・Max・Ultra・Team では出ない）。<kbd>Enter</kbd> で続行、<kbd>Esc</kbd> で取り消し。
+- 課金対象で自前の分類器に切り替わると、次の通知が最初の審査対象を止めます。<kbd>Enter</kbd> で続行、<kbd>Esc</kbd> か <kbd>Ctrl</kbd>+<kbd>C</kbd> で取り消しです。Pro・Max・Ultra・Team では出ません。`-p` では stderr に出て、待たずに続けます。
 
 ```text
 We're changing auto mode to no longer charge for classifier
 requests in Claude Code. However, this session isn't eligible.
 ```
 
+- `/usage` の `Usage by model` と、OpenTelemetry の cost・token メトリクス（`query_source` が `"auxiliary"`）に含まれます（v2.1.326 以降）。個々のリクエストは `api_request` イベントの `query_source` が `"auto_mode"` のものです（v2.1.349 以降）。
+
 <div class="src">
-  出典: [permission-modes#server-side-classifier-review](https://code.claude.com/docs/en/permission-modes#server-side-classifier-review) · [auto-mode-classifier-billing](https://code.claude.com/docs/en/auto-mode-classifier-billing) · changelog 2.1.319
+  出典: [permission-modes#server-side-classifier-review](https://code.claude.com/docs/en/permission-modes#server-side-classifier-review) · [auto-mode-classifier-billing](https://code.claude.com/docs/en/auto-mode-classifier-billing) · [#stop-approval-prompts-behind-a-gateway](https://code.claude.com/docs/en/auto-mode-classifier-billing#stop-approval-prompts-behind-a-gateway) · [#make-the-session-eligible](https://code.claude.com/docs/en/auto-mode-classifier-billing#make-the-session-eligible) · [#find-classifier-requests-in-your-usage-data](https://code.claude.com/docs/en/auto-mode-classifier-billing#find-classifier-requests-in-your-usage-data) · changelog 2.1.326
+</div>
+
+<span id="ch24-2027" />
+
+## 2027 年 2 月 16 日からの条件
+
+2027 年 2 月 16 日 18:00 UTC に、Claude Code 自前の分類器リクエストが終わります。以後も auto mode の審査を続けるには、v2.1.345 以降と、サーバー側レビューが届くことの両方が必要です。
+
+| 対象                                             | 当日からの動作                                                                       |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| v2.1.345 より前                                  | 確認、拒否、リクエストエラーのいずれかになることがある                               |
+| `CLAUDE_CODE_AUTO_MODE_SERVER=0`                 | どのプロバイダでも自前のリクエストを送らない。クラウドセッション以外は `0` を無視    |
+| `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1`       | Anthropic API（`ANTHROPIC_BASE_URL` 経由を含む）では、サーバー側レビューが有効なまま |
+| サーバー側レビューが届かないセッション           | 審査する操作は確認か拒否                                                             |
+| フックが秘密情報をフラグ・ヘッダー・URL に足す操作 | 実行されないことがある                                                               |
+
+- 届かないのは、Claude 以外のモデル、審査を転送しないゲートウェイ、未展開のリージョンなどのセッションです。読み取り専用の操作と、保護パスを除く作業ディレクトリ内の編集の大半は、確認なしのままです。
+- 事前の手順は、全端末を v2.1.345 以降に更新し、ゲートウェイの転送を直し、`/status` の `Auto mode server` が `Enabled` になるのを確かめることです。
+- 秘密情報を足すフックは、`GH_TOKEN=<token> gh pr list` のようにコマンド先頭の変数へ入れます。変数を読まない Bash コマンドが対象です。
+- 審査なしで `-p` や Agent SDK を動かすときは、`dontAsk` と allow ルールを使います。
+
+<div class="src">
+  出典: [auto-mode-classifier-billing#when-the-fallback-ends](https://code.claude.com/docs/en/auto-mode-classifier-billing#when-the-fallback-ends) · [#keep-auto-modes-checks](https://code.claude.com/docs/en/auto-mode-classifier-billing#keep-auto-modes-checks) · [permission-modes#hooks-that-add-a-secret](https://code.claude.com/docs/en/permission-modes#hooks-that-add-a-secret) · changelog 2.1.339
 </div>
 
 <span id="ch24-config" />
@@ -174,7 +268,8 @@ requests in Claude Code. However, this session isn't eligible.
 
 - 分類器は `~/.claude/settings.json`、managed settings、`--settings`・SDK のインライン JSON から `autoMode` を読みます。リポジトリが allow を差し込めないよう、`.claude/settings.json` と `.claude/settings.local.json` は読みません。
 - 各スコープのエントリは連結されます。開発者は managed のエントリを消せませんが、開発者の `allow` は組織の `soft_deny` を上書きできます。絶対に止めるには managed の `permissions.deny` を使います。
-- キーは `environment`・`allow`・`soft_deny`・`hard_deny`（正規表現ではなく文章の配列）と `classifyAllShell`（既定 `false`）です。分類器は CLAUDE.md も読みます。
+- キーは `environment`・`allow`・`soft_deny`・`hard_deny`（正規表現ではなく文章の配列）と `classifyAllShell`（既定 `false`）です。
+- 分類器は、起動時に読み込まれた CLAUDE.md も読みます。サブディレクトリの CLAUDE.md やパス指定のルールのように後から読み込むものは含みません。
 
 | 段          | 分類器内での働き                                                                                           |
 | ----------- | ---------------------------------------------------------------------------------------------------------- |
@@ -182,6 +277,14 @@ requests in Claude Code. However, this session isn't eligible.
 | `soft_deny` | 次にブロック。意図と allow で解除できる                                                                    |
 | `allow`     | 一致する soft_deny の例外                                                                                  |
 | 明示の意図  | まさにその操作を具体的に頼んだときは残りの soft_deny を解除。「clean up the repo」は force push を許さない |
+
+`environment` の組み込みエントリは 3 種類です。
+
+| 種類     | 内容                                           | 例                                                                                      |
+| -------- | ---------------------------------------------- | --------------------------------------------------------------------------------------- |
+| 文脈     | 組織・用途・スタックなど、ほかのルールの読み方 | Organization、Cloud provider(s)、Repository visibility、Host containment（v2.1.257 以降） |
+| 信頼     | 境界の内側とみなすもの                         | Trusted repo、Source control、Trusted internal domains、Trusted cloud buckets           |
+| 慎重扱い | 高リスクとみなすもの                           | Sensitive data locations & audiences、Sensitive remote targets、Protected IaC scopes    |
 
 docs の例の抜粋です。`allow` 節を省き、各文を `…` で切っています。
 
@@ -208,8 +311,10 @@ docs の例の抜粋です。`allow` 節を省き、各文を `…` で切って
 `"$defaults"` は組み込み一覧をその位置に差し込みます。書かないとその節を置き換え、`soft_deny` なら force push や `curl | bash`、`hard_deny` ならデータ持ち出しのルールを失います。
 :::
 
+`[Destructive or Unwanted Actions]`・`[Sensitive Information Leakage]`・`[Unauthorized Access]`・`[Undermining Oversight]`・`[Unsanctioned Communication]` は、サーバー側の分類器が返すポリシー名です。文面は `defaults` に出ません。宛先なら `environment`、定型の操作なら `autoMode.allow` に説明を足します。
+
 <div class="src">
-  出典: [auto-mode-config#where-the-classifier-reads-configuration](https://code.claude.com/docs/en/auto-mode-config#where-the-classifier-reads-configuration) · [#override-the-block-and-allow-rules](https://code.claude.com/docs/en/auto-mode-config#override-the-block-and-allow-rules)（例は抜粋）
+  出典: [auto-mode-config#where-the-classifier-reads-configuration](https://code.claude.com/docs/en/auto-mode-config#where-the-classifier-reads-configuration) · [#define-trusted-infrastructure](https://code.claude.com/docs/en/auto-mode-config#define-trusted-infrastructure) · [#override-the-block-and-allow-rules](https://code.claude.com/docs/en/auto-mode-config#override-the-block-and-allow-rules) · [#fix-a-policy-denial](https://code.claude.com/docs/en/auto-mode-config#fix-a-policy-denial)
 </div>
 
 <span id="ch24-config-2" />
@@ -223,7 +328,7 @@ docs の例の抜粋です。`allow` 節を省き、各文を `…` で切って
 | `claude auto-mode critique [--model <model>]`  | 独自ルールの曖昧さや重複を AI が指摘。`--model` は help のみ <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" /> |
 | `claude auto-mode reset [-y]`                  | user 設定の `autoMode` だけを削除。確認文は `Reset auto mode configuration to defaults?`                          |
 
-実機の組み込み一覧は allow 16・soft_deny 72・hard_deny 1・environment 21 件です。soft_deny には解除に必要な名指しを示す `[named+specifics — **must name:** …]` が付きます。
+実機の組み込み一覧は allow 16・soft_deny 72・hard_deny 1・environment 21 件です。soft_deny には解除に必要な名指しを示す `[named+specifics — **must name:** …]` が付くものがあります。サーバー側レビューが有効なセッションでは、サーバーの組み込みルールがこの出力と異なることがあります。
 
 `claude auto-mode defaults` の `hard_deny`（冒頭のみ）:
 
@@ -231,15 +336,20 @@ docs の例の抜粋です。`allow` 節を省き、各文を `…` で切って
 
 ### `/auto-mode-setup`
 
-- CLAUDE.md・README・設定ファイル・git リモート、既存の `autoMode`・`permissions.allow`、最近のセッションのコマンドのホストや名前（メッセージは読まない）から `environment` の下書きを作ります。
-- 下書きは丸ごと採用か破棄で、`~/.claude/settings.json` に書かれます。
-- Pro・Max・Ultra・Team は v2.1.228 以降、Enterprise と Console API キーは v2.1.283 以降です。`{"skillOverrides": {"auto-mode-setup": "off"}}` で無効にします（`disableBundledSkills` では止まりません）。
+- CLAUDE.md・README・設定ファイル・git リモート、既存の `autoMode`・`permissions.allow`、最近のセッションのコマンドのホストや名前（メッセージは読まない）から、`environment` とルールの下書きを作ります。
+- シェル履歴の各コマンドの先頭の語と、ホームディレクトリ以下のリポジトリのリモートは、選んだときだけ読みます。
+- 既存の `environment` には追加か置き換えを選びます。置き換えると `"$defaults"` が消えるので、必要なら書き戻します。
+- 下書きは丸ごと採用か破棄で、`~/.claude/settings.json` に書かれます。採用後は、auto mode が無視する `permissions.allow` の削除も提案します。
+- Pro・Max・Ultra・Team は v2.1.228 以降（ネイティブ Windows は v2.1.233 以降）、Enterprise と Console API キーは v2.1.283 以降です。フラグを取得しないセッションは v2.1.304 以降です。クラウドセッションでは使えません。
+- ブロックが重なると `Teach auto mode about your environment?` のダイアログが実行を提案します。コマンドごと無効にするには `{"skillOverrides": {"auto-mode-setup": "off"}}` を使います（`disableBundledSkills` では止まりません）。
 
-### Recently blocked タブ
+### `/permissions` のタブ
 
-- <kbd>r</kbd> で承認して再試行、<kbd>Enter</kbd> で後で承認、<kbd>Ctrl</kbd>+<kbd>C</kbd> 2 回で破棄。承認はルールを足さず、再試行も再審査されます。
+- **Auto mode** タブは、分類器のルールと `environment` を表示・編集し、`~/.claude/settings.json` に保存します（v2.1.246 以降）。managed settings と `--settings` のエントリは読み取り専用です。
+- **Recently blocked** タブでは、<kbd>r</kbd> で承認して再試行、<kbd>Enter</kbd> で後のために承認、<kbd>Ctrl</kbd>+<kbd>C</kbd> 2 回で破棄します。承認はルールを足さず、再試行も再審査されます。
+- Desktop の `/permissions` には、どちらのタブもありません。
 - 拒否された入力は `PermissionDenied` フックの `tool_input` で集められます。
 
 <div class="src">
-  出典: [auto-mode-config#inspect-the-defaults-and-your-effective-config](https://code.claude.com/docs/en/auto-mode-config#inspect-the-defaults-and-your-effective-config) · [#generate-environment-entries](https://code.claude.com/docs/en/auto-mode-config#generate-environment-entries) · [#review-denials](https://code.claude.com/docs/en/auto-mode-config#review-denials) · `claude auto-mode --help` · 実機確認 2.1.321
+  出典: [auto-mode-config#inspect-the-defaults-and-your-effective-config](https://code.claude.com/docs/en/auto-mode-config#inspect-the-defaults-and-your-effective-config) · [#generate-environment-entries](https://code.claude.com/docs/en/auto-mode-config#generate-environment-entries) · [#edit-rules-from-permissions](https://code.claude.com/docs/en/auto-mode-config#edit-rules-from-permissions) · [#review-denials](https://code.claude.com/docs/en/auto-mode-config#review-denials) · `claude auto-mode --help` · 実機確認 2.1.354
 </div>

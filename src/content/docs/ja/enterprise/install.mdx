@@ -11,20 +11,20 @@ Claude Code を配る方法と、版を管理する仕組みを扱います。�
 
 ## インストール方法とリリースチャンネル
 
-| 方法               | コマンド                                                                                     | チャンネルの決め方                                               | 自動更新                    |
-| ------------------ | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------- |
-| ネイティブ（推奨） | `curl -fsSL https://claude.ai/install.sh \| bash` `irm https://claude.ai/install.ps1 \| iex` | インストール時の指定が既定。以後は `autoUpdatesChannel`          | する（バックグラウンド）    |
-| Homebrew           | `brew install --cask claude-code`                                                            | cask 名。`claude-code` は stable、`claude-code@latest` は latest | しない。opt-in あり         |
-| WinGet             | `winget install Anthropic.ClaudeCode`                                                        | ―                                                                | しない。opt-in あり         |
-| apt・dnf・apk      | 署名付きリポジトリ（[パッケージマネージャー: apt・dnf・apk と npm](/claude-code-deep-dive/ja/enterprise/install/#ch56-packages)）    | リポジトリの URL                                                 | しない（root が必要なため） |
-| npm                | `npm install -g @anthropic-ai/claude-code`                                                   | `autoUpdatesChannel`                                             | する                        |
+| 方法               | コマンド                                                                                                                          | チャンネルの決め方                                               | 自動更新                    |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------- |
+| ネイティブ（推奨） | `curl -fsSL https://claude.ai/install.sh \| bash` `irm https://claude.ai/install.ps1 \| iex`                                      | インストール時の指定が既定。以後は `autoUpdatesChannel`          | する（バックグラウンド）    |
+| Homebrew           | `brew install --cask claude-code`                                                                                                 | cask 名。`claude-code` は stable、`claude-code@latest` は latest | しない。opt-in あり         |
+| WinGet             | `winget install Anthropic.ClaudeCode`                                                                                             | ―                                                                | しない。opt-in あり         |
+| apt・dnf・apk      | 署名付きリポジトリ（[パッケージマネージャー: apt・dnf・apk と npm](/claude-code-deep-dive/ja/enterprise/install/#ch56-packages)） | リポジトリの URL                                                 | しない（root が必要なため） |
+| npm                | `npm install -g @anthropic-ai/claude-code@latest`                                                                                 | `autoUpdatesChannel`                                             | する                        |
 
 - チャンネルは 2 つです。`latest`（既定）は公開直後の版、`stable` はおよそ 1 週間前の版で、大きな退行のあった版を飛ばします。
 - 新しいモデルは、stable が配る版より新しい Claude Code を要求することがあります。その場合は latest に移ります。
 
 * 要件: macOS 13.0+、Windows 10 1809+ / Server 2019+、Ubuntu 20.04+、Debian 10+、Alpine 3.19+。RAM 4 GB 以上、x64 か ARM64。
 * Windows ネイティブはサンドボックス非対応です（WSL 2 は対応）。Git for Windows が無いと、シェルコマンドは PowerShell ツールで動きます。
-* Alpine など musl 系は `bash curl libgcc libstdc++ ripgrep` を入れ、`env` に `USE_BUILTIN_RIPGREP=0` を設定します。
+* Alpine など musl 系は、先に `apk add bash curl` を実行します。インストーラーが `bash` と `curl` を、Claude Code が `bash` か `zsh` を使うためです。
 
 <div class="src">
   出典: [setup#install-claude-code](https://code.claude.com/docs/en/setup#install-claude-code) · [#configure-release-channel](https://code.claude.com/docs/en/setup#configure-release-channel) · [#system-requirements](https://code.claude.com/docs/en/setup#system-requirements) · [#set-up-on-windows](https://code.claude.com/docs/en/setup#set-up-on-windows) · [#alpine-linux-and-musl-based-distributions](https://code.claude.com/docs/en/setup#alpine-linux-and-musl-based-distributions)
@@ -36,26 +36,27 @@ Claude Code を配る方法と、版を管理する仕組みを扱います。�
 
 - macOS・Linux では、ランチャー `~/.local/bin/claude` が `~/.local/share/claude/versions/` 内の版を指すシンボリックリンクです。Windows は `%USERPROFILE%\.local\bin\claude.exe` です。
 - 古い版の掃除では、ランチャーが指す版、同じマシンで実行中の版、最新 2 版を残します。
-- **カスタムランチャー**: `~/.local/bin/claude` を自前のものに置き換えると、自動更新と `claude update` はそれを残し、全版を消さずに残します。`claude doctor` が検出します。戻すには `~/.local/bin/claude` を消して `claude update` を実行します。
+- **カスタムランチャー**: `~/.local/bin/claude` を自前のものに置き換えると、自動更新と `claude update` はそのファイルを残し、古い版も消しません。`claude doctor` は、ランチャーが `was not created by the native installer` と報告します。
+- 元に戻すには、`ln -sfn ~/.local/share/claude/versions/VERSION ~/.local/bin/claude` で管理版へのシンボリックリンクに置き換え、`claude doctor` で確かめます。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude install --help
 Usage: claude install [options] [target]
 
-Install Claude Code native build. Use [target] to specify version (stable,
-latest, or specific version)
+Install the Claude Code native build. Use [target] to pick a version (stable,
+latest, or a version number)
 
 Options:
-  --force     Force installation even if already installed
+  --force     Install even if already installed
   -h, --help  Display help for command
 ```
 
 - インストーラーにも `bash -s stable`、`bash -s 2.1.89` の形で版を渡せます。
 - `claude install stable|latest` は指定したチャンネルを `autoUpdatesChannel` に保存します。
-- `claude update`（別名 `upgrade`）は `Successfully updated from <old version> to version <new version>` か `Claude Code is up to date (<version>)` を返します。Homebrew・WinGet・apk 管理下では `Claude is up to date!` です。
+- `claude update`（別名 `upgrade`）は、`to version <new version>` で終わる行か `Claude Code is up to date (<version>)` を返します。Homebrew・WinGet・apk 管理下では `Claude is up to date!` です。
 
 <div class="src">
-  出典: [setup#auto-updates](https://code.claude.com/docs/en/setup#auto-updates) · [#install-a-specific-version](https://code.claude.com/docs/en/setup#install-a-specific-version) · [#update-manually](https://code.claude.com/docs/en/setup#update-manually) · [#install-on-network-storage](https://code.claude.com/docs/en/setup#install-on-network-storage) · [settings-reference#autoupdateschannel](https://code.claude.com/docs/en/settings-reference#autoupdateschannel) · 実機確認 2.1.321
+  出典: [setup#auto-updates](https://code.claude.com/docs/en/setup#auto-updates) · [#install-a-specific-version](https://code.claude.com/docs/en/setup#install-a-specific-version) · [#update-manually](https://code.claude.com/docs/en/setup#update-manually) · [#custom-launchers](https://code.claude.com/docs/en/setup#custom-launchers) · [#restore-the-managed-launcher](https://code.claude.com/docs/en/setup#restore-the-managed-launcher) · [settings-reference#autoupdateschannel](https://code.claude.com/docs/en/settings-reference#autoupdateschannel) · 実機確認 2.1.354
 </div>
 
 <span id="ch56-verify" />
@@ -90,8 +91,13 @@ sha256sum claude              # Linux
 
 出力末尾の `Primary key fingerprint` が指紋と一致し、`BAD signature` が無いことを確かめます。インストール済みの版は `~/.local/share/claude/versions/VERSION` を対象にします。
 
+### macOS のエンドポイントセキュリティで許可する
+
+- 許可ルールは署名で書きます。Team ID は `Q6L2SF6YDW`、署名識別子は `com.anthropic.claude-code` です。
+- ハッシュやパスで書いたルールは、更新のたびに版とファイル名が変わるため一致しなくなります。
+
 <div class="src">
-  出典: [setup#binary-integrity-and-code-signing](https://code.claude.com/docs/en/setup#binary-integrity-and-code-signing) · [#verify-the-manifest-signature](https://code.claude.com/docs/en/setup#verify-the-manifest-signature) · [#platform-code-signatures](https://code.claude.com/docs/en/setup#platform-code-signatures)
+  出典: [setup#binary-integrity-and-code-signing](https://code.claude.com/docs/en/setup#binary-integrity-and-code-signing) · [#verify-the-manifest-signature](https://code.claude.com/docs/en/setup#verify-the-manifest-signature) · [#platform-code-signatures](https://code.claude.com/docs/en/setup#platform-code-signatures) · [#allowlist-claude-code-in-macos-endpoint-security-software](https://code.claude.com/docs/en/setup#allowlist-claude-code-in-macos-endpoint-security-software)
 </div>
 
 <span id="ch56-packages" />
@@ -112,12 +118,13 @@ sudo apt install claude-code
 - 鍵の取得に失敗すると、`apt update` が `NO_PUBKEY BAA929FF1A7ECACE` で失敗します。`gpg --show-keys` の指紋は `31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE` だけのはずです。
 - dnf は `baseurl=https://downloads.claude.ai/claude-code/rpm/stable`、apk は `https://downloads.claude.ai/claude-code/apk/stable` を登録します（latest は末尾を変える）。
 
-* **npm**: Node.js 22 以降が要ります（古い Node は `EBADENGINE` の警告だけ）。実体は同じネイティブバイナリで、`@anthropic-ai/claude-code-darwin-arm64` などの OS 別 optional dependency で入ります（2.1.113 から）。
+* **npm**: Node.js 18 以降が要ります。実体は同じネイティブバイナリで、`@anthropic-ai/claude-code-darwin-arm64` などの OS 別 optional dependency で入ります（2.1.113 から）。
 * 更新は `npm install -g @anthropic-ai/claude-code@latest` です。`npm update -g` は元の semver 範囲に縛られます。
 * `sudo npm install -g` は使いません。自己更新は sudo なしで npm を呼ぶためです。
+* npm 12 以降は、既定でインストールスクリプトを飛ばします。飛ばされた Claude Code は修復コマンドを表示し、終了コード 126 で止まります（2.1.346 から）。
 
 <div class="src">
-  出典: [setup#install-with-linux-package-managers](https://code.claude.com/docs/en/setup#install-with-linux-package-managers) · [#install-with-npm](https://code.claude.com/docs/en/setup#install-with-npm) · changelog 2.1.113
+  出典: [setup#install-with-linux-package-managers](https://code.claude.com/docs/en/setup#install-with-linux-package-managers) · [#install-with-npm](https://code.claude.com/docs/en/setup#install-with-npm) · [troubleshoot-install#fix-an-npm-12-install](https://code.claude.com/docs/en/troubleshoot-install#fix-an-npm-12-install) · changelog 2.1.113, 2.1.346
 </div>
 
 <span id="ch56-versions" />
@@ -129,36 +136,40 @@ sudo apt install claude-code
 | `autoUpdatesChannel`     | 任意のファイル | `"latest"`（未設定時）か `"stable"`。自動更新と `claude update` が従う。managed に置くと組織で統一できる。Homebrew・apt・dnf・apk では無視 |
 | `minimumVersion`         | 任意のファイル | これより古い版を更新で入れない。stable へ移っても新しい latest から下がらない。managed に置くと利用者が下げられない下限になる              |
 | `requiredMinimumVersion` | managed のみ   | 実行中の版が古いと **起動時に終了** する。検査は起動時だけで、実行中のセッションは続く。v2.1.163 以降                                      |
-| `requiredMaximumVersion` | managed のみ   | 実行中の版が新しいと起動時に終了する。自動更新と `claude update` は上限を超える版を飛ばす。v2.1.163 以降                                   |
+| `requiredMaximumVersion` | managed のみ   | 実行中の版が新しいと起動時に終了する。ネイティブ版と npm 版の自動更新と `claude update` は上限を超える版を飛ばす。v2.1.163 以降            |
 
 - ネイティブ版は起動時と実行中に定期的に更新を確認し、バックグラウンドで入れ、次回起動から反映します。
-- `/config` の **Auto-update channel** で latest から stable に移ると、現在の版に留まるか下げるかを聞かれます。留まると `minimumVersion` がその版に設定され、latest に戻すと消えます。
+- `/config` の **Auto-update channel** で latest から stable に移ると、現在の版に留まるか下げるかを聞かれます。留まると `minimumVersion` がその版に設定され、latest に戻すと消えます。`minimumVersion` が無いネイティブ版は、stable の版まで下がります。
+- 2027-01-06 からは、チャンネルが 2.1.353 より古い版に戻っても、ネイティブ版は現在の版に留まります。`claude install <version>` では古い版も入れられます。
 - 版の値が版の形でないと無視されます。`requiredMinimumVersion` と `requiredMaximumVersion` は不正値を捨てる fail open です。
 
 * 範囲外でも `claude update`・`claude install`・`claude doctor` は動くので、利用者は自分で復旧できます。
 * `requiredM*Version` は managed 以外に書いても警告なしで無視されます。
 * `claude doctor` は最後の更新試行の結果を表示します。
-* 何週間も開いたままのセッションは配布から遅れます。`requiredMinimumVersion` は新しい起動だけを止めます。
+* Claude Desktop が持つ専用の Claude Code は上限を超えることがあり、超えると Code タブのローカルセッションが始まりません。
 
-managed-settings.json の例: `{ "autoUpdatesChannel": "stable", "minimumVersion": "2.1.100", "requiredMinimumVersion": "2.1.150", "requiredMaximumVersion": "2.1.321" }`
+managed-settings.json の例: `{ "autoUpdatesChannel": "stable", "minimumVersion": "2.1.323", "requiredMinimumVersion": "2.1.323", "requiredMaximumVersion": "2.1.354" }`
 
 <div class="src">
-  出典: [setup#configure-release-channel](https://code.claude.com/docs/en/setup#configure-release-channel) · [#pin-a-minimum-version](https://code.claude.com/docs/en/setup#pin-a-minimum-version) · [settings-reference#requiredminimumversion](https://code.claude.com/docs/en/settings-reference#requiredminimumversion) · [#requiredmaximumversion](https://code.claude.com/docs/en/settings-reference#requiredmaximumversion) · [managed-settings#keys-that-fail-closed](https://code.claude.com/docs/en/managed-settings#keys-that-fail-closed) · changelog 2.1.163
+  出典: [setup#configure-release-channel](https://code.claude.com/docs/en/setup#configure-release-channel) · [#pin-a-minimum-version](https://code.claude.com/docs/en/setup#pin-a-minimum-version) · [settings-reference#requiredminimumversion](https://code.claude.com/docs/en/settings-reference#requiredminimumversion) · [#requiredmaximumversion](https://code.claude.com/docs/en/settings-reference#requiredmaximumversion) · [managed-settings#keys-that-fail-closed](https://code.claude.com/docs/en/managed-settings#keys-that-fail-closed) · changelog 2.1.163, 2.1.353
 </div>
 
 <span id="ch56-disable" />
 
 ## `DISABLE_AUTOUPDATER` と `DISABLE_UPDATES`
 
-| 変数                                        | 止めるもの                                                                                                                  |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `DISABLE_AUTOUPDATER=1`                     | バックグラウンドの確認と更新だけ。`claude update` と `claude install` は動く                                                |
-| `DISABLE_UPDATES=1`                         | 手動の `claude update`・`claude install` を含む全経路（2.1.118 から）。自前の経路で配り、利用者に自己更新させないときに使う |
-| `CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE=1` | 逆に有効化する。Homebrew・WinGet でアップグレードを自動実行し、再起動を促す（2.1.129 から）                                 |
-| `FORCE_AUTOUPDATE_PLUGINS=1`                | 止めない。`DISABLE_AUTOUPDATER` の下でもプラグインの自動更新を続ける                                                        |
-| `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`  | 自動更新を含む不要な通信全体（[ネットワークとゲートウェイ](/claude-code-deep-dive/ja/enterprise/network-gateways/#ch60-allowlist)）               |
+| 変数                                        | 止めるもの                                                                                                                                                                           |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DISABLE_AUTOUPDATER=1`                     | バックグラウンドの確認と更新だけ。`claude update` と `claude install` は動く                                                                                                         |
+| `DISABLE_UPDATES=1`                         | 手動の `claude update`・`claude install` を含む全経路（2.1.118 から）。自前の経路で配り、利用者に自己更新させないときに使う                                                          |
+| `CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE=1` | 逆に有効化する。Homebrew・WinGet でアップグレードを自動実行し、再起動を促す（2.1.129 から）                                                                                          |
+| `FORCE_AUTOUPDATE_PLUGINS=1`                | 止めない。`DISABLE_AUTOUPDATER` の下でもプラグインの自動更新を続ける                                                                                                                 |
+| `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`  | 自動更新を含む不要な通信全体。`0` や `false` を含む、空でない値すべてで止まる（[ネットワークとゲートウェイ](/claude-code-deep-dive/ja/enterprise/network-gateways/#ch60-allowlist)） |
 
 設定では `"env": { "DISABLE_AUTOUPDATER": "1" }` と書きます。ネイティブ版と npm 版では、`claude doctor` の `Auto-updates` 行が `disabled (set by env: DISABLE_AUTOUPDATER)` になれば反映済みです。
+
+- WinGet の自動アップグレードは、実行中の `claude.exe` がロックされていると失敗します。Claude Code を終了してから `winget upgrade Anthropic.ClaudeCode` を実行します。
+- Homebrew は古い版をディスクに残します。`brew cleanup` で消します。
 
 ### ネットワークストレージ（NFS のホーム）
 

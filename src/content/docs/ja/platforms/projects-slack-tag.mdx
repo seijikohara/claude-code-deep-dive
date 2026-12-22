@@ -1,127 +1,135 @@
 ---
 title: "Projects・Slack・Claude Tag"
-description: "複数のクラウドセッションをまとめて動かす Projects と、Slack から Claude Code を使う 2 つの形（旧来の Claude Code in Slack と、組織向けの Claude Tag）を扱います。3 つとも状態が異なるため、各節のバッジで区別します。"
+description: "複数のクラウドセッションをまとめて動かす Projects と、Slack で組織の Claude に作業を渡す Claude Tag を扱います。提供が終わった旧来の Claude Code in Slack は、移行の要点だけを示します。"
 sidebar:
   order: 55
 ---
 
 import { Badge, Steps } from "@astrojs/starlight/components";
 
-複数のクラウドセッションをまとめて動かす Projects と、Slack から Claude Code を使う 2 つの形（旧来の Claude Code in Slack と、組織向けの Claude Tag）を扱います。3 つとも状態が異なるため、各節のバッジで区別します。
+複数のクラウドセッションをまとめて動かす Projects と、Slack で組織の Claude に作業を渡す Claude Tag を扱います。提供が終わった旧来の Claude Code in Slack は、移行の要点だけを示します。
 
 <span id="ch55-projects" />
 
-## Projects: 構成と既定値 <Badge text="Beta" variant="note" size="small" class="badge beta" />
+## Projects: 構成と提供条件 <Badge text="Beta" variant="note" size="small" class="badge beta" />
 
 - プロジェクトは、Claude がコーディネーターとして関連作業を進める 1 本の長い会話です。タスクごとに**スレッド**（通常はクラウドセッション）を起動し、スレッドは並列に動いて結果を会話に返します。
-- **Overview** ペインで全スレッドの状態を見ます。他に **Library**（ファイル）、**Pull requests**、**Scheduled tasks** のタブがあります。
-- Pro・Max・Ultra の public beta で、段階的に提供中です。Team・Enterprise にはまだありません。
-- claude.ai/code、Desktop の Code タブ、モバイルアプリで使えます。CLI・VS Code・JetBrains、Bedrock・Agent Platform・Foundry では使えません。
-- 新しいプロジェクトはすべて Opus で、スレッドの effort は high、コーディネーターは low です。
-- 強制される上限は、全プロジェクト合計で 1 日 500 スレッドです。プロジェクト指示は 16,000 文字までです。活動のないスレッドは 1 週間で Resolved になります。
-- 使用量はプランの上限に計上されます。プロジェクトは 1 ユーザー専用で共有できず、ベータ中は組織レベルの管理もありません。
+- **Overview** ペインの **Threads** タブは、スレッドを Ready for review・Waiting on you・Working・Landing・Idle・Resolved に分けて表示します。活動のないスレッドは 1 週間で Resolved になります。
+- **Context** タブには、追加したファイルとスレッドが作ったファイルがあります。プロジェクトの指示（16,000 文字まで）は **Project settings > General**、メモリは **Project settings > Memory** にあります。
+- **Project settings > General** で、新しいスレッドのモデルと effort、コーディネーターのモデルを設定します。
+- スレッドは、使える場合は auto mode で動きます。クラウドスレッドが作った PR では、他のクラウドセッションの設定にかかわらず自動修正がオンになります。
+- 使用量はプランの上限に計上されます。上限に達したスレッドは、上限のリセット後に自動で続きます（設定で変更可）。
+- プロジェクトは 1 ユーザー専用で共有できません。スレッドを別のプロジェクトに移すこともできません。
+- 既存のチャットやクラウドセッションは、**Move to project** でプロジェクトに移せます（Pro・Max・Ultra・Team）。元の会話はアーカイブされ、最短で移動の 14 日後に自動で削除されます。
 
-| 各リポジトリにあるもの                                      | クラウドスレッドでの扱い                                            |
-| ----------------------------------------------------------- | ------------------------------------------------------------------- |
-| ルートの `CLAUDE.md`・`.claude/CLAUDE.md`・`.claude/rules/` | 読み込む。サブディレクトリの `CLAUDE.md` とパス指定ルールは読まない |
-| `.claude/skills/`                                           | 読まない。claude.ai アカウントで Skill を有効にする                 |
-| `.claude/` の agents・commands                              | 読まない                                                            |
-| `.mcp.json`                                                 | 読まない。claude.ai のコネクタを使う                                |
-| `.claude/settings.json` のプラグイン                        | 読まない。**Project settings > Plugins** で追加                     |
-| 同じく権限ルール・フック・`env`                             | 適用しない。`env` はクラウド環境で設定                              |
+### 使えるプランと場所
 
-GitHub は github.com のみで、push 権限と Claude GitHub App が必要です。`/web-setup` のトークンだけでは足りません。
+| 区分              | 条件                                                                                                                                                     |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pro・Max・Ultra   | public beta。段階的に提供中                                                                                                                              |
+| Team・Enterprise  | public beta。Owner が **Cloud sessions**、**Chat and Cowork unified**、**Project coordinator** の順にオンにする。Enterprise では Lite 以外のシートが必要 |
+| 使える場所        | claude.ai/code、Desktop の Code タブ、モバイルアプリ                                                                                                     |
+| 使えない場所      | CLI・VS Code・JetBrains、サードパーティプロバイダ                                                                                                        |
+| 使えない組織      | HIPAA 構成、Zero Data Retention、顧客管理の暗号鍵（CMEK）、一部のカスタムデータ保持                                                                      |
+
+### スレッドがリポジトリから読むもの
+
+| 各リポジトリにあるもの                                      | クラウドスレッドでの扱い                                                        |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| ルートの `CLAUDE.md`・`.claude/CLAUDE.md`・`.claude/rules/` | 読み込む。パス指定ルールは開始時には読み込まない                                |
+| `.claude/` の skills・agents・commands                      | 読み込む。セルフホスト環境のスレッドでは読まない                                |
+| `.mcp.json`                                                 | 読まない。claude.ai のコネクタを使う                                            |
+| `.claude/settings.json` の権限ルール・フック・`env`         | 適用しない                                                                      |
+| プラグイン                                                  | claude.ai のアカウントで有効にしたものを使う                                    |
+
+GitHub は github.com のみで、push 権限と Claude GitHub App が必要です。
 
 <div class="src">
-  出典: [claude-projects](https://code.claude.com/docs/en/claude-projects)（How a project is organized / Check the prerequisites / Choose models / What threads pick up / Usage and cost / Limitations）
+  出典: [claude-projects#how-a-project-is-organized](https://code.claude.com/docs/en/claude-projects#how-a-project-is-organized) · [#prerequisites](https://code.claude.com/docs/en/claude-projects#prerequisites) · [#what-threads-pick-up-from-your-repositories](https://code.claude.com/docs/en/claude-projects#what-threads-pick-up-from-your-repositories) · [#turn-projects-on-for-your-organization](https://code.claude.com/docs/en/claude-projects#turn-projects-on-for-your-organization) · [#project-settings-reference](https://code.claude.com/docs/en/claude-projects#project-settings-reference) · [#limitations](https://code.claude.com/docs/en/claude-projects#limitations)
 </div>
 
 <span id="ch55-projects-local" />
 
 ## Projects: 自分のマシンでスレッドを動かす <Badge text="Beta" variant="note" size="small" class="badge beta" />
 
-- ローカルのデータベースや VPN の内側の API が必要なタスクは、スレッドを自分のマシンで動かせます。スレッドは Remote Control でつないだフォルダの Claude Code セッションになります（[Remote Control とモバイル](/claude-code-deep-dive/ja/platforms/remote-control/)）。
+ローカルのデータベースや VPN の内側の API が必要なタスクは、スレッドを自分のマシンで動かせます。スレッドは、Remote Control でつないだフォルダの Claude Code セッションになります（[Remote Control とモバイル](/claude-code-deep-dive/ja/platforms/remote-control/)）。
 
-- マシン側には Claude Code v2.1.280 以降が必要です。フォルダをつなぐ方法は 2 つです。
+<Steps>
 
-  - Desktop: **Use this computer from your phone and claude.ai** をオンにしてフォルダを追加
-  - ターミナル: フォルダで `claude remote-control` を動かし続ける。git リポジトリなら `--spawn worktree` でスレッドごとに worktree
+1. マシンの Claude Code を v2.1.302 以降にします。
+2. フォルダをつなぎます。
+   - Desktop: Remote Control の設定で **Continue and start new sessions** か **Only start new sessions** を選び、フォルダを追加します。
+   - ターミナル: フォルダで `claude remote-control` を動かし続けます。`--spawn worktree` を付けると、スレッドごとに worktree を作ります。
+3. 会話の **+** メニューで **Work locally**（Desktop では **Work in a local folder**）を選び、依頼します。
+4. **Allow Claude to work in a folder on your computer** のカードが出たら、**Allow once** を押します。
 
-- 会話の **+** メニューで **Work locally** を選んで依頼し、**Allow Claude to work in a folder on your device** カードで **Allow once** を押します。
+</Steps>
 
 ```bash
 cd ~/work/payments
 claude remote-control --spawn worktree
 ```
 
-- ローカルスレッドは、そのマシンのファイル・ツール・MCP サーバー・Claude Code 設定（フック・権限ルールを含む）で動きます。プロジェクト指示は受け取り、メモリファイルは読み込みません。
-- auto mode で動きます。auto mode が使えない場合、権限の確認はスレッドで回答を待ちます。
+- ローカルスレッドは、そのマシンのファイル・ツール・MCP サーバー・Claude Code 設定（フック・権限ルールを含む）で動きます。プロジェクトの指示は受け取り、プロジェクトのメモリは受け取りません。
 - マシンのスリープ中はスレッドが一時停止し、Desktop か `claude remote-control` が終了すると停止します。
-- アカウントで **Require trusted devices** がオンだと、ローカルスレッドは動きません。
-- クラウドスレッドのサンドボックスはターン間で一時停止します。再開できなければ新しい clone から続くため、未コミット変更を失うことがあります。
-- Claude Tag との違い: Projects は個人用で、自分の GitHub アクセスとコネクタを使います。チャンネルの複数人で作業を渡すなら Claude Tag です。
+- Team・Enterprise では、組織で Remote Control がオンになっている必要があります。
+- クラウドスレッドのサンドボックスは、ターンの間に一時停止します。再開できない場合は新しい clone から続くため、コミットしていない変更を失うことがあります。
+- Projects は個人用で、自分の GitHub アクセスとコネクタを使います。チャンネルの複数人で作業を渡すなら Claude Tag を使います。
 
 <div class="src">
-  出典: [claude-projects#run-a-thread-on-your-own-computer](https://code.claude.com/docs/en/claude-projects#run-a-thread-on-your-own-computer) · [#how-projects-relate-to-other-claude-code-features](https://code.claude.com/docs/en/claude-projects#how-projects-relate-to-other-claude-code-features) · [#limitations](https://code.claude.com/docs/en/claude-projects#limitations)
-</div>
-
-<span id="ch55-slack" />
-
-## Claude Code in Slack（旧版） <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" />
-
-- チャンネルで `@Claude` にコーディングの依頼をすると、自分の Claude アカウントでクラウドセッションを作ります。リポジトリとプラン上限も自分のものです。
-- 応答するのは Pro・Max・Ultra のアカウントからのメンションだけで、Claude Tag に接続されていない Slack ワークスペースに限られます。
-- 接続済みのワークスペースでは、2026-10-05 から旧版はチャンネルで応答せず、`The legacy Claude in Slack bot is retired effective October 5, 2026 and no longer responds in channels.` を返します（プランに関係なく）。Team・Enterprise は Claude Tag に移行します。
-- 制限: GitHub のみ、1 セッション 1 PR、チャンネルのみ（DM 不可）、クラウドセッションの利用権が必要。
-- スレッドやチャンネルの会話を文脈にするため、他のメッセージの指示に従う可能性があります。信頼できる会話でだけ使います。Team・Enterprise のアカウントでは、作ったセッションが組織に自動公開されます。
-
-### セットアップ
-
-<Steps>
-
-1. ワークスペース管理者が Slack App Marketplace から Claude アプリを入れる
-2. 各ユーザーが App Home の **Connect Claude account** でアカウントをつなぐ
-3. claude.ai/code で GitHub を接続し、リポジトリを 1 つ以上認証する
-4. App Home の **Routing Mode** を選ぶ: **Code only**（すべて Claude Code へ）か **Code + Chat**（コーディングだけ Claude Code へ）
-5. 各チャンネルで `/invite @Claude` を実行する（自動では追加されない）
-
-</Steps>
-
-- 完了時はスレッドのメッセージにボタンが付き、DM でリンクが届きます。**Create PR** は GitHub の compare ページを開きます。
-- CLI の `/install-slack-app` は「Opens a browser to complete the OAuth flow」と docs にあります。
-
-<div class="src">
-  出典: [slack](https://code.claude.com/docs/en/slack)（Prerequisites / Setting up / How it works / Current limitations / Troubleshooting） · [commands](https://code.claude.com/docs/en/commands) · [platforms](https://code.claude.com/docs/en/platforms#connect-your-tools)
+  出典: [claude-projects#run-a-thread-on-your-own-computer](https://code.claude.com/docs/en/claude-projects#run-a-thread-on-your-own-computer) · [#how-projects-relate-to-other-claude-code-features](https://code.claude.com/docs/en/claude-projects#how-projects-relate-to-other-claude-code-features)
 </div>
 
 <span id="ch55-tag" />
 
-## Claude Tag: 仕組みと Claude Code との対応 <Badge text="Beta" variant="note" size="small" class="badge beta" />
+## Claude Tag: 仕組みと Claude Code との対応
 
-- Slack のチャンネルで誰でも `@Claude` に作業を渡せる、組織向けの Slack アプリです。Team・Enterprise の Anthropic ファーストパーティ提供だけで、個人プランとサードパーティ経由では使えません。
-- セットアップは Owner が `claude.ai/admin-settings/claude-tag` で 1 回だけ行います。Slack で `@Claude connect` を送ってペアリングコードを受け取り、設定ページに入力し、月の支出上限を決めてチャンネルに追加します。
-- チャンネル・スレッド・グループ DM の作業は組織の使用残高から従量課金され、席ごとの料金はありません。アカウントをつないだメンバーとの 1 対 1 DM は、その人の claude.ai アカウントで動きます。
-- スレッドごとに 1 セッションと専用のサンドボックスが割り当てられます。返信がセッションを続けるため、`--continue` や `/resume` はありません。チャンネル内の PR は Claude GitHub App が作成します。
+Claude Tag は、Slack のチャンネルで `@Claude` に作業を渡せる、組織向けの Slack アプリです。Claude は、管理者が設定したアクセス権を持つ組織共有の ID として動きます。
+
+- Team・Enterprise で使えます。Pro・Max・Ultra とサードパーティプロバイダでは使えません。ZDR、CMEK、HIPAA 構成の組織も対象外です。
+- スレッドごとに 1 セッションと専用のサンドボックスが割り当てられます。返信がセッションを続けるため、`--continue` や `/resume` はありません。
+- チャンネル・スレッド・グループ DM の作業は、組織の使用残高から課金されます。アカウントをつないだメンバーとの 1 対 1 の DM は、その人のシートで動きます。
 - 付与されたリポジトリを名指しすると clone し、`CLAUDE.md`・`.claude/CLAUDE.md`・`.claude/rules/*.md`・`.claude/skills/` を読み込みます。リポジトリのフックは動きません。
+- チャンネルで作る PR の作成者は Claude GitHub App です。
+- メモリは、チャンネルごとのものとワークスペース共通のメモがあります。
+- server-managed settings は、Claude Tag のセッションに届きません。
 
-| 手元の Claude Code               | Claude Tag での相当                                        |
-| -------------------------------- | ---------------------------------------------------------- |
-| `/model`                         | 管理者がチャンネルごとの既定を設定。スレッド内で切り替え可 |
-| `/fast`                          | Owner が許可すると `@Claude !fast` でスレッド単位          |
-| Effort                           | 設定不可。モデルの既定 effort                              |
-| `.mcp.json`                      | 読まない。管理者がチャンネルに設定した接続だけ             |
-| シークレット                     | チャンネルの接続として管理者が登録。ネットワーク層で付与   |
-| 環境変数・セットアップスクリプト | チャンネルが使う環境に管理者が設定（組織レベルの環境のみ） |
-| 個人の `settings.json`           | 読まない                                                   |
-| 権限の確認                       | auto mode で動作。管理者が allow ルールで事前承認          |
+### セットアップ（Owner が 1 回行う）
+
+<Steps>
+
+1. `claude.ai/admin-settings/claude-tag` で **Start setup** を押します。
+2. Slack に Claude アプリを入れます。Slack ワークスペースの管理者が `@Claude connect` を送り、返ってきたコードを設定ページに入力します。コードは 15 分間有効で、1 回だけ使えます。
+3. GitHub を接続します（Claude GitHub App が未導入の場合に表示。省略可）。
+4. 使用クレジットを購入します（米ドルのカード払いで残高がない場合に表示。省略可）。
+5. 支出上限と使うチャンネルを決めて開始します。
+
+</Steps>
+
+| 手元の Claude Code               | Claude Tag での相当                                          |
+| -------------------------------- | ------------------------------------------------------------ |
+| `/model`                         | 管理者がチャンネルごとの既定を設定。スレッド内で切り替え可   |
+| `/fast`                          | Owner が許可すると `@Claude !fast` でスレッド単位            |
+| Effort                           | 次の「食い違い」を参照                                       |
+| `.mcp.json`                      | 読まない。管理者がチャンネルに設定した接続だけ               |
+| シークレット                     | チャンネルの接続として管理者が登録。ネットワーク層で付与     |
+| 環境変数・セットアップスクリプト | チャンネルが使う環境に管理者が設定（組織レベルの環境のみ）   |
+| 個人の `settings.json`           | 読まない                                                     |
+| 権限の確認                       | auto mode で動作。管理者が allow ルールで事前承認            |
+
+:::danger[食い違い]
+Claude Tag の docs は effort を「Not configurable. Sessions run at the model's default effort.」としています。changelog 2.1.352 は「mention Claude with `!effort` and a level, such as `!effort xhigh`」と、`!effort` の追加を記載しています。docs のコマンド一覧に `!effort` はありません。
+:::
+
+Claude Tag のバンドルの認証情報をセルフホストのランナーで使う場合は、[セルフホストの Agent Proxy](/claude-code-deep-dive/ja/platforms/self-hosted/#self-hosted-agent-proxy) が必要です。
 
 <div class="src">
-  出典: [claude-tag/overview](https://claude.com/docs/claude-tag/overview) · [claude-tag/concepts/for-claude-code-users](https://claude.com/docs/claude-tag/concepts/for-claude-code-users) · [cloud-environments](https://code.claude.com/docs/en/cloud-environments#set-the-environment-a-claude-tag-channel-uses)
+  出典: [claude-tag/overview](https://claude.com/docs/claude-tag/overview) · [claude-tag/concepts/for-claude-code-users](https://claude.com/docs/claude-tag/concepts/for-claude-code-users) · [claude-tag/concepts/how-it-works](https://claude.com/docs/claude-tag/concepts/how-it-works) · [claude-tag/admins/setup-overview](https://claude.com/docs/claude-tag/admins/setup-overview) · [cloud-environments#what-carries-over-from-your-setup](https://code.claude.com/docs/en/cloud-environments#what-carries-over-from-your-setup) · changelog 2.1.345 / 2.1.352
 </div>
 
 <span id="ch55-tag-commands" />
 
-## Claude Tag: `@Claude !` コマンドと旧版からの移行 <Badge text="Beta" variant="note" size="small" class="badge beta" />
+## Claude Tag: `@Claude !` コマンド
 
 | コマンド                    | 動作                                                               |
 | --------------------------- | ------------------------------------------------------------------ |
@@ -131,19 +139,30 @@ claude remote-control --spawn worktree
 | `!status`                   | 作業中かを自分だけに表示。中断しない                               |
 | `!mute` / `!unmute`         | スレッド単位のミュート（チャンネル単位はない）                     |
 | `!fast [on\|off]`           | fast mode。Opus 以外なら最新の Opus に切り替え、`off` 後も戻らない |
+| `!effort <level>`           | effort の指定（changelog 2.1.352。コマンドの docs には未掲載）     |
 | `!feedback [text]`          | フィードバックフォーム                                             |
-| `!scheduled [#channel]`     | チャンネルのルーティン一覧（旧名 `!routines`）                     |
+| `!scheduled [#channel]`     | チャンネルのスケジュールタスク一覧（旧名 `!routines`）             |
 | `!fork [#channel] <prompt>` | 会話を新しいスレッドで続ける。公開チャンネルのみ                   |
 
 - コマンドは `@Claude` の直後に置きます。`!help`・`!configure`・`!restart`・`!status`・`!mute`・`!unmute` に語を足すと、通常のプロンプトになります。
 - Slack Connect のチャンネルでは `!help`・`!mute`・`!unmute`・`!restart`・`!fast` だけが使え、相手企業の人は `!help` だけです。
 - 返信のサムズダウン**ボタン**でもスレッドがミュートされます。絵文字のリアクションでは変わりません。
 
-### 旧版からの移行
+<div class="src">
+  出典: [claude-tag/users/commands](https://claude.com/docs/claude-tag/users/commands) · changelog 2.1.352
+</div>
 
-- Team・Enterprise では、既存の Slack アプリと `@Claude` のハンドルがそのまま残ります。チャンネル・ワークスペース・組織既定で Claude Tag をオンにします。
-- Claude Tag のセッションは server-managed settings を受け取らず、使う環境は組織共有かセルフホストの環境だけです（[セルフホスト環境](/claude-code-deep-dive/ja/platforms/self-hosted/)）。
+<span id="ch55-slack" />
+
+## Claude Code in Slack（旧版）からの移行 <Badge text="Removed" variant="danger" size="small" class="badge removed" />
+
+個人の Claude アカウントでクラウドセッションを作る旧来の Slack アプリは、提供が終わりました。changelog 2.1.334 で、Claude Tag に接続していないワークスペースに残っていた応答も、Pro・Max を含めてなくなりました。管理画面では **Legacy (disabled)** と表示されます。
+
+- Claude Tag は、旧版と同じ Slack アプリと `@Claude` のハンドルを使います。Owner がワークスペースをペアリングすると、既定で新版になります。**Legacy (disabled)** のまま残るワークスペースやチャンネルでは、**Advanced** タブの **Claude Tag version** を **New** にします。
+- 利用者ごとの GitHub などの接続は引き継がれません。Claude Tag の接続として登録し直します。
+- ペアリングしていないワークスペースでは、`@Claude` は未設定であることを返します。
+- CLI の `/install-slack-app` は、Claude の Slack アプリを入れるためにブラウザで OAuth の画面を開きます。
 
 <div class="src">
-  出典: [claude-tag/users/commands](https://claude.com/docs/claude-tag/users/commands) · [slack](https://code.claude.com/docs/en/slack) · [cloud-environments#what-carries-over-from-your-setup](https://code.claude.com/docs/en/cloud-environments#what-carries-over-from-your-setup)
+  出典: [claude-tag/admins/migrate-from-earlier](https://claude.com/docs/claude-tag/admins/migrate-from-earlier) · [commands](https://code.claude.com/docs/en/commands) · changelog 2.1.334
 </div>

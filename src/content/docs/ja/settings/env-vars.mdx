@@ -26,12 +26,13 @@ env-vars リファレンスに載る環境変数から、上級者がよく使�
 - シェルで export した同名の変数を上書きします。例外として、Claude Desktop や self-hosted runner が起動環境を作る場合は起動環境が勝ちます。
 - シェルの export を打ち消すには `""` を設定します。プロバイダ選択では未設定として扱い、サブプロセスには空文字列が渡ります。
 - `NO_COLOR` と `FORCE_COLOR` はサブプロセスにだけ届きます。
-- 適用のタイミング: user・`--settings`・managed は起動時、project・local は trust 後（`-p` では起動時）。どちらも保存のたびに反映し、削除は再起動まで残ります。
+- 適用のタイミング: user・`--settings`・managed は起動時、project・local は trust 後（`-p` では起動時）。モデル選択、タイムアウト、機能の切り替えなど、安全と分類した変数は、project・local でも起動時に適用します。
+- ファイルを保存すると追加と変更を反映します。削除は再起動まで残ります。
 
 ### 値の書き方
 
 - on/off の変数は `1`・`true`・`yes`・`on` と `0`・`false`・`no`・`off` を受け付けます。大文字小文字は問いません。
-- 次の 5 つは**設定されているかだけ**を見ます。`0` でも有効になるので、止めるには unset か空文字列にします。`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`、`DISABLE_TELEMETRY`、`DISABLE_ERROR_REPORTING`、`CLAUDE_CODE_TMUX_TRUECOLOR`、`IS_DEMO`
+- 次の 4 つは**設定されているかだけ**を見ます。`0` でも有効になるので、止めるには unset か空文字列にします。`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`、`DISABLE_TELEMETRY`、`DISABLE_ERROR_REPORTING`、`CLAUDE_CODE_TMUX_TRUECOLOR`
 - 数値は `2e3`（2000）や `64_000`（64000）も読めます（2.1.211 から）。行に「plain digits only」とある変数は例外です。
 
 ### 優先順位
@@ -49,48 +50,53 @@ env-vars リファレンスに載る環境変数から、上級者がよく使�
 
 ### project・local の `env` では無視
 
-- 保存先: `CLAUDE_CONFIG_DIR`、`CLAUDE_CODE_TMPDIR`、`HOME`、`TMPDIR`、`TMP`、`TEMP`、`XDG_*`、Windows の `SystemRoot` など
+- 保存先: `CLAUDE_CONFIG_DIR`、`CLAUDE_CODE_TMPDIR`、`HOME`、`TMPDIR`、`TMP`、`TEMP`、`XDG_*`、Windows の `SystemRoot`・`ComSpec`・`LOCALAPPDATA` など
 - 内容の書き出し: `OTEL_LOG_RAW_API_BODIES`、`ENABLE_BETA_TRACING_DETAILED`、`BETA_TRACING_ENDPOINT`
-- OTel exporter: `CLAUDE_CODE_ENABLE_TELEMETRY`、`OTEL_METRICS_EXPORTER` などの selector、`OTEL_LOG_USER_PROMPTS` などの内容変数、`OTEL_EXPORTER_OTLP_*` の接続設定。off の値（`none`、`0`）だけは効く（2.1.282 以降）
-- 起動と同期: `CLAUDE_CODE_PROCESS_WRAPPER`、`CLAUDE_CODE_SYNC_SKILLS`、`CLAUDE_CODE_SYNC_PLUGINS` ほか
+- OTel exporter（2.1.282 以降）: `CLAUDE_CODE_ENABLE_TELEMETRY`、`OTEL_METRICS_EXPORTER` などの selector、`OTEL_LOG_USER_PROMPTS` などの内容変数、`OTEL_EXPORTER_OTLP_*` の接続設定、`OTEL_RESOURCE_INCLUDE_HOST`。例外として、selector の `none` と、`OTEL_LOG_USER_PROMPTS`・`OTEL_LOG_TOOL_CONTENT`・`OTEL_LOG_TOOL_DETAILS` の `0` は効く
+- 起動と同期: `CLAUDE_CODE_PROCESS_WRAPPER`、`CLAUDE_CODE_SYNC_SKILLS`、`CLAUDE_CODE_SYNC_PLUGINS`、`CLAUDE_CODE_PLUGIN_CACHE_DIR` ほか
 - サインインほか: `CLAUDE_CODE_OAUTH_TOKEN`、`CLAUDE_AX_*`、`CLAUDE_CODE_DISABLE_ATTACHMENTS`、`CLAUDE_CODE_DISABLE_FILE_MENTIONS` ほか
 
-これらはシェル、user・managed 設定、`--settings` では効きます。
+上の変数は、シェルと user・managed 設定では効きます。OTel exporter の変数は、`--settings` のファイルでも効きます。
+
+`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` の `1` は、シェル、user 設定、`--settings` でだけ Code Mode をオンにします（[組み込みツール](/claude-code-deep-dive/ja/settings/tools/#ch21-code-mode)）。
 
 ### どのファイルでも無視（起動環境からだけ読む）
 
-- `CLAUDE_CODE_REMOTE`、`CLAUDE_CODE_ACCOUNT_UUID`、`CLAUDE_CODE_PROJECT_DIR_NAME`、`CLAUDE_CODE_RESTRICTED`
+- `CLAUDE_CODE_REMOTE`、`CLAUDE_CODE_ACCOUNT_UUID`、`CLAUDE_CODE_PROJECT_DIR_NAME`、`CLAUDE_CODE_RESTRICTED`、`CLAUDE_CODE_ATTRIBUTION_PROJECT`
 - `CLAUDE_CODE_MESSAGING_SOCKET`、`CLAUDE_CODE_MESSAGING_TOKEN`
-- `CLAUDE_CODE_DISABLE_DANGEROUS_RM_TIMEOUT` などの rm 確認を外す変数、`CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS`
-- `CLAUDE_CODE_WARN_DISK_FREE_GIB`、`CLAUDE_CODE_WARN_MEMORY_FREE_GIB`
+- `CLAUDE_CODE_DISABLE_DANGEROUS_RM_TIMEOUT` など rm の確認を変える変数、`CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS`、`CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR`
+- `CLAUDE_CODE_WARN_DISK_FREE_GIB`、`CLAUDE_CODE_WARN_MEMORY_FREE_GIB`、`CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP`
 
 ### 無視されたことの確かめ方
 
-- project・local の telemetry 変数を無視すると、対話セッションは起動時に通知し、`/status` と `claude doctor` が名前だけを表示します。`-p` と SDK では通知が出ません。
+- project・local の telemetry 変数を無視すると、手元の対話セッションは起動時に通知し、`/status` と `claude doctor` が名前だけを表示します。`-p` と SDK では通知が出ません。
 - その他の変数は、`claude --debug` のログに警告が出ます。
 
 <div class="src">
-  出典: [settings-reference#variables-claude-code-ignores-in-env](https://code.claude.com/docs/en/settings-reference#variables-claude-code-ignores-in-env)
+  出典: [settings-reference#variables-claude-code-ignores-in-env](https://code.claude.com/docs/en/settings-reference#variables-claude-code-ignores-in-env) · [env-vars#variables](https://code.claude.com/docs/en/env-vars#variables)
 </div>
 
 <span id="ch20-auth-model" />
 
 ## 認証・プロバイダ・モデル
 
-| 変数                                                                                                                                      | 要点                                                                                                          |
-| ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `ANTHROPIC_API_KEY`                                                                                                                       | `X-Api-Key` として送る。ログイン中のサブスクリプションより優先。`-p` では常に使い、対話では初回に承認を求める |
-| `ANTHROPIC_AUTH_TOKEN`                                                                                                                    | `Authorization` ヘッダーの値。`Bearer `を前置して送る                                                         |
-| `ANTHROPIC_BASE_URL`                                                                                                                      | プロキシ・ゲートウェイへ送る。Anthropic 以外のホストでは Remote Control が無効（2.1.196 から）                |
-| `CLAUDE_CODE_OAUTH_TOKEN`                                                                                                                 | claude.ai の OAuth アクセストークン。`claude setup-token` で発行。keychain の認証情報より優先                 |
-| `CLAUDE_CODE_USE_BEDROCK`・`CLAUDE_CODE_USE_VERTEX`・`CLAUDE_CODE_USE_FOUNDRY`・`CLAUDE_CODE_USE_ANTHROPIC_AWS`・`CLAUDE_CODE_USE_MANTLE` | プロバイダの選択（[クラウドプロバイダ](/claude-code-deep-dive/ja/enterprise/providers/)）                                   |
-| `CLAUDE_CODE_API_KEY_HELPER_TTL_MS`                                                                                                       | `apiKeyHelper` を再実行する間隔（ミリ秒）                                                                     |
-| `ANTHROPIC_MODEL`                                                                                                                         | 開始モデル。`model` キーより先、`--model` より後                                                              |
-| `ANTHROPIC_DEFAULT_MODEL`                                                                                                                 | どのファイルも `model` を持たないときの既定（2.1.236 以降）                                                   |
-| `ANTHROPIC_DEFAULT_OPUS_MODEL` ほか                                                                                                       | エイリアスの解決先を固定（[モデル選択](/claude-code-deep-dive/ja/fundamentals/models/)）                             |
-| `CLAUDE_CODE_SUBAGENT_MODEL`                                                                                                              | サブエージェント・teammate・workflow エージェントの既定モデル                                                 |
-| `CLAUDE_CODE_EFFORT_LEVEL`                                                                                                                | `low`〜`max`。`--effort`・`/effort`・設定より優先。`auto` で effort を送らない                                |
-| `CLAUDE_CODE_MAX_OUTPUT_TOKENS`                                                                                                           | 出力トークンの上限。未知のモデル ID では既定 32000・上限 128000                                               |
+| 変数                                                                                                                                                                                | 要点                                                                                                                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ANTHROPIC_API_KEY`                                                                                                                                                                 | `X-Api-Key` として送る。ログイン中のサブスクリプションより優先。`-p` では常に使い、対話では初回に承認を求める                                                                 |
+| `ANTHROPIC_AUTH_TOKEN`                                                                                                                                                              | `Authorization` ヘッダーの値。`Bearer `を前置して送る                                                                                                                         |
+| `ANTHROPIC_BASE_URL`                                                                                                                                                                | プロキシ・ゲートウェイへ送る。`api.anthropic.com` 以外のホストでは Remote Control が無効                                                                                      |
+| `CLAUDE_CODE_OAUTH_TOKEN`                                                                                                                                                           | claude.ai の OAuth アクセストークン。`claude setup-token` で発行。keychain の認証情報より優先                                                                                 |
+| `CLAUDE_CODE_USE_BEDROCK`・`CLAUDE_CODE_USE_VERTEX`・`CLAUDE_CODE_USE_FOUNDRY`・`CLAUDE_CODE_USE_ANTHROPIC_AWS`・`CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD`・`CLAUDE_CODE_USE_MANTLE` | プロバイダの選択（[クラウドプロバイダ](/claude-code-deep-dive/ja/enterprise/providers/)）                                                                                     |
+| `CLAUDE_CODE_API_KEY_HELPER_TTL_MS`                                                                                                                                                 | `apiKeyHelper` を再実行する間隔（ミリ秒）                                                                                                                                     |
+| `CLAUDE_CODE_CUSTOM_HEADERS_HELPER_TTL_MS`                                                                                                                                          | `customHeadersHelper` のヘッダーを更新する間隔。既定 300000（5 分）。2.1.341 以降                                                                                             |
+| `ANTHROPIC_MODEL`                                                                                                                                                                   | 開始モデル。`model` キーより先、`--model` より後                                                                                                                              |
+| `ANTHROPIC_DEFAULT_MODEL`                                                                                                                                                           | どのファイルも `model` を持たないときの既定（2.1.236 以降）                                                                                                                   |
+| `ANTHROPIC_DEFAULT_OPUS_MODEL` ほか                                                                                                                                                 | エイリアスの解決先を固定（[モデル選択](/claude-code-deep-dive/ja/fundamentals/models/)）                                                                                      |
+| `CLAUDE_CODE_SUBAGENT_MODEL`                                                                                                                                                        | サブエージェント・teammate・workflow エージェントの既定モデル。起動時に渡したモデルと、定義の `model` が優先。1 つのモデルに固定するには `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` |
+| `CLAUDE_CODE_SUBAGENT_EFFORT`                                                                                                                                                       | サブエージェントと workflow エージェントの既定 effort。fork、fork する Skill、teammate には効かない。2.1.315 以降                                                             |
+| `CLAUDE_CODE_EFFORT_LEVEL`                                                                                                                                                          | `low`〜`max`。`--effort`・`/effort`・設定より優先。`maxEffortLevel` の上限は残る。`auto` か `unset` で effort を送らない                                                      |
+| `CLAUDE_CODE_DISABLE_ULTRATHINK`                                                                                                                                                    | `1` で `ultrathink` キーワードを無効化。2.1.316 以降                                                                                                                          |
+| `CLAUDE_CODE_MAX_OUTPUT_TOKENS`                                                                                                                                                     | 出力トークンの上限。未知のモデル ID では既定 32000・上限 128000                                                                                                               |
 
 <div class="src">
   出典: [env-vars#variables](https://code.claude.com/docs/en/env-vars#variables) · 全件は [環境変数全件](/claude-code-deep-dive/ja/appendix/env/)
@@ -100,20 +106,21 @@ env-vars リファレンスに載る環境変数から、上級者がよく使�
 
 ## ネットワーク・キャッシュ・コンテキスト
 
-| 変数                              | 要点                                                                                                          |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `API_TIMEOUT_MS`                  | 各試行がレスポンスヘッダーを受け取るまでの時間。既定 600000（10 分）。`0` で解除（2.1.305 以降）              |
-| `CLAUDE_CODE_MAX_RETRIES`         | 失敗したリクエストの再試行回数。既定 10。`529` では早めに止まる                                               |
-| `HTTPS_PROXY`・`NO_PROXY`         | プロキシと、プロキシを通さない宛先（[ネットワークとゲートウェイ](/claude-code-deep-dive/ja/enterprise/network-gateways/)）          |
-| `CLAUDE_CODE_CERT_STORE`          | CA 証明書の取得元。`bundled`・`system` をカンマ区切り                                                         |
-| `DISABLE_PROMPT_CACHING`          | 全モデルでプロンプトキャッシュを無効化。モデル別の指定より優先                                                |
-| `CLAUDE_CODE_PROMPT_CACHE_TTL`    | `5m` か `1h`。`promptCacheTtl` と `ENABLE_PROMPT_CACHING_1H` より優先                                         |
-| `FORCE_PROMPT_CACHING_5M`         | 他の TTL 指定をすべて上書きして 5 分にする                                                                    |
-| `DISABLE_AUTO_COMPACT`            | 自動圧縮とアイドル圧縮を止める。`/compact` は使える（[コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/)） |
-| `DISABLE_COMPACT`                 | 手動の `/compact` を含め、すべての圧縮を止める                                                                |
-| `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | `100000`〜`1000000`。`200k` のような表記は 2.1.304 以降                                                       |
-| `CLAUDE_CODE_DISABLE_1M_CONTEXT`  | 1M コンテキストを無効化し、既定で 1M のモデルも 200K に抑える                                                 |
-| `CLAUDE_CODE_DISABLE_CLAUDE_MDS`  | user・project・auto memory を含め、CLAUDE.md を読まない                                                       |
+| 変数                                       | 要点                                                                                                                            |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `API_TIMEOUT_MS`                           | 各試行がレスポンスヘッダーを受け取るまでの時間。既定 600000（10 分）。`0` で解除（2.1.305 以降）                                |
+| `CLAUDE_CODE_MAX_RETRIES`                  | 失敗したリクエストの再試行回数。既定 10、上限 15。`529` では早めに止まることがある。無人実行で長く待つには `CLAUDE_CODE_RETRY_WATCHDOG=1` |
+| `CLAUDE_CODE_DISABLE_RESPONSE_COMPRESSION` | `1` で非圧縮の応答を求める。圧縮された応答を途中で切るプロキシ向け。project・local では無視。2.1.331 以降                       |
+| `HTTPS_PROXY`・`NO_PROXY`                  | プロキシと、プロキシを通さない宛先（[ネットワークとゲートウェイ](/claude-code-deep-dive/ja/enterprise/network-gateways/)）      |
+| `CLAUDE_CODE_CERT_STORE`                   | CA 証明書の取得元。`bundled`・`system` をカンマ区切り                                                                           |
+| `DISABLE_PROMPT_CACHING`                   | 全モデルでプロンプトキャッシュを無効化。モデル別の指定より優先                                                                  |
+| `CLAUDE_CODE_PROMPT_CACHE_TTL`             | `5m` か `1h`。`promptCacheTtl` と `ENABLE_PROMPT_CACHING_1H` より優先                                                           |
+| `FORCE_PROMPT_CACHING_5M`                  | 他の TTL 指定をすべて上書きして 5 分にする                                                                                      |
+| `DISABLE_AUTO_COMPACT`                     | 自動圧縮とアイドル圧縮を止める。`/compact` は使える（[コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/)）      |
+| `DISABLE_COMPACT`                          | 手動の `/compact` を含め、すべての圧縮を止める                                                                                  |
+| `CLAUDE_CODE_AUTO_COMPACT_WINDOW`          | 自動圧縮の基準。`100000` 以上。`200k` のような表記は 2.1.304 以降                                                               |
+| `CLAUDE_CODE_DISABLE_1M_CONTEXT`           | 1M コンテキストを無効化し、既定で 1M のモデルも 200K に抑える                                                                   |
+| `CLAUDE_CODE_DISABLE_CLAUDE_MDS`           | user・project・auto memory を含め、CLAUDE.md を読まない                                                                         |
 
 <div class="src">
   出典: [env-vars#variables](https://code.claude.com/docs/en/env-vars#variables) · 全件は [環境変数全件](/claude-code-deep-dive/ja/appendix/env/)
@@ -123,21 +130,27 @@ env-vars リファレンスに載る環境変数から、上級者がよく使�
 
 ## ツール・MCP・エージェント
 
-| 変数                                             | 要点                                                                                                     |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `BASH_DEFAULT_TIMEOUT_MS`・`BASH_MAX_TIMEOUT_MS` | Bash の既定 120000（2 分）と上限 600000（10 分）。実効上限は 2 つの大きい方                              |
-| `BASH_MAX_OUTPUT_LENGTH`                         | 出力を読み戻す文字数。既定 30000、最大 150000。`bashOutputMaxChars` があると無視                         |
-| `CLAUDE_ENV_FILE`                                | 各 Bash コマンドの前に同じシェルで実行するスクリプト。virtualenv の有効化などに使う                      |
-| `CLAUDE_CODE_SHELL_PREFIX`                       | Bash、フック、ステータスライン、stdio MCP の起動コマンドの前に付けるプレフィックス                       |
-| `CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS`        | Read 1 回の上限。既定 25,000 トークン                                                                    |
-| `CLAUDE_CODE_ENABLE_TODO_TOOLS`                  | `1` で全モデルに Task 系ツールを出す（[組み込みツール](/claude-code-deep-dive/ja/settings/tools/#ch21-init-diff)） |
-| `CLAUDE_CODE_DISABLE_WEB_FETCH`                  | `1` で WebFetch を外す。WebSearch は残る（2.1.285 以降）                                                 |
-| `MCP_TIMEOUT`・`MCP_TOOL_TIMEOUT`                | MCP サーバーの起動 30000、ツール実行 100000000（約 28 時間）                                             |
-| `MAX_MCP_OUTPUT_TOKENS`                          | MCP ツール応答の上限。既定 25000。10,000 を超えると警告                                                  |
-| `ENABLE_TOOL_SEARCH`                             | 未設定か `true` で MCP ツールを遅延読み込み。`auto`、`auto:N`、`false`                                   |
-| `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`           | 同時に動くサブエージェントの上限。既定 20                                                                |
-| `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`           | 入れ子の深さ。既定 3。`1` で入れ子なし                                                                   |
-| `CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS`     | 1 回の workflow で同時に動くエージェント数。既定 16、`1`〜`256`                                          |
+| 変数                                             | 要点                                                                                                                                                    |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BASH_DEFAULT_TIMEOUT_MS`・`BASH_MAX_TIMEOUT_MS` | Bash の既定 120000（2 分）と上限 600000（10 分）。実効上限は 2 つの大きい方                                                                             |
+| `CLAUDE_CODE_AUTO_BACKGROUND_TIMEOUT_MS`         | メイン会話の前面コマンドを、タイムアウトより早く背景へ移すまでの時間。最小 2000。既定は未設定                                                           |
+| `CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY`           | 1 回の応答に含まれるツール呼び出しの同時実行数。未設定なら上限なし。2.1.348 以降                                                                        |
+| `BASH_MAX_OUTPUT_LENGTH`                         | 出力を読み戻す文字数。既定 30000、最大 150000。`bashOutputMaxChars` があると無視                                                                        |
+| `CLAUDE_ENV_FILE`                                | 各 Bash コマンドの前に同じシェルで実行するスクリプト。virtualenv の有効化などに使う                                                                     |
+| `CLAUDE_CODE_SHELL_PREFIX`                       | Bash、フック、ステータスライン、stdio MCP の起動コマンドの前に付けるプレフィックス                                                                      |
+| `CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS`        | Read 1 回のトークン上限。既定は 25,000 以上                                                                                                             |
+| `CLAUDE_CODE_ENABLE_TODO_TOOLS`                  | `1` で全モデルに Task 系ツールを出す（[組み込みツール](/claude-code-deep-dive/ja/settings/tools/#ch21-init-diff)）                                      |
+| `CLAUDE_CODE_DISABLE_WEB_FETCH`                  | `1` で WebFetch を外す。WebSearch は残る（2.1.285 以降）                                                                                                |
+| `CLAUDE_CODE_WEB_SEARCH_MODEL`                   | WebSearch の検索と要約に使うモデル。エイリアス、モデル ID、`inherit`。2.1.349 以降                                                                      |
+| `MCP_TIMEOUT`・`MCP_TOOL_TIMEOUT`                | MCP サーバーの起動 30000、ツール実行 100000000（約 28 時間）。HTTP・SSE・claude.ai コネクタはリクエストごとに 60 秒でも切れ、`MCP_TOOL_TIMEOUT` を 60000 より大きくすると延びる                                                                                            |
+| `MAX_MCP_OUTPUT_TOKENS`                          | MCP ツール応答の上限。既定 25000。10,000 を超えると警告                                                                                                 |
+| `ENABLE_TOOL_SEARCH`                             | 未設定か `true` で MCP ツールを遅延読み込み。`auto`、`auto:N`、`false`                                                                                  |
+| `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`           | 同時に動くサブエージェントの上限。既定 64、メモリ 4 GB 以下では 32（2.1.349 より前は 20 まで下がることがあった）                                        |
+| `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`           | 入れ子の深さ。既定 3。`1` で入れ子なし                                                                                                                  |
+| `CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES`   | `1` で、サブエージェントの進捗要約を書くリクエストを止める。2.1.318 以降                                                                                |
+| `CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS`     | 1 回の workflow で同時に動くエージェント数。既定は最大 16 で、CPU が少ないと減る。`1`〜`256`                                                            |
+| `CLAUDE_CODE_LOOP_KEEPALIVE`                     | `1` で、2 回目以降が次回を予定せずに終わった self-paced `/loop` をもう 1 回動かす（[スケジュール実行](/claude-code-deep-dive/ja/parallel/scheduling/)） |
+| `CLAUDE_CODE_DISABLE_SHIP`                       | `1` で `/ship` と `/steward` を無効化。2.1.331 以降                                                                                                     |
 
 <div class="src">
   出典: [env-vars#variables](https://code.claude.com/docs/en/env-vars#variables) · 全件は [環境変数全件](/claude-code-deep-dive/ja/appendix/env/)
@@ -147,27 +160,32 @@ env-vars リファレンスに載る環境変数から、上級者がよく使�
 
 ## テレメトリ・デバッグ・ヘッドレス
 
-| 変数                                       | 要点                                                              |
-| ------------------------------------------ | ----------------------------------------------------------------- |
-| `CLAUDE_CODE_ENABLE_TELEMETRY`             | OTel を有効化。シェル・user・managed で設定                       |
-| `DISABLE_TELEMETRY`                        | テレメトリ停止。`0` でも停止                                      |
-| `DO_NOT_TRACK`                             | 同じ効果。通常の真偽値で、`0` なら停止しない                      |
-| `DISABLE_ERROR_REPORTING`                  | エラー報告を停止。`0` でも停止                                    |
-| `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | 自動更新・テレメトリ・エラー報告・`/feedback` などを一括停止      |
-| `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`         | サブプロセスの環境から認証情報を除く                              |
-| `DISABLE_AUTOUPDATER`                      | 自動更新だけ止める。`DISABLE_UPDATES` は `claude update` も止める |
+| 変数                                       | 要点                                                                                                                                              |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLAUDE_CODE_ENABLE_TELEMETRY`             | OTel を有効化。シェル・user・managed で設定                                                                                                       |
+| `OTEL_RESOURCE_INCLUDE_HOST`               | `1` で OTel のリソース属性にマシンの名前と ID を加える。2.1.326 以降                                                                              |
+| `DISABLE_TELEMETRY`                        | テレメトリ停止。`0` でも停止                                                                                                                      |
+| `DO_NOT_TRACK`                             | 同じ効果。通常の真偽値で、`0` なら停止しない                                                                                                      |
+| `DISABLE_ERROR_REPORTING`                  | エラー報告を停止。`0` でも停止                                                                                                                    |
+| `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | 自動更新・テレメトリ・エラー報告・`/feedback` などを一括停止                                                                                      |
+| `CLAUDE_CODE_DISABLE_FEATURE_FLAGS`        | feature flag の取得だけを止める（[feature flag の取得を止める変数と、その影響](/claude-code-deep-dive/ja/settings/env-vars/#ch20-feature-flags)） |
+| `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`         | サブプロセスの環境から、名前か値が認証情報に見える変数を除く。`GITHUB_TOKEN`・`GH_TOKEN` とプロキシの設定は残る                                   |
+| `DISABLE_AUTOUPDATER`                      | 自動更新だけ止める。`DISABLE_UPDATES` は `claude update` も止める                                                                                 |
 
-| 変数                                                                    | 要点                                                  |
-| ----------------------------------------------------------------------- | ----------------------------------------------------- |
-| `DEBUG`                                                                 | `--debug` と同じ。`1`・`true`・`yes`・`on` のときだけ |
-| `CLAUDE_CODE_DEBUG_LOGS_DIR`                                            | ログの**ファイル**パス。単独では有効にならない        |
-| `CLAUDE_CODE_DEBUG_LOG_LEVEL`                                           | `verbose`・`debug`（既定）・`info`・`warn`・`error`   |
-| `CLAUDE_CODE_SIMPLE`・`CLAUDE_CODE_SAFE_MODE`・`CLAUDE_CODE_RESTRICTED` | `--bare`・`--safe-mode`・`--restricted` と同じ        |
-| `CLAUDE_CONFIG_DIR`                                                     | `~/.claude` の場所。複数アカウントの切り替えに使う    |
-| `CLAUDE_CODE_MAX_TURNS`                                                 | `--max-turns` と同じ。フラグが優先                    |
-| `CLAUDE_CODE_SKIP_PROMPT_HISTORY`                                       | 入力履歴とトランスクリプトを書かない                  |
+| 変数                                                                    | 要点                                                                                                                                        |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DEBUG`                                                                 | `--debug` と同じ。`1`・`true`・`yes`・`on` のときだけ                                                                                       |
+| `CLAUDE_CODE_DEBUG_LOGS_DIR`                                            | ログの**ファイル**パス。単独では有効にならない                                                                                              |
+| `CLAUDE_CODE_DEBUG_LOG_LEVEL`                                           | `verbose`・`debug`（既定）・`info`・`warn`・`error`                                                                                         |
+| `CLAUDE_CODE_EMIT_STARTUP_TIMING`                                       | `1` で、最初の init に起動時間の内訳を加える（[診断](/claude-code-deep-dive/ja/settings/diagnostics/#ch27-debug)）                          |
+| `CLAUDE_CODE_SIMPLE`・`CLAUDE_CODE_SAFE_MODE`・`CLAUDE_CODE_RESTRICTED` | `--bare`・`--safe-mode`・`--restricted` と同じ                                                                                              |
+| `CLAUDE_CONFIG_DIR`                                                     | `~/.claude` の場所。複数アカウントの切り替えに使う                                                                                          |
+| `CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP`                                | `1` で、`-p` が壊れた `~/.claude.json` をバックアップから戻す（[診断](/claude-code-deep-dive/ja/settings/diagnostics/#ch27-config-backup)） |
+| `CLAUDE_CODE_MAX_TURNS`                                                 | `--max-turns` と同じ。フラグが優先                                                                                                          |
+| `CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR`                           | `1` で、auto mode が審査できない操作があっても、成功した `-p` の `is_error` を false に保つ。2.1.337 以降                                   |
+| `CLAUDE_CODE_SKIP_PROMPT_HISTORY`                                       | 入力履歴とトランスクリプトを書かない                                                                                                        |
 
-Claude Code は自分が起動するサブプロセス（Bash、フック、stdio MCP など）に `CLAUDECODE=1` と `CLAUDE_CODE_SESSION_ID` を設定します。スクリプトは、これで Claude Code の中かどうかを判定できます。
+Claude Code は自分が起動するサブプロセス（Bash、フック、stdio MCP など）に `CLAUDECODE=1` と `CLAUDE_CODE_SESSION_ID` を設定します。スクリプトは、`CLAUDECODE` の有無で Claude Code の中かどうかを判定できます。ただし、IDE 拡張機能も統合ターミナルに `CLAUDECODE` を設定します。
 
 <div class="src">
   出典: [env-vars#variables](https://code.claude.com/docs/en/env-vars#variables) · 全件は [環境変数全件](/claude-code-deep-dive/ja/appendix/env/)
@@ -177,28 +195,28 @@ Claude Code は自分が起動するサブプロセス（Bash、フック、stdi
 
 ## 実験的な変数と、changelog にだけ載る変数
 
-| 変数                                                    | 状態と要点                                                                                                                         |
-| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`                  | <Badge text="Experimental" variant="caution" size="small" class="badge experimental" /> `1` で agent teams（[Agent Teams](/claude-code-deep-dive/ja/parallel/agent-teams/)） |
-| `CLAUDE_CODE_DISABLE_ADVISOR_TOOL`                      | <Badge text="Experimental" variant="caution" size="small" class="badge experimental" /> advisor を無効化（[Advisor](/claude-code-deep-dive/ja/fundamentals/advisor/)）    |
-| `CLAUDE_CODE_NO_FLICKER`                                | <Badge text="Preview" variant="tip" size="small" class="badge preview" /> `1` でフルスクリーン描画。`tui` より優先                                                |
-| `CLAUDE_CODE_PROPAGATE_TRACEPARENT`                     | <Badge text="Beta" variant="note" size="small" class="badge beta" /> カスタムプロキシ経由でも W3C trace context を伝播                                             |
-| `ENABLE_BETA_TRACING_DETAILED`・`BETA_TRACING_ENDPOINT` | <Badge text="Beta" variant="note" size="small" class="badge beta" /> 内容を含む詳細トレース。対話 CLI は組織の allowlist が必要                                    |
+| 変数 | 状態と要点 |
+| ---- | ---------- |
+| `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` | <Badge text="Experimental" variant="caution" size="small" class="badge experimental" /> `1` で agent teams（[Agent Teams](/claude-code-deep-dive/ja/parallel/agent-teams/)） |
+| `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` | <Badge text="Experimental" variant="caution" size="small" class="badge experimental" /> `1` で Code Mode、`0` で禁止（[組み込みツール](/claude-code-deep-dive/ja/settings/tools/#ch21-code-mode)） |
+| `CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS` | <Badge text="Beta" variant="note" size="small" class="badge beta" /> `1` で MCP イベント。project・local では無視。2.1.345 以降（[MCP](/claude-code-deep-dive/ja/extensions/mcp/)） |
+| `CLAUDE_CODE_DISABLE_ADVISOR_TOOL` | <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" /> advisor を無効化（[Advisor](/claude-code-deep-dive/ja/fundamentals/advisor/)） |
+| `CLAUDE_CODE_ENABLE_DEPRECATED_ADVISOR` | <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" /> `1` で、advisor の終了後も使い続ける。project・local では無視。2.1.353 以降 |
+| `CLAUDE_CODE_NO_FLICKER` | <Badge text="Preview" variant="tip" size="small" class="badge preview" /> `1` でフルスクリーン描画。`tui` より優先 |
+| `CLAUDE_CODE_PROPAGATE_TRACEPARENT` | <Badge text="Beta" variant="note" size="small" class="badge beta" /> カスタムプロキシ経由でも W3C trace context を伝播 |
+| `ENABLE_BETA_TRACING_DETAILED`・`BETA_TRACING_ENDPOINT` | <Badge text="Beta" variant="note" size="small" class="badge beta" /> 内容を含む詳細トレース。対話 CLI は組織の allowlist が必要 |
 
-`CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` は、プレリリースの `anthropic-beta` ヘッダーとベータのスキーマ項目を送らない変数です。これを拒否するゲートウェイ向けで、MCP ツール検索も外れます。
+`CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` は、プレリリースの `anthropic-beta` ヘッダーとベータのスキーマ項目を送らない変数です。ベータのヘッダーを拒否するゲートウェイ向けで、MCP ツール検索も外れます。
 
-次の 5 つは env-vars リファレンスに無く、changelog だけが説明しています。
+次の 2 つは env-vars リファレンスに無く、changelog だけが説明しています。
 
-| 変数                                  | 追加版と要点                                                                                                                    |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `CLAUDE_CODE_SUBAGENT_EFFORT`         | 2.1.316。指定の無いサブエージェントの effort                                                                                    |
-| `CLAUDE_CODE_DISABLE_ULTRATHINK`      | 2.1.316。`ultrathink` キーワードを無効化                                                                                        |
-| `CLAUDE_CODE_WORKFLOW_SUBAGENT_MODEL` | 2.1.296。workflow エージェントを 1 つのモデルで動かす                                                                           |
-| `CLAUDE_CODE_LOOP_KEEPALIVE`          | 2.1.319。self-paced `/loop` の旧挙動（フォールバックの wakeup）を残す（[スケジュール実行](/claude-code-deep-dive/ja/parallel/scheduling/)） |
-| `CLAUDE_CODE_DISABLE_MCP_TASKS`       | 2.1.319。MCP タスク <Badge text="Beta" variant="note" size="small" class="badge beta" /> を無効化（[MCP](/claude-code-deep-dive/ja/extensions/mcp/)）          |
+| 変数                                  | 追加版と要点                                                                    |
+| ------------------------------------- | ------------------------------------------------------------------------------- |
+| `CLAUDE_CODE_WORKFLOW_SUBAGENT_MODEL` | 2.1.296。workflow エージェントを 1 つのモデルで動かす                           |
+| `CLAUDE_CODE_DISABLE_MCP_TASKS`       | 2.1.319。MCP タスクを無効化（[MCP](/claude-code-deep-dive/ja/extensions/mcp/)） |
 
 <div class="src">
-  出典: [env-vars#variables](https://code.claude.com/docs/en/env-vars#variables) · [changelog 2.1.296, 2.1.316, 2.1.319（リファレンス未掲載）](https://code.claude.com/docs/en/changelog)
+  出典: [env-vars#variables](https://code.claude.com/docs/en/env-vars#variables) · [changelog 2.1.296, 2.1.319（リファレンス未掲載）](https://code.claude.com/docs/en/changelog)
 </div>
 
 <span id="ch20-feature-flags" />
@@ -207,62 +225,72 @@ Claude Code は自分が起動するサブプロセス（Bash、フック、stdi
 
 ### 取得しないセッション
 
-- `DISABLE_GROWTHBOOK`、`DISABLE_TELEMETRY`、`DO_NOT_TRACK`、`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` のどれかを設定したセッション。どの値で止まるかは変数ごとに違います（`DISABLE_GROWTHBOOK` は `0` なら取得を続ける）。
+- `CLAUDE_CODE_DISABLE_FEATURE_FLAGS`（2.1.319 以降）、`DISABLE_TELEMETRY`、`DO_NOT_TRACK`、`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` のどれかを設定したセッション。どの値で止まるかは変数ごとに違います。旧名の `DISABLE_GROWTHBOOK` も使えます。
 - サードパーティのプロバイダ（Bedrock、Claude Platform on AWS、Agent Platform、Foundry）。埋め込みホストが `CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST` を設定した場合を除きます。
 - Claude apps gateway のセッション。
+- VS Code のテレメトリ設定がオフのときに、拡張機能が開始したセッション。
 
 ### 最初のセッションの注意
 
 - インストールや更新の直後のセッションでは、flag に依存する機能が欠けることがあります。取得した flag はマシンに保存され、次のセッションから効きます。
 - 毎回クリーンな CI コンテナでは、毎回が最初のセッションです。
+- API キーなしで `ANTHROPIC_AUTH_TOKEN` を使い、`ANTHROPIC_BASE_URL` が Anthropic 以外を指すセッションは、flag を取得する認証情報を持ちません。
 
 ### 取得を止めると使えなくなるもの
 
-- Remote Control（`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` か `DISABLE_GROWTHBOOK` の場合）
-- 他のマシンのセッションへのメッセージ
-- `claude import` と `/import`、`/skill-doctor`
-- `/restart`（Pro・Max・Ultra）
-- claude.ai の Skill とプラグインの同期
-- advisor、Artifact のコメント
-- Claude が下書きするフィードバック
-- 大きな貼り付けを貼り付けとして扱う処理
-- API が拒否する入力スキーマを持つ MCP ツールの除外
+主なものを挙げます。
 
-docs は MCP タスクもこの一覧に挙げていますが、2.1.319 からターミナルでは flag の取得なしで動きます（changelog、[MCP](/claude-code-deep-dive/ja/extensions/mcp/)）。
+- Remote Control（`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` か `CLAUDE_CODE_DISABLE_FEATURE_FLAGS` の場合）
+- Remote Control を使えないときの、他のマシンのセッションへのメッセージ
+- `claude import` と `/import`、`/skill-doctor`、`/big-bets`、`/claude-approvals`、`/eval-builder`、`/project`、`/notifications`、ultrareview
+- `/restart`（Pro・Max・Ultra）
+- `/ship` と `/steward`。サードパーティのプロバイダと Claude apps gateway では、2.1.331 以降なら使える
+- `claude --cloud` でのローカルリポジトリのアップロード
+- claude.ai の Skill とプラグインの同期。`DISABLE_TELEMETRY` か `DO_NOT_TRACK` だけで止めた場合は、2.1.341 以降なら同期できる
+- channels、MCP イベント、手元のセッションからコネクタへのファイル送信
+- MCP サーバーの Skill。クラウドプロバイダでは、管理者が有効にした場合、2.1.347 以降なら使える
+- 対話ターミナル以外のセッションとサブエージェントでの MCP タスク（[MCP](/claude-code-deep-dive/ja/extensions/mcp/)）
+- advisor。Anthropic API では `CLAUDE_CODE_ENABLE_DEPRECATED_ADVISOR=1` で使える。Claude Platform on AWS と Claude Models on Google Cloud では、2.1.300 以降なら使える
+- Git Bash のある Windows で、PowerShell ツールが既定で有効になる動作
 
 <div class="src">
-  出典: [env-vars#features-that-need-feature-flag-fetching](https://code.claude.com/docs/en/env-vars#features-that-need-feature-flag-fetching) · [#first-session-after-an-install-or-upgrade](https://code.claude.com/docs/en/env-vars#first-session-after-an-install-or-upgrade) · [changelog 2.1.319](https://code.claude.com/docs/en/changelog)
+  出典: [env-vars#features-that-need-feature-flag-fetching](https://code.claude.com/docs/en/env-vars#features-that-need-feature-flag-fetching) · [#first-session-after-an-install-or-upgrade](https://code.claude.com/docs/en/env-vars#first-session-after-an-install-or-upgrade)
 </div>
 
 <span id="ch20-removed" />
 
 ## 廃止された変数とキー
 
-| 環境変数                                             | 状態                                                                           |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `ANTHROPIC_SMALL_FAST_MODEL`                         | <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" />                               |
-| `ENABLE_PROMPT_CACHING_1H_BEDROCK`                   | <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" /> `ENABLE_PROMPT_CACHING_1H` へ |
-| `CLAUDE_CODE_ENABLE_OPUS_4_7_FAST_MODE`              | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.142                             |
-| `CLAUDE_CODE_OPUS_4_6_FAST_MODE_OVERRIDE`            | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.160                             |
-| `CLAUDE_CODE_CONNECT_TIMEOUT_MS`                     | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.186。`API_TIMEOUT_MS` へ        |
-| `CLAUDE_CODE_MAX_SUBAGENTS_PER_SESSION`              | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.224                             |
-| `CLAUDE_SUBAGENT_BG_SHELL_MAX_MS`                    | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.260                             |
-| `TASK_MAX_OUTPUT_LENGTH`                             | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.277                             |
-| `CLAUDE_CODE_AUTO_BACKGROUND_WORKER_CHECKIN_SECONDS` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.283                             |
+| 環境変数 | 状態 |
+| -------- | ---- |
+| `ANTHROPIC_SMALL_FAST_MODEL` | <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" /> |
+| `ENABLE_PROMPT_CACHING_1H_BEDROCK` | <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" /> `ENABLE_PROMPT_CACHING_1H` へ |
+| `CLAUDE_CODE_ENABLE_OPUS_4_7_FAST_MODE` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.142 |
+| `CLAUDE_CODE_OPUS_4_6_FAST_MODE_OVERRIDE` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.160 |
+| `CLAUDE_CODE_CONNECT_TIMEOUT_MS` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.186。`API_TIMEOUT_MS` へ |
+| `CLAUDE_CODE_MAX_SUBAGENTS_PER_SESSION` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.224 |
+| `CLAUDE_SUBAGENT_BG_SHELL_MAX_MS` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.260 |
+| `TASK_MAX_OUTPUT_LENGTH` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.277 |
+| `CLAUDE_CODE_AUTO_BACKGROUND_WORKER_CHECKIN_SECONDS` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.283。`CLAUDE_CODE_WORKER_CHECKIN_SCHEDULE` へ |
+| `CLAUDE_CODE_ENABLE_XAA` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.352（changelog） |
+| `CLAUDE_CODE_SEND_FEEDBACK` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2026-12-07 |
 
-| 設定キー                     | 状態                                                                        |
-| ---------------------------- | --------------------------------------------------------------------------- |
-| `includeCoAuthoredBy`        | <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" /> 2.0.62。`attribution` へ   |
-| `voiceEnabled`               | <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" /> 2.1.92。`voice.enabled` へ |
-| `keybindingFlavor`           | <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" /> 2.1.261。効果なし          |
-| `disableArtifact`            | <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" /> `enableArtifact` へ        |
-| `teammateDefaultModel`       | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.234                          |
-| `permissionExplainerEnabled` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.257                          |
-| `taskOutputMaxChars`         | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.277                          |
+| 設定キー | 状態 |
+| -------- | ---- |
+| `includeCoAuthoredBy` | <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" /> 2.0.62。`attribution` へ |
+| `voiceEnabled` | <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" /> 2.1.92。`voice.enabled` へ |
+| `keybindingFlavor` | <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" /> 2.1.261。効果なし |
+| `disableArtifact` | <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" /> `enableArtifact` へ |
+| `advisorModel` | <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" /> advisor は 2027 年 1 月に終了 |
+| `teammateDefaultModel` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.234 |
+| `permissionExplainerEnabled` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.257 |
+| `taskOutputMaxChars` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.277 |
+| `subagentStatusLine` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2.1.323（changelog） |
+| `feedbackDrafts` | <Badge text="Removed" variant="danger" size="small" class="badge removed" /> 2026-12-07 |
 
-- Removed の変数とキーは、書いても効果がありません。Deprecated のキーは今も読まれますが、新しい設定では置き換え先を使います。
+- Removed の変数とキーは、書いても効果がありません。Deprecated のキーは、効果のない `keybindingFlavor` を除いて今も読まれますが、新しい設定では置き換え先を使います。
 - `CLAUDE_CODE_ENABLE_AUTO_MODE` も互換のために受け付けるだけで、効果はありません。
 
 <div class="src">
-  出典: [env-vars#variables](https://code.claude.com/docs/en/env-vars#variables) · [settings-reference](https://code.claude.com/docs/en/settings-reference)（各キーの項）
+  出典: [env-vars#variables](https://code.claude.com/docs/en/env-vars#variables) · [settings-reference](https://code.claude.com/docs/en/settings-reference)（各キーの項）· [changelog 2.1.323, 2.1.352](https://code.claude.com/docs/en/changelog)
 </div>

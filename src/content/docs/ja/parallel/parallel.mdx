@@ -27,7 +27,7 @@ Claude Code が複数のタスクを同時に進める 5 つの手段を並べ�
 - どの手段でもワーカーは Claude セッションです。別のツールを使わせるには MCP サーバーとして公開します。
 - 補助ツール: worktree（[Worktree](/claude-code-deep-dive/ja/parallel/worktrees/)）、セッション間メッセージング（[セッション間メッセージング](/claude-code-deep-dive/ja/parallel/messaging/)）、`/batch`（1 つの変更を 5〜30 の worktree 分離サブエージェントに分ける Skill）。
 
-* 並列化とは別の機能: 背景 Bash コマンド、fork サブエージェント（`/subtask`。起動方法の 1 つ）、クラウドのスケジュールタスク（[スケジュール実行](/claude-code-deep-dive/ja/parallel/scheduling/)）。
+* 並列化とは別の機能: 背景 Bash コマンド、fork サブエージェント（`/subtask`。起動方法の 1 つ。Agent View を無効にすると `/fork`）、クラウドのスケジュールタスク（[スケジュール実行](/claude-code-deep-dive/ja/parallel/scheduling/)）。
 * 複数のセッションやサブエージェントを同時に動かすと、トークン消費もその分増えます。
 
 <div class="src">

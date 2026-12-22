@@ -15,6 +15,7 @@ sidebar:
 - 宛先の検索は `ListAgents`、送信は `SendMessage` です。どちらも Claude が呼び、頼まれなくても送ることがあります。
 - 宛先は `@` で名指しできます（v2.1.232 以降）。例: `Let @api-worker know the schema migration finished`
 - 英数字・`-`・`_` 以外を含む名前は `@"release notes"` のように引用符で囲みます。同じ名前の生きたセッションが複数あると、Claude が送る前に確認します。
+- 入力補完に出るのは同じマシンのセッションです。別マシンとクラウドのセッションは、Claude が一度一覧するか送信した後に出ます。
 
 ### `/list-agents`（`/peers`）に出るもの
 
@@ -22,6 +23,8 @@ sidebar:
 - サブエージェントと、このセッションのチームメイト
 - 同じマシンの他のセッション。背景セッションを含み、inbox socket を張ったものだけです。
 - クラウドセッションと、他マシンの Remote Control セッション。このセッションが Remote Control に接続している間だけ出ます。
+
+一覧はあなたにだけ表示され、Claude には渡りません（v2.1.328 以降）。Remote Control に接続している間は、同じマシンのセッションの作業ディレクトリと、人が付けたと確認できない名前を伏せます。
 
 | 宛先の場所     | 経路                                                                                                   |
 | -------------- | ------------------------------------------------------------------------------------------------------ |
@@ -33,17 +36,18 @@ sidebar:
 - `can't receive cross-session messages (off in that session)`: 相手で機能が無いか `refuse` です。送信前に拒否され、結果は `Not sent` で始まります。
 - コンテナ内とホスト、WSL 2 とネイティブ Windows の間は届きません。同じコンテナ内どうしは届きます。
 - クラウドセッションは、他マシンからのメッセージに `SendMessage` で返信できません。Remote Control に未接続のまま外へ送ると、返信先が付きません。
+- claude.ai のログインに加えて API キー・トークン・プロファイルを使うセッションからは、別マシンのセッションへ送れません（v2.1.326 以降）。
 
 <div class="src">
-  出典: [cross-session-messaging#message-another-session](https://code.claude.com/docs/en/cross-session-messaging#message-another-session) · [#see-which-sessions-claude-can-reach](https://code.claude.com/docs/en/cross-session-messaging#see-which-sessions-claude-can-reach) · [#message-sessions-on-other-machines](https://code.claude.com/docs/en/cross-session-messaging#message-sessions-on-other-machines)
+  出典: [cross-session-messaging#message-another-session](https://code.claude.com/docs/en/cross-session-messaging#message-another-session) · [#see-which-sessions-claude-can-reach](https://code.claude.com/docs/en/cross-session-messaging#see-which-sessions-claude-can-reach) · [#message-sessions-on-other-machines](https://code.claude.com/docs/en/cross-session-messaging#message-sessions-on-other-machines) · changelog 2.1.326, 2.1.328（リファレンス未掲載）
 </div>
 
 <span id="ch40-delivery" />
 
 ## 配送のタイミングと、受け取り側での扱い
 
-- 受け取り側の Claude は、実行中のターンのツール呼び出しの合間に読みます。実行中のツールは中断されません。アイドルなら、新しいターンが始まります。
-- 実行中の背景エージェント宛ては、2.1.317 から早く届きます。実行中のコマンドは止めずに背景へ移します。
+- 受け取り側の Claude は、実行中のターンのツール呼び出しの合間に読みます。アイドルなら、新しいターンが始まります。
+- 同じセッション内の実行中の背景エージェントに `SendMessage` で送ると、実行中のコマンドを止めずに背景へ移し、メッセージを早く届けます（v2.1.317 以降）。
 - 受け取り側の判定は 3 通りです。**Delivered**（Claude に渡す）、**Held**（承認か設定変更まで保留）、**Refused**（破棄）。
 - 配送されたメッセージは、入力したプロンプトと同じく使用量に計上されます。
 - 画面には 1 行のプレビューが残ります。例: `› Message from @api-worker: Schema migration finished (ctrl+o to expand)`
@@ -52,17 +56,19 @@ sidebar:
 |                    |                                                                                                            |
 | ------------------ | ---------------------------------------------------------------------------------------------------------- |
 | 承認にならない     | あなたの同意として扱われず、保留中の権限確認に答えられない                                                 |
-| 設定を変えない     | 権限設定・`CLAUDE.md`・その他の設定を、他セッションの依頼では変えないよう Claude に指示される              |
 | コマンドは動かない | `/compact` などは平文として届く。`@` 付きのファイルや MCP リソースも添付されない                           |
 | 権限確認は出る     | 受け取り側の権限ルールとプロンプトがそのまま効く。送り手も、自分のセッションで拒否された操作を他へ頼まない |
 
 ### 拒否と流量制限
 
 - 送信側で拒否: 同じマシン宛てでシリアライズ後に約 100 万文字を超えるもの。相手の受信上限に達した短時間の連打。返信先が symlink などの安全チェックに通らないもの。
-- 受信側: 送り手ごとのレート制限、短時間に届いた同一メッセージの破棄、受理済みキューは最大 50 件です。2 セッション間のループは自然に止まります。
+- 受信側: 送り手ごとのレート制限、短時間に届いた同一メッセージの破棄、受理済みキューは最大 50 件です。
+- 2 つのセッションがゆっくり返信し合うループは、流量制限に掛からず、数千通まで続くことがあります。配送のたびに使用量へ計上されます。止めるには、片方のセッションを終えるか、受信を `refuse` にします。
+- `SendMessage` の結果が `Not delivered: this session keeps answering other sessions` で始まる場合は、送信側のセッションでプロンプトを入力すると再開します。
+- 返信の連鎖が長くなると、配送が途中で止まることがあります。連鎖に含まれるセッションのどれかでプロンプトを入力すると続けられます。
 
 <div class="src">
-  出典: [cross-session-messaging#message-delivery](https://code.claude.com/docs/en/cross-session-messaging#message-delivery) · [#what-a-message-looks-like](https://code.claude.com/docs/en/cross-session-messaging#what-a-message-looks-like) · [#how-a-session-treats-an-incoming-message](https://code.claude.com/docs/en/cross-session-messaging#how-a-session-treats-an-incoming-message) · [#limitations](https://code.claude.com/docs/en/cross-session-messaging#limitations) · changelog 2.1.317
+  出典: [cross-session-messaging#message-delivery](https://code.claude.com/docs/en/cross-session-messaging#message-delivery) · [#what-a-message-looks-like](https://code.claude.com/docs/en/cross-session-messaging#what-a-message-looks-like) · [#how-a-session-treats-an-incoming-message](https://code.claude.com/docs/en/cross-session-messaging#how-a-session-treats-an-incoming-message) · [#limitations](https://code.claude.com/docs/en/cross-session-messaging#limitations) · changelog 2.1.317（リファレンス未掲載）
 </div>
 
 <span id="ch40-inbound" />
@@ -77,10 +83,15 @@ sidebar:
 
 - managed、`--settings`、user の順に読み、最初に見つかった値を使います。project・local の値は、それより厳しいときだけ効きます（`refuse` > `hold` > `accept`）。
 - 未設定なら、両セッションの権限モードで決まります。確認を出す側は配送し、送り手が bypass のときだけ保留します。bypass の側は保留し、送り手も bypass のときだけ配送します。
-- 保留はダイアログで Approve / Deny します。`dialogExpiry`（既定 `"5m"`）を過ぎると破棄します。保留は最大 100 件で、超えると古いものから捨てます。
+- `auto`・`acceptEdits`・`dontAsk` は確認を出す側に数えます。plan mode は、bypass を使える対話ターミナルでは bypass の側に数えます。
+- 保留はダイアログで Approve / Deny します。常に配送する選択肢（Always deliver）もあります（v2.1.332 以降）。`dialogExpiry`（既定 `"5m"`）を過ぎると破棄し、通知を出します（通知は v2.1.333 以降）。保留は最大 100 件で、超えると古いものから捨てます。
+- 端末が attach していない背景セッションでは、期限を過ぎてもダイアログを残します。attach してから期限の長さだけ答えがなければ破棄します。
+- Desktop アプリはダイアログを表示できず、期限まで待って破棄します。
 - `/config` の **Messages from your other sessions** 行は user 設定に書きます（v2.1.232 以降）。`/config crossSessionInbound=value` の短縮形は受け付けません。
 
-* `-p` もソケットを張りますが、ダイアログを出せません。無人で受けるには `--settings '{"crossSessionInbound":"accept"}'` で起動します。`--bare` はソケットを張りません。
+* `-p` もソケットを張りますが、ダイアログを出せません。既定で保留したメッセージは `dialogExpiry` まで残します。`"never"` にするとセッションの終了まで残します。`hold` を設定して保留したものは期限で消えません。
+* `-p` で無人のまま受けるには `--settings '{"crossSessionInbound":"accept"}'` で起動します。`--bare` はソケットを張りません。
+* Agent SDK のアプリが `CLAUDE_CONFIG_DIR` を設定し、`user` の設定ソースを除いていると、設定ディレクトリの異なるセッションからのメッセージを拒否することがあります（v2.1.349 以降）。受けるには、SDK の `settings` で `crossSessionInbound` を `accept` にします。
 * `"isolatePeerMachines": true` は、マシンの外へ出る送信すべてに承認を求めます（`bypassPermissions` でも）。どのスコープの `true` も効きます。
 * 送信と一覧を止めるには、`SendMessage` と `ListAgents` を指定子なしで deny します。組織全体では managed 設定に次を書きます。
 
@@ -97,7 +108,7 @@ sidebar:
 - `refuse` のセッションでもソケットは張られ、`/status` や他セッションの一覧には変化が出ません。確認は設定ファイルで行います。
 
 <div class="src">
-  出典: [cross-session-messaging#control-inbound-messages](https://code.claude.com/docs/en/cross-session-messaging#control-inbound-messages) · [#non-interactive-sessions](https://code.claude.com/docs/en/cross-session-messaging#non-interactive-sessions) · [#restrict-cross-session-messaging](https://code.claude.com/docs/en/cross-session-messaging#restrict-cross-session-messaging) · [settings-reference#crosssessioninbound](https://code.claude.com/docs/en/settings-reference#crosssessioninbound) · [#isolatepeermachines](https://code.claude.com/docs/en/settings-reference#isolatepeermachines)
+  出典: [cross-session-messaging#control-inbound-messages](https://code.claude.com/docs/en/cross-session-messaging#control-inbound-messages) · [#non-interactive-sessions](https://code.claude.com/docs/en/cross-session-messaging#non-interactive-sessions) · [#restrict-cross-session-messaging](https://code.claude.com/docs/en/cross-session-messaging#restrict-cross-session-messaging) · [settings-reference#crosssessioninbound](https://code.claude.com/docs/en/settings-reference#crosssessioninbound) · [#isolatepeermachines](https://code.claude.com/docs/en/settings-reference#isolatepeermachines) · [#dialogexpiry](https://code.claude.com/docs/en/settings-reference#dialogexpiry) · changelog 2.1.332, 2.1.333（リファレンス未掲載）
 </div>
 
 <span id="ch40-socket" />
@@ -116,7 +127,8 @@ sidebar:
 ### アイドル通知 `notify_when_idle`
 
 - `Tell me when the migration session finishes what it's working on` と頼むと、相手が次にアイドルか終了になったとき 1 回だけ通知が届きます（両側 v2.1.236 以降）。
-- 購読できるのはメイン会話の Claude だけで、対象は同じマシンのセッションに限られます。それ以外を指定すると呼び出し全体が拒否されます。12 時間届かなければ破棄されます。
+- 購読できるのはメイン会話の Claude だけで、対象は同じマシンのセッションに限られます。それ以外を指定すると呼び出し全体が拒否されます。12 時間届かなければ破棄され、Claude に伝わります。
+- どちらかが `refuse` なら何も届きません。相手が `hold` なら通知から 1 行の状態が省かれ、自分が `hold` なら通知は画面に出るだけで Claude には渡りません。
 
 ### 提供条件
 
@@ -130,5 +142,5 @@ sidebar:
 :::
 
 <div class="src">
-  出典: [cross-session-messaging#the-sessions-inbox-socket](https://code.claude.com/docs/en/cross-session-messaging#the-sessions-inbox-socket) · [#get-a-notice-when-another-session-goes-idle](https://code.claude.com/docs/en/cross-session-messaging#get-a-notice-when-another-session-goes-idle) · [#availability](https://code.claude.com/docs/en/cross-session-messaging#availability) · [env-vars](https://code.claude.com/docs/en/env-vars) · changelog 2.1.239 · 実機確認 2.1.321
+  出典: [cross-session-messaging#the-sessions-inbox-socket](https://code.claude.com/docs/en/cross-session-messaging#the-sessions-inbox-socket) · [#get-a-notice-when-another-session-goes-idle](https://code.claude.com/docs/en/cross-session-messaging#get-a-notice-when-another-session-goes-idle) · [#availability](https://code.claude.com/docs/en/cross-session-messaging#availability) · [env-vars](https://code.claude.com/docs/en/env-vars) · changelog 2.1.239 · 実機確認 2.1.354
 </div>

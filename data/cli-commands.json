@@ -252,6 +252,16 @@
     "in_help": true
   },
   {
+    "name": "claude mcp add",
+    "desc_ja": "MCP サーバーを追加し、--web を付けるとリモートサーバーを claude.ai アカウントのコネクタとして追加する。",
+    "status": "ga",
+    "anchor": "https://code.claude.com/docs/en/cli-reference#cli-commands",
+    "aliases": [],
+    "args": "--web <name> <url>",
+    "in_docs": true,
+    "in_help": true
+  },
+  {
     "name": "claude mcp login",
     "desc_ja": "対話型の `/mcp` パネルを開かずに MCP サーバーの OAuth 認証を行い、HTTP・SSE・claude.ai コネクタに対応する。",
     "status": "ga",
@@ -285,7 +295,7 @@
   },
   {
     "name": "claude purge",
-    "desc_ja": "プロジェクトのトランスクリプトや履歴など Claude Code のローカル状態をすべて削除し、`--dry-run` でプレビューできる。",
+    "desc_ja": "プロジェクトのトランスクリプトや履歴など Claude Code のローカル状態を削除し、`--dry-run` でプレビューできる。",
     "status": "ga",
     "anchor": "https://code.claude.com/docs/en/cli-reference#cli-commands",
     "aliases": [],
@@ -307,7 +317,7 @@
   },
   {
     "name": "claude respawn",
-    "desc_ja": "実行中または停止済みのバックグラウンドセッションを会話を保ったまま再起動し、`--all` で実行中の全セッションを再起動する。",
+    "desc_ja": "実行中または停止済みのバックグラウンドセッションを再起動し、`--all` で実行中のセッションをまとめて再起動する。",
     "status": "ga",
     "anchor": "https://code.claude.com/docs/en/cli-reference#cli-commands",
     "aliases": [],
@@ -317,13 +327,23 @@
   },
   {
     "name": "claude rm",
-    "desc_ja": "バックグラウンドセッションを一覧から削除し、worktree が原因で拒否されると再実行用のフラグと値を表示する。",
+    "desc_ja": "バックグラウンドセッションを一覧から削除し、会話のトランスクリプトは残って `claude --resume` で開ける。",
     "status": "ga",
     "anchor": "https://code.claude.com/docs/en/cli-reference#cli-commands",
     "aliases": [],
     "args": "<id>",
     "in_docs": true,
     "in_help": true
+  },
+  {
+    "name": "claude self-hosted-agent-proxy",
+    "desc_ja": "セルフホスト環境のセッションのリクエストに保存済みの認証情報を付加する Agent Proxy を実行する（Linux のみ）。",
+    "status": "beta",
+    "anchor": "https://code.claude.com/docs/en/cli-reference#cli-commands",
+    "aliases": [],
+    "args": "",
+    "in_docs": true,
+    "in_help": false
   },
   {
     "name": "claude self-hosted-runner",
@@ -368,6 +388,16 @@
     "in_help": true
   },
   {
+    "name": "claude accept-program",
+    "desc_ja": "移動または新規インストールされた git や bwrap などのプログラムを Claude Code が実行できるようにする。",
+    "status": "ga",
+    "anchor": "https://code.claude.com/docs/en/cli-reference#cli-commands",
+    "aliases": [],
+    "args": "[path]",
+    "in_docs": false,
+    "in_help": true
+  },
+  {
     "name": "claude auth",
     "desc_ja": "認証を管理する。",
     "status": "ga",
@@ -404,16 +434,6 @@
     "anchor": "https://code.claude.com/docs/en/cli-reference#cli-commands",
     "aliases": [],
     "args": "",
-    "in_docs": false,
-    "in_help": true
-  },
-  {
-    "name": "claude mcp add",
-    "desc_ja": "Claude Code に MCP サーバーを追加する。",
-    "status": "ga",
-    "anchor": "https://code.claude.com/docs/en/cli-reference#cli-commands",
-    "aliases": [],
-    "args": "<name> <commandOrUrl> [args...]",
     "in_docs": false,
     "in_help": true
   },

@@ -23,7 +23,7 @@ The site is published at <https://seijikohara.github.io/claude-code-deep-dive/>.
 - Settings and safety: settings files, keys, environment variables, built-in tools, permissions, permission modes, auto mode, sandboxing, diagnostics
 - Extensions: hooks, skills, MCP, plugins and marketplaces, mods, channels, artifacts
 - Parallel work: subagents, agent view, agent teams, cross-session messaging, dynamic workflows, worktrees, scheduled tasks
-- Automation: headless mode, the Agent SDK, CI/CD, code review
+- Automation: headless mode, the Agent SDK, CI/CD, code review, Claude Ship
 - Platforms: Desktop, web and cloud sessions, Remote Control, IDEs, Chrome, Slack, Claude Tag, Projects
 - Enterprise: installation, authentication, managed settings, cloud providers, gateways, monitoring and costs
 - Summary: status board, timeline, recent releases, renames and removals, docs-versus-binary conflicts
@@ -31,7 +31,7 @@ The site is published at <https://seijikohara.github.io/claude-code-deep-dive/>.
 
 ## How the reference is checked
 
-- Every section names its sources: docs pages with anchors, changelog versions, and `実機確認 2.1.321` (verified on 2.1.321) where a fact was observed on the binary.
+- Every section names its sources: docs pages with anchors, changelog versions, and `実機確認 2.1.354` (verified on 2.1.354) where a fact was observed on the binary.
 - Features that are not generally available carry a status label: Beta, Preview, Experimental, Undocumented, Deprecated, or Removed.
 - Where the docs, the changelog, and the binary disagree, the page shows both readings.
 - The practice guide also cites the Claude developer docs and Anthropic's own publications (the Anthropic Engineering blog, the claude.dev blog by Anthropic's developers, and the anthropics GitHub repositories). From those publications it keeps only recommendations that the official docs support.

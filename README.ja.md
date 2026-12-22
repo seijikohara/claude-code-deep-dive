@@ -23,7 +23,7 @@ Claude Code の全機能を解説するリファレンスサイトです。コ�
 - 設定と安全（設定ファイル、設定キー、環境変数、組み込みツール、権限、パーミッションモード、Auto mode、サンドボックス、診断）
 - 拡張（Hooks、Skills、MCP、プラグインとマーケットプレイス、Mods、Channels、Artifacts）
 - 並列化（サブエージェント、Agent View、Agent Teams、セッション間メッセージング、Dynamic Workflows、worktree、スケジュール実行）
-- 自動化（ヘッドレス実行、Agent SDK、CI/CD、コードレビュー）
+- 自動化（ヘッドレス実行、Agent SDK、CI/CD、コードレビュー、Claude Ship）
 - プラットフォーム（Desktop、Web とクラウドセッション、Remote Control、IDE、Chrome、Slack、Claude Tag、Projects）
 - エンタープライズ（インストール、認証、管理設定、クラウドプロバイダ、ゲートウェイ、監視とコスト）
 - まとめ（ステータス一覧、タイムライン、直近のリリース、改名と削除、ドキュメントと実機の食い違い）
@@ -31,7 +31,7 @@ Claude Code の全機能を解説するリファレンスサイトです。コ�
 
 ## 確認の方法
 
-- すべての節に出典を記載します。ドキュメントのページとアンカー、changelog のバージョン、実機で確かめた事実には `実機確認 2.1.321` を付けます。
+- すべての節に出典を記載します。ドキュメントのページとアンカー、changelog のバージョン、実機で確かめた事実には `実機確認 2.1.354` を付けます。
 - 一般提供前の機能には、Beta・Preview・Experimental・Undocumented・Deprecated・Removed のいずれかのステータスを付けます。
 - ドキュメント・changelog・実機の記述が食い違う箇所では、両方の説を並べて示します。
 - 実践ガイドは、Claude の開発者向け公式ドキュメントと Anthropic の発信（Anthropic Engineering の記事、Anthropic の開発者による claude.dev の記事、GitHub の anthropics リポジトリ）も参照します。Anthropic の発信からは、公式ドキュメントで裏付けが取れた推奨だけを載せます。

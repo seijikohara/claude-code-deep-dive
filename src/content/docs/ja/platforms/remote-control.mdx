@@ -17,19 +17,19 @@ import { Badge } from "@astrojs/starlight/components";
 - Web とモバイルは、ローカルセッションを映す窓です。マシンの電源と `claude` プロセスが動き続けている必要があります。
 - 会話、サブエージェント、dynamic workflows の進行は、接続中のすべての端末で同期します。端末からバックグラウンドタスクを止めると、マシン上のタスクも止まります。
 - 端末から添付した写真は、Claude がそのまま見ます。写真は `~/.claude/uploads/` にも保存されます。その他のファイルはマシンにダウンロードされ、`@` 参照で渡されます。
-- スリープやネットワーク断のあとは、マシンが戻ると自動で再接続します。
-- 2.1.321 から、接続中のクライアントはセッションを別のフォルダへ移せません。
+- スリープやネットワーク断のあとは、マシンが戻ると自動で再接続します。サーバーモードでは、マシンが起きたまま約 10 分つながらないとプロセスが終了します。
+- claude.ai/code の **Fork** で、元のセッションを動かしたまま会話を分岐できます（v2.1.277 以降）。
 
 ### 要件
 
 - Pro・Max・Ultra・Team・Enterprise。API キーは使えません。Team・Enterprise では Owner が管理画面で **Remote Control** をオンにします（既定はオフ）。
 - Enterprise のカスタムロールでは、クラウドセッションと **Claude Code remote control** の両方の権限が必要です。
 - Bedrock・Agent Platform・Foundry、`api.anthropic.com` 以外を指す `ANTHROPIC_BASE_URL`、Claude apps gateway でのサインインでは使えません。
-- `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` か `DISABLE_GROWTHBOOK` があると使えません。`DISABLE_TELEMETRY`・`DO_NOT_TRACK` だけなら v2.1.283 以降（Desktop は v2.1.304 以降）で使えます。ただし組織が Trusted Devices を要求する場合は使えません。
+- `CLAUDE_CODE_DISABLE_FEATURE_FLAGS` か `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` があると使えません。`DISABLE_TELEMETRY`・`DO_NOT_TRACK` だけなら v2.1.283 以降（Desktop は v2.1.304 以降）で使えます。ただし組織が Trusted Devices を要求する場合は使えません。
 - `claude setup-token` や `CLAUDE_CODE_OAUTH_TOKEN` のトークンでは接続できません。`claude auth login` でフルスコープのトークンを取得します。
 
 <div class="src">
-  出典: [remote-control#requirements](https://code.claude.com/docs/en/remote-control#requirements) · [remote-control#troubleshooting](https://code.claude.com/docs/en/remote-control#remote-control-requires-a-full-scope-login-token) · [mobile](https://code.claude.com/docs/en/mobile#continue-a-local-session-with-remote-control) · changelog 2.1.321
+  出典: [remote-control#requirements](https://code.claude.com/docs/en/remote-control#requirements) · [remote-control#troubleshooting](https://code.claude.com/docs/en/remote-control#remote-control-requires-a-full-scope-login-token) · [mobile](https://code.claude.com/docs/en/mobile#continue-a-local-session-with-remote-control) · [#limitations](https://code.claude.com/docs/en/remote-control#limitations) · [#fork-a-session-from-your-browser](https://code.claude.com/docs/en/remote-control#fork-a-session-from-your-browser)
 </div>
 
 <span id="ch49-modes" />
@@ -40,17 +40,30 @@ import { Badge } from "@astrojs/starlight/components";
 | ---------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | サーバーモード   | `claude remote-control`（別名 `claude rc`。`--help` 非表示） | ローカルの対話セッションを持たず、接続を待つサーバーとして常駐する。複数セッションを同時に受け付ける。スペースキーで QR コードを表示 |
 | 対話セッション   | `claude --remote-control ["名前"]`（別名 `--rc`）            | 通常の対話セッションを開き、同時に claude.ai とアプリからも操作できる                                                                |
-| 既存セッション   | `/remote-control [名前]`（別名 `/rc`）                       | 現在の会話履歴を引き継いで接続する。`--verbose` は使えない                                                                           |
+| 既存セッション   | `/remote-control`（別名 `/rc`）                              | 現在の会話履歴を引き継いで接続する。引数の扱いは下の「食い違い」を参照                                                               |
 | VS Code 拡張     | `/remote-control` または `/rc`                               | フッターに **Remote Control** 表示。名前の引数と QR コードはない。もう一度実行すると切断                                             |
 | Desktop（Local） | `/remote-control` または `/rc`                               | 接続後は claude.ai/code の一覧に出る。もう一度実行すると切断                                                                         |
 
 - 初回は確認があります。サーバーモードは `Enable Remote Control? (y/n)`、`/remote-control` は **Enable Remote Control** ダイアログです。
-- 未信頼のディレクトリでは `Trust <directory>? [y/N]` を聞きます。ホームディレクトリの信頼は保存されません。端末がない場合は `Workspace not trusted` で終了します。
-- サインインがない場合、`claude remote-control` はエラーで終了し、`claude --remote-control` は起動後に失敗を通知します。
+- 未信頼のディレクトリでは、`claude remote-control` が信頼するかをメニューで聞きます。初期選択は No です（changelog 2.1.352。docs の記載は `Trust <directory>? [y/N]`）。ホームディレクトリの信頼は保存されません。端末がない場合は `Workspace not trusted` で終了します。
+- サインインがない場合、`claude remote-control` はエラーで終了し、`claude --remote-control` は Remote Control がオフの対話セッションを始めます。
 - 対話セッションでは `/rc active` が表示されます。もう一度 `/remote-control` を実行すると、URL・QR コード・切断のパネルが開きます。
 
+### 他の端末から新しいセッションを始める
+
+1. マシン側でフォルダを使えるようにします。Desktop では Remote Control の設定で **Continue and start new sessions** か **Only start new sessions** を選びます。ターミナルでは、フォルダで `claude remote-control` を動かし続けます。
+2. claude.ai/code の環境の選択欄か、アプリの **Code** タブの **Devices** でマシンとフォルダを選び、最初のメッセージを送ります。
+
+:::danger[食い違い]
+`/remote-control` の引数の扱いが、docs と changelog で異なります。
+
+- **docs**: 「Pass a name as an argument to set a custom session title: `/remote-control My Project`」。切断は、`/remote-control` をもう一度実行する方法だけを記載
+- **changelog 2.1.347**: 引数はメッセージとして Claude に送る。名前は `/rename` で付ける。`/remote-control off` で切断する
+
+:::
+
 <div class="src">
-  出典: [remote-control#start-a-remote-control-session](https://code.claude.com/docs/en/remote-control#start-a-remote-control-session) · [#check-connection-status](https://code.claude.com/docs/en/remote-control#check-connection-status) · [cli-reference](https://code.claude.com/docs/en/cli-reference) · [commands](https://code.claude.com/docs/en/commands)
+  出典: [remote-control#start-a-remote-control-session](https://code.claude.com/docs/en/remote-control#start-a-remote-control-session) · [#check-connection-status](https://code.claude.com/docs/en/remote-control#check-connection-status) · [#start-a-new-session-from-your-phone-or-browser](https://code.claude.com/docs/en/remote-control#start-a-new-session-from-your-phone-or-browser) · [cli-reference](https://code.claude.com/docs/en/cli-reference) · [commands](https://code.claude.com/docs/en/commands) · changelog 2.1.347 / 2.1.352
 </div>
 
 <span id="ch49-server-flags" />
@@ -61,25 +74,25 @@ import { Badge } from "@astrojs/starlight/components";
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `--name "My Project"`                  | claude.ai/code に出るセッション名                                                                    |
 | `--remote-control-session-name-prefix` | 自動命名の接頭辞。既定はホスト名                                                                     |
-| `--spawn same-dir\|worktree\|session`  | 共有ディレクトリ（既定）/ セッションごとの worktree / 1 セッションのみ。<kbd>w</kbd> で前 2 つを切替 |
+| `--spawn same-dir\|worktree\|session`  | 共有ディレクトリ（保存済みの選択がない場合の既定）/ セッションごとの worktree / 1 セッションのみ。<kbd>w</kbd> で前 2 つを切替 |
 | `--capacity <N>`                       | 同時セッション数。既定 32。`session` とは併用不可                                                    |
-| `--[no-]create-session-in-dir`         | 起動時に 1 セッション作成（既定オン）                                                                |
-| `-c`, `--continue` / `--session-id`    | 停止後のセッションを戻す                                                                             |
+| `--[no-]create-session-in-dir`         | 起動時に 1 セッション作成（既定オン）。`--no-` を付けると、停止時にセッションがアーカイブされ、再開できない |
+| `-c`, `--continue` / `--session-id`    | 停止後のセッションを戻す（v2.1.200 以降）                                                            |
 | `--permission-mode <mode>`             | 起動するセッションの権限モード                                                                       |
-| `--settings <file>`                    | セッションに適用する設定（右）                                                                       |
-| `--chrome` / `--no-chrome`             | Claude in Chrome（既定オフ）                                                                         |
-| `-d`・`--debug-file`・`-v`             | デバッグとログ                                                                                       |
+| `--settings <file>`                    | セッションに適用する JSON の設定ファイル（v2.1.321 以降）                                            |
+| `--chrome` / `--no-chrome`             | Claude in Chrome（既定オフ。v2.1.273 以降）                                                          |
+| `-d`・`--debug-file`・`--verbose`      | デバッグとログ。`-d` は v2.1.282 以降で、絞り込みは `--debug=api,hooks` の形                         |
 
-### `--settings <file>`（2.1.321）
+### `--settings <file>`
 
-- 起動するすべてのセッションに設定ファイルを適用します。docs のフラグ表には未掲載で、changelog と `claude rc --help` に記載があります。
-- ファイルが変わると、サーバーを再起動するまで新しいセッションは始まりません（changelog）。<span class="undocumented">help は「起動時に 1 回だけ読む」「セッションが書き込めない場所に置く」とも記載しています。</span> <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" />
+- 起動するすべてのセッションに設定ファイルを適用します。優先順位は `claude --settings` と同じです。JSON 文字列ではなく、ファイルのパスを渡します。
+- ファイルが変わると、サーバーを再起動するまで新しいセッションは始まりません（changelog 2.1.321）。<span class="undocumented">help は「起動時に 1 回だけ読む」「セッションが書き込めない場所に置く」とも記載しています。</span> <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" />
 - <span class="undocumented">指定しない場合、claude.ai の Projects から起動したセッションでは、このマシンの設定より優先して auto-compact と auto mode が有効になります。指定するとこの上書きが止まります（help の記載）。</span> <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" />
 - `remote-control` より**前**に置いたグローバルフラグは、起動するセッションへ渡りません。`--verbose`・`--model` などの無害なもの以外は、起動を拒否します（``Error: `--settings` before `remote-control` is not carried over…``）。
 - `--sandbox` / `--no-sandbox` は v2.1.300 で削除され、渡すとエラーになります。サンドボックスは設定ファイルで有効にします。
 
 <div class="src">
-  出典: [remote-control#start-a-remote-control-session](https://code.claude.com/docs/en/remote-control#start-a-remote-control-session) · [#set-the-default-spawn-mode-for-a-project](https://code.claude.com/docs/en/remote-control#set-the-default-spawn-mode-for-a-project) · [errors](https://code.claude.com/docs/en/errors#not-carried-over-to-the-sessions-remote-control-starts) · changelog 2.1.321 · 実機確認 2.1.321
+  出典: [remote-control#start-a-remote-control-session](https://code.claude.com/docs/en/remote-control#start-a-remote-control-session) · [#set-the-default-spawn-mode-for-a-project](https://code.claude.com/docs/en/remote-control#set-the-default-spawn-mode-for-a-project) · [errors](https://code.claude.com/docs/en/errors#not-carried-over-to-the-sessions-remote-control-starts) · changelog 2.1.321 · 実機確認 2.1.354
 </div>
 
 <span id="ch49-naming" />
@@ -105,12 +118,13 @@ claude.ai やアプリで名前を変えると、`claude --resume` に出るロ�
 
 | キー                     | 挙動                                                                                                                  |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `remoteControlAtStartup` | 対話セッション開始時に自動接続。`/config` の **Enable Remote Control for all sessions**（`true`・`false`・`default`） |
-| `disableRemoteControl`   | `true` で全経路を拒否。MDM なら managed settings に置く                                                               |
+| `remoteControlAtStartup` | 対話セッション開始時に自動接続。`/config` の **Enable Remote Control for all sessions**（`on`・`off`・`default`） |
+| `disableRemoteControl`   | `true` で全経路を拒否                                                                                                 |
 | `dialogExpiry`           | 転送ダイアログの期限。`"60s"`・`"5m"`（既定）・`"10m"`・`"never"`。権限確認と `AskUserQuestion` は対象外              |
 
 - project・local 設定の `remoteControlAtStartup` は `false` だけが効き、managed の `true` にも勝ちます。`true` は無視されます。
-- user 設定の `false` には managed の `true` が勝ちます。`--remote-control` は `false` でもそのセッションだけ有効にします。
+- MDM ポリシーか managed settings ファイルの `true` は、`off` を選んだ利用者にも効きます。server-managed settings だけの `true` は、`off` を選んだ利用者には効きません。未選択の利用者には、オンにする前に確認します（v2.1.339 以降）。
+- `DISABLE_TELEMETRY` か `DO_NOT_TRACK` を設定していると、組織や Claude Code の既定では自動接続しません。
 - 自動接続では、対話プロセスごとに 1 つのリモートセッションが登録されます。
 
 <div class="src">
@@ -127,16 +141,17 @@ claude.ai やアプリで名前を変えると、`claude --resume` に出るロ�
 - 認証情報は複数の短命なもので、用途ごとに分かれ、個別に失効します。
 - 接続中は、トランスクリプト（メッセージ・応答・ツールの動作）が Anthropic のサーバーに保存されます。実行とファイルアクセスはマシンに残ります。
 - 自動接続は自分の claude.ai アカウントで行われ、他人にアクセスを与えません。
-- ZDR・HIPAA 構成の組織は有効にできません。開いているセッションは組織ポリシーを約 1 時間ごとに取得します。
+- ZDR の組織は有効にできません。HIPAA 構成の組織は、統合された HIPAA 構成（unified HIPAA configuration）になった後に有効にできます。
 
-### Trusted Devices <Badge text="Beta" variant="note" size="small" class="badge beta" />
+### Trusted Devices
 
-- Remote Control のセッションを見る・操作する端末に、登録済みであることと 18 時間以内のサインインを求めます。
+- Remote Control のセッションを見る・操作する端末に、登録済みであることと 18 時間以内のサインインを求めます。Pro・Max・Ultra・Team・Enterprise で使えます。
 - 期限切れは、Face ID・Touch ID・Windows Hello・パスキーで再確認します。生体情報は Anthropic に送られません。
 - 既定はオフです。Team・Enterprise は Owner が **Organization settings > Capabilities > Remote sessions** の **Require trusted devices** をオンにします。Pro・Max・Ultra は自分の設定でオンにします。
-- 有効化の前から動いているセッションには適用されません。チームやプロジェクト単位の設定はありません。
+- 有効化の前から動いているセッションは、完全には保護されません。切断されて `Trusted devices now required` が出た場合は、新しいセッションを始めます。
 - CLI を動かすマシンは、CLI のサインイン時に自動で認証情報を受け取ります。ターミナル側の登録手順はありません。
-- 登録済み端末は `claude.ai/settings/account` の **Trusted devices** で確認・削除します。
+- 一部のブラウザ（Chrome など）では、端末に結び付いたサインインが受け入れられ、18 時間を過ぎても確認が出ない場合があります。
+- 登録済み端末は `claude.ai/settings/account` の **Trusted devices** で確認・削除します。紛失時は **Log out of all devices** を使います。本人がサインインできない場合は、管理者が管理コンソールの **Sign out everywhere** を使います。
 
 <div class="src">
   出典: [remote-control#connection-and-security](https://code.claude.com/docs/en/remote-control#connection-and-security) · [remote-control#trusted-devices](https://code.claude.com/docs/en/remote-control#trusted-devices) · [#troubleshooting](https://code.claude.com/docs/en/remote-control#remote-control-was-turned-off-by-your-organizations-policy)
@@ -146,21 +161,27 @@ claude.ai やアプリで名前を変えると、`claude --resume` に出るロ�
 
 ## モバイルアプリとリモートから使えるコマンド
 
-- Claude アプリは実行環境ではなくクライアントです。**Code** タブにクラウドセッションと Remote Control が並び、Projects もアプリから使えます。Dispatch はアプリからメッセージで送ります（Pro・Max・Ultra）。
+- Claude アプリは実行環境ではなくクライアントです。**Code** タブにクラウドセッションと Remote Control が並び、Projects もアプリから使えます。
 - `/mobile`（別名 `/ios`・`/android`）は、アプリストアへの QR コードを表示します。
 - アプリから選べる権限モードは、クラウドが Accept edits・Plan・Auto、Remote Control が Manual・Accept edits・Plan・Auto です。Bypass permissions は選べません。
-- プッシュ通知は `/config` の **Push when Claude decides**（`agentPushNotifEnabled`）と **Push when actions required**（`inputNeededNotifEnabled`）で有効にします。どちらも既定は `false` です。
-- 接続中のターミナルで入力中・フォーカス中は通知しません。`CLAUDE_CLIENT_PRESENCE_FILE` のファイルが存在する間も通知しません。
+- プッシュ通知は `/config` の **Push when Claude decides**（`agentPushNotifEnabled`）と **Push when actions required**（`inputNeededNotifEnabled`）で有効にします。どちらも既定は未設定です。`agentPushNotifEnabled` が未設定なら、アカウントに保存した値を使い、保存がなければ `false` になります。
+- 接続中のターミナルで入力中は通知しません。`CLAUDE_CLIENT_PRESENCE_FILE` のファイルが存在する間は、権限確認と質問の通知を送りません（サーバーモードを除く）。
+- 新しいセッションの画面を、内容を入れた状態で開くリンクを作れます。パラメータは `q`（別名 `prompt`）・`repo`・`branch`・`mode`（`plan` か `code`）・`model` です。
+
+```text
+https://claude.ai/code/new?repo=acme/web-gateway&mode=plan&q=Find%20why%20the%20deploy%20failed
+```
 
 ### モバイル・Web から使えるコマンド
 
-- テキスト出力: `/compact` `/clear` `/context` `/usage` `/exit` `/usage-credits` `/recap` `/reload-plugins`
-- 引数で指定: `/model sonnet` `/effort high` `/fast` `/color` `/rename`
-- `/mcp`: アプリは状態の要約、Web はコネクタ一覧。`reconnect`・`enable`・`disable` も使える
+- テキスト出力: `/compact` `/clear` `/context` `/usage` `/exit` `/usage-credits` `/recap` `/reload-plugins`。`/exit` と `/reload-plugins` は、対話ターミナルで動くセッションだけで使える
+- 引数で指定: `/model sonnet` `/effort high` `/fast` `/color` `/rename`。サーバーモードと Desktop のセッションでは、fast mode を claude.ai/code のモデルメニューで切り替える（v2.1.340 以降）
+- `/mcp`: アプリは状態の要約、Web はコネクタ一覧。`reconnect`・`enable`・`disable` は、対話ターミナルで動くセッションで使える
 - `/config key=value`（アプリ）。Web では設定画面が開く
-- 版の条件付き: `/autocompact 500k`（v2.1.221）、`/advisor opus|off`（v2.1.260）、`/output-style`（v2.1.269、組み込みのみ）、`/focus on|off`（v2.1.281）
+- 版の条件付き: `/autocompact 500k`（v2.1.221）、`/advisor opus|off`（v2.1.260） <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" />、`/output-style`（v2.1.269、組み込みのみ）、`/focus on|off`（v2.1.281）
+- v2.1.345 以降で、フィーチャーフラグの取得がオンの場合: `/plan <タスク>`、`/subtask <タスク>`、`/autofix-pr`、`/ultrareview`（アプリのみ）
 - `/plugin`・`/resume` はローカル専用です。`/claude-api` も入力できません。`!` で始まる行はシェルではなくメッセージになります。
 
 <div class="src">
-  出典: [mobile](https://code.claude.com/docs/en/mobile) · [remote-control#mobile-push-notifications](https://code.claude.com/docs/en/remote-control#mobile-push-notifications) · [remote-control#limitations](https://code.claude.com/docs/en/remote-control#limitations) · [settings-reference](https://code.claude.com/docs/en/settings-reference#agentpushnotifenabled)
+  出典: [mobile#work-from-your-phone](https://code.claude.com/docs/en/mobile#work-from-your-phone) · [#start-a-session-from-a-link](https://code.claude.com/docs/en/mobile#start-a-session-from-a-link) · [remote-control#mobile-push-notifications](https://code.claude.com/docs/en/remote-control#mobile-push-notifications) · [remote-control#limitations](https://code.claude.com/docs/en/remote-control#limitations) · [settings-reference](https://code.claude.com/docs/en/settings-reference#agentpushnotifenabled)
 </div>

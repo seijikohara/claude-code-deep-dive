@@ -11,8 +11,8 @@
   },
   {
     "name": "--advisor",
-    "desc_ja": "サーバー側のアドバイザーツールをモデルエイリアスか完全なモデル ID で有効にし、`advisorModel` 設定より優先する。",
-    "status": "ga",
+    "desc_ja": "非推奨で 2027 年 1 月から順次停止する、サーバー側のアドバイザーツールをモデル指定でこのセッションに有効化する。",
+    "status": "deprecated",
     "anchor": "https://code.claude.com/docs/en/cli-reference#cli-flags",
     "aliases": [],
     "args": "<model>",
@@ -36,6 +36,16 @@
     "anchor": "https://code.claude.com/docs/en/cli-reference#cli-flags",
     "aliases": [],
     "args": "<json-or-file>",
+    "in_docs": true,
+    "in_help": true
+  },
+  {
+    "name": "--allow-account-switch",
+    "desc_ja": "`claude -p` での再開が `This session was started with` で停止したとき、現在のサインインで続行する。",
+    "status": "ga",
+    "anchor": "https://code.claude.com/docs/en/cli-reference#cli-flags",
+    "aliases": [],
+    "args": "",
     "in_docs": true,
     "in_help": true
   },
@@ -133,7 +143,7 @@
   },
   {
     "name": "--betas",
-    "desc_ja": "API リクエストに含めるベータヘッダーを指定し、API キー利用者のみが対象となる。",
+    "desc_ja": "`-p` での API リクエストに含めるベータヘッダーを指定し、API キー利用者のみが対象となる。",
     "status": "ga",
     "anchor": "https://code.claude.com/docs/en/cli-reference#cli-flags",
     "aliases": [],
@@ -204,6 +214,16 @@
     "args": "",
     "in_docs": true,
     "in_help": true
+  },
+  {
+    "name": "--correlation-id",
+    "desc_ja": "`--environment` と併用し、`CLAUDE_RUNNER_CORRELATION_ID` としてフックに渡す ID を指定する。",
+    "status": "ga",
+    "anchor": "https://code.claude.com/docs/en/cli-reference#cli-flags",
+    "aliases": [],
+    "args": "<id>",
+    "in_docs": true,
+    "in_help": false
   },
   {
     "name": "--dangerously-load-development-channels",
@@ -502,6 +522,16 @@
     "in_help": true
   },
   {
+    "name": "--metadata",
+    "desc_ja": "`--environment` と併用し、オーケストレーターの `--hook-label` 向けのラベルを新しいセッションに付ける。",
+    "status": "ga",
+    "anchor": "https://code.claude.com/docs/en/cli-reference#cli-flags",
+    "aliases": [],
+    "args": "<key=value>",
+    "in_docs": true,
+    "in_help": false
+  },
+  {
     "name": "--model",
     "desc_ja": "現在のセッションのモデルをエイリアスか完全な名前で設定し、`model` 設定と `ANTHROPIC_MODEL` を上書きする。",
     "status": "ga",
@@ -627,7 +657,7 @@
   },
   {
     "name": "--ref",
-    "desc_ja": "`--environment` 使用時に、新しいセッションのチェックアウトをローカルの `HEAD` ではなく指定した ref から作る。",
+    "desc_ja": "`--environment` と併用し、新しいセッションのチェックアウトの基点を指定した ref にする。",
     "status": "ga",
     "anchor": "https://code.claude.com/docs/en/cli-reference#cli-flags",
     "aliases": [],
@@ -669,7 +699,7 @@
   },
   {
     "name": "--replay-user-messages",
-    "desc_ja": "確認応答のため、標準入力から受け取ったユーザーメッセージを標準出力へ再送出する。",
+    "desc_ja": "確認応答のため、標準入力から受け取ったユーザーメッセージの大半を標準出力へ再送出する。",
     "status": "ga",
     "anchor": "https://code.claude.com/docs/en/cli-reference#cli-flags",
     "aliases": [],
@@ -679,7 +709,7 @@
   },
   {
     "name": "--restricted",
-    "desc_ja": "制限モードで起動し、共有マシン上でコマンド実行やユーザー・プロジェクト設定の読み込みを行わないようにする。",
+    "desc_ja": "評価ハーネス向けの制限モードで起動し、WebFetch とコマンドやコードを実行する組み込みツールを外す。",
     "status": "ga",
     "anchor": "https://code.claude.com/docs/en/cli-reference#cli-flags",
     "aliases": [],
@@ -701,7 +731,7 @@
   },
   {
     "name": "--safe-mode",
-    "desc_ja": "設定の不具合を切り分けるため、`CLAUDE.md`・スキル・プラグイン・フック・MCP サーバーなどすべてのカスタマイズを無効にして起動する。",
+    "desc_ja": "設定の不具合を切り分けるため、自分のカスタマイズを無効にして起動し、一部の管理設定は有効なまま残る。",
     "status": "ga",
     "anchor": "https://code.claude.com/docs/en/cli-reference#cli-flags",
     "aliases": [],
@@ -741,7 +771,7 @@
   },
   {
     "name": "--strict-mcp-config",
-    "desc_ja": "`--mcp-config` の MCP サーバーだけを使い、ほかの MCP 設定はすべて無視する。",
+    "desc_ja": "`.mcp.json` やプラグインなどで設定した MCP サーバーを読み込まず、`--mcp-config` で渡したものを読み込む。",
     "status": "ga",
     "anchor": "https://code.claude.com/docs/en/cli-reference#cli-flags",
     "aliases": [],

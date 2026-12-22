@@ -23,7 +23,7 @@ Claude Code が読む設定ファイルの場所、優先順位、マージの�
 | （別ファイル） | `~/.claude.json`              | Claude Code 自身が書く                               | アカウント情報、MCP サーバー、プロジェクトごとの trust 状態、global config キー |
 
 - インストールしただけでは設定ファイルは作られません。`/config` で user 設定に保存される項目を変えると `~/.claude/settings.json` が、権限プロンプトで **Yes, and don't ask again** を選ぶと `.claude/settings.local.json` が作られます。
-- `/config` の保存先は、大半が `~/.claude/settings.json`、**Show tips** など一部が `.claude/settings.local.json`、global config が `~/.claude.json` です。`/config verbose=true` のように `key=value` でも設定できます。
+- `/config` の保存先は、大半が `~/.claude/settings.json`、**Output style** が `.claude/settings.local.json`、global config が `~/.claude.json` です。`/config verbose=true` のように `key=value` でも設定できます。
 - 索引のスコープ列では、半数以上のキーが Any file（4 種のファイルすべてに書ける）です。ほかは Managed、User or managed、User, local, or managed、User、Global config に限られます（[設定キー全件](/claude-code-deep-dive/ja/appendix/settings/)）。
 
 <div class="src">
@@ -42,13 +42,13 @@ Claude Code が読む設定ファイルの場所、優先順位、マージの�
 | MDM・OS ポリシー | 構成プロファイル。ドメイン `com.anthropic.claudecode`            | Linux はなし。WSL は条件付き             | `HKLM\SOFTWARE\Policies\ClaudeCode` の値 `Settings`（`REG_SZ` または `REG_EXPAND_SZ` の JSON） |
 | HKCU             | なし                                                             | WSL は条件付き                           | `HKCU\SOFTWARE\Policies\ClaudeCode` の値 `Settings`                                            |
 
-- `CLAUDE_CONFIG_DIR` を設定すると、`~/.claude` 全体（設定、セッション履歴、プラグイン）を別の場所に置けます。
+- `CLAUDE_CONFIG_DIR` を設定すると、設定、セッション履歴、プラグインを `~/.claude` とは別の場所に置けます。設定中は `~/.claude` の CLAUDE.md と rules を読みません（2.1.347 から）。`~` は設定ファイルの `env` では展開されないため、絶対パスで書きます。`~` で始まる値には起動時に警告が出ます（2.1.352 以降）。
 - Windows の旧パス `C:\ProgramData\ClaudeCode\managed-settings.json` は読まれません。
 - managed のファイルはシンボリックリンクでも読まれます。リンク先がシステムディレクトリの外にあると、`/status` と `claude doctor` に警告が出ます（警告は 2.1.290 で追加）。
-- デバッグログでは、managed ファイル、`.claude/settings.json`、`.claude/settings.local.json` の順に存在を確かめる行が出ます（[診断](/claude-code-deep-dive/ja/settings/diagnostics/)）。
+- デバッグログには、存在しない `.claude/settings.json` と `.claude/settings.local.json` のパスを示す行が出ます（[診断](/claude-code-deep-dive/ja/settings/diagnostics/)）。
 
 <div class="src">
-  出典: [managed-settings#where-each-mechanism-stores-the-policy](https://code.claude.com/docs/en/managed-settings#where-each-mechanism-stores-the-policy) · [settings#find-or-create-your-settings-files](https://code.claude.com/docs/en/settings#find-or-create-your-settings-files) · [changelog 2.1.290](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.321
+  出典: [managed-settings#where-each-mechanism-stores-the-policy](https://code.claude.com/docs/en/managed-settings#where-each-mechanism-stores-the-policy) · [settings#find-or-create-your-settings-files](https://code.claude.com/docs/en/settings#find-or-create-your-settings-files) · [env-vars#variables](https://code.claude.com/docs/en/env-vars#variables) · [changelog 2.1.290, 2.1.347, 2.1.352](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354
 </div>
 
 <span id="ch18-local" />
@@ -74,12 +74,14 @@ Claude Code が読む設定ファイルの場所、優先順位、マージの�
 
 - 手で作ったファイルは、自分で `.gitignore` に追加します。
 
-- git で追跡されていない間、このファイルの `allow` ルールは workspace trust を待たずに効きます。追跡されている場合や `.claude` が symlink の場合は、リポジトリ由来として trust が必要です。
+- git で追跡されていない間、このファイルの `allow` ルールは workspace trust を待たずに効きます。追跡されている場合や `.claude` が symlink の場合は、リポジトリ由来として trust が必要です。worktree や submodule をコンテナにマウントした `-p`・SDK の実行でも trust が必要です（2.1.325 以降）。
+
+- 権限プロンプトで **don't ask again** を選んでも、秘密情報を含むように見えるルールと、git が追跡している `settings.local.json` に入るルールは保存されません。そのセッションだけで効きます（2.1.323 以降）。
 
 - 共有の `.claude/settings.json` は主作業ディレクトリから読みます。`/cd` で移動すると、両方のプロジェクトファイルを移動先から読みます（2.1.246 以降）。
 
 <div class="src">
-  出典: [settings#where-claude-code-keeps-the-local-file-in-a-git-repository](https://code.claude.com/docs/en/settings#where-claude-code-keeps-the-local-file-in-a-git-repository) · [settings#keep-personal-settings-out-of-a-repository](https://code.claude.com/docs/en/settings#keep-personal-settings-out-of-a-repository) · [permissions#when-your-local-settings-file-needs-trust](https://code.claude.com/docs/en/permissions#when-your-local-settings-file-needs-trust)
+  出典: [settings#where-claude-code-keeps-the-local-file-in-a-git-repository](https://code.claude.com/docs/en/settings#where-claude-code-keeps-the-local-file-in-a-git-repository) · [settings#keep-personal-settings-out-of-a-repository](https://code.claude.com/docs/en/settings#keep-personal-settings-out-of-a-repository) · [permissions#when-your-local-settings-file-needs-trust](https://code.claude.com/docs/en/permissions#when-your-local-settings-file-needs-trust) · [changelog 2.1.323, 2.1.325](https://code.claude.com/docs/en/changelog)
 </div>
 
 <span id="ch18-delivery" />
@@ -94,12 +96,13 @@ Claude Code が読む設定ファイルの場所、優先順位、マージの�
 | HKCU（Windows・WSL） | Windows `HKCU` レジストリ                                                            | 起動時と 30 分ごと。上位に admin ドキュメントが無いときだけ使う | `HKLM` に書き込めない                                       |
 
 - どの方式も `settings.json` と同じキーを運びます。MDM とファイルの 2 方式をまとめて endpoint-managed settings と呼びます。
-- Claude Desktop などの埋め込みホストは、SDK の `managedSettings` オプションでポリシーを追加できます。
-- クラウドセッションに届くのは server-managed settings だけです。デバイス上のファイルと MDM は届きません。
+- Claude Desktop などの埋め込みホストは、SDK の `managedSettings` オプションでポリシーを渡せます。admin ソースがあると、既定では無視されます。
+- Anthropic がホストするクラウドセッションに届くのは server-managed settings だけです。デバイス上のファイルと MDM は届きません。self-hosted 環境のセッションは、ランナーのイメージにある managed ファイルも読みます（既定では、server-managed settings が policy key を届けないときだけ）。
+- 端末で動く Cowork は、逆に server-managed settings を取得せず、MDM と managed ファイルを読みます。Claude Desktop の管理設定 `requireCoworkFullVmSandbox` を設定した場合は、どちらも読みません。
 - managed 専用キー、server-managed の承認ダイアログ、ポリシーが効いているかの確認手順は [管理設定](/claude-code-deep-dive/ja/enterprise/managed-settings/) で扱います。
 
 <div class="src">
-  出典: [managed-settings#choose-a-delivery-mechanism](https://code.claude.com/docs/en/managed-settings#choose-a-delivery-mechanism) · [settings#check-what-your-organization-enforces](https://code.claude.com/docs/en/settings#check-what-your-organization-enforces) · [settings#settings-in-cloud-sessions](https://code.claude.com/docs/en/settings#settings-in-cloud-sessions)
+  出典: [managed-settings#choose-a-delivery-mechanism](https://code.claude.com/docs/en/managed-settings#choose-a-delivery-mechanism) · [#where-and-when-a-policy-applies](https://code.claude.com/docs/en/managed-settings#where-and-when-a-policy-applies) · [settings#check-what-your-organization-enforces](https://code.claude.com/docs/en/settings#check-what-your-organization-enforces) · [settings#settings-in-cloud-sessions](https://code.claude.com/docs/en/settings#settings-in-cloud-sessions)
 </div>
 
 <span id="ch18-precedence" />
@@ -109,7 +112,7 @@ Claude Code が読む設定ファイルの場所、優先順位、マージの�
 <Diagram>
 <Stack high="強い" low="弱い">
 
-1. **Managed**: 自分のファイルや `--settings` では上書きできません。`--model` などのフラグも、組織が許可したモデルからしか選べません。managed の `model` は開始時の既定値で、ロックではありません。ロックは `availableModels` と `deniedModels` です。
+1. **Managed**: 自分のファイルや `--settings` では上書きできません。ただし `model`・`fallbackModel`・`effortLevel`・`permissions.defaultMode`・`autoCompactWindow` は既定値で、フラグや環境変数で変えられます。変更の範囲は、`availableModels`・`deniedModels`・`maxEffortLevel` などのキーで制限します。
 2. **コマンドライン**: `--settings <file-or-json>`。そのセッションだけに効き、指定しなかったキーはファイルの値のままです。
 3. **Project local**: `.claude/settings.local.json`
 4. **Shared project**: `.claude/settings.json`
@@ -124,16 +127,16 @@ project に `{"model":"sonnet"}`、local に `{"model":"haiku"}` を置き、`-p
 
 | 起動オプション                              | init の `model`                 |
 | ------------------------------------------- | ------------------------------- |
-| `--setting-sources project`                 | `claude-sonnet-5-5`             |
+| `--setting-sources project`                 | `claude-sonnet-5-6`             |
 | `--setting-sources project,local`           | `claude-haiku-5-5`              |
-| 上に `--settings '{"model":"opus"}'` を追加 | `claude-opus-5-5`               |
-| さらに `--model sonnet` を追加              | `claude-sonnet-5-5`             |
-| `--setting-sources ""`                      | `claude-opus-5-5`（既定モデル） |
+| 上に `--settings '{"model":"opus"}'` を追加 | `claude-opus-5-6`               |
+| さらに `--model sonnet` を追加              | `claude-sonnet-5-6`             |
+| `--setting-sources ""`                      | `claude-opus-5-6`（既定モデル） |
 
 プロンプトはローカルコマンド `/advisor` にして、モデルへのリクエストを送らずに init だけを取りました。既定モデルは Anthropic API・サブスクリプションの場合の値です。
 
 <div class="src">
-  出典: [settings#settings-precedence](https://code.claude.com/docs/en/settings#settings-precedence) · 実機確認 2.1.321
+  出典: [settings#settings-precedence](https://code.claude.com/docs/en/settings#settings-precedence) · [managed-settings#what-a-developer-can-change](https://code.claude.com/docs/en/managed-settings#what-a-developer-can-change) · 実機確認 2.1.354
 </div>
 
 <span id="ch18-managed-order" />
@@ -145,7 +148,7 @@ project に `{"model":"sonnet"}`、local に `{"model":"haiku"}` を置き、`-p
 <Diagram>
 <Stack high="高い" low="低い">
 
-1. **Remote**: server-managed settings、または Claude apps gateway。Anthropic API へ対象の認証情報で直接認証した場合、gateway に `/login` した場合などだけ取得します。他のプロバイダや、`ANTHROPIC_BASE_URL` が Anthropic 以外を指す場合は 2 から始まります。
+1. **Remote**: server-managed settings、または Claude apps gateway。対象の認証情報がある場合、gateway に `/login` した場合などに取得します。他のプロバイダや `ANTHROPIC_BASE_URL` を設定した場合に取得したかどうかは、`claude doctor` で確かめます。
 2. **MDM・OS ポリシー**: macOS の plist、または HKLM
 3. **ファイル**: `managed-settings.json` と `managed-settings.d/*.json` を合成したもの
 4. **HKCU**: 上位に admin ドキュメントが無く、埋め込みホストが制限キーを渡していないときだけ使います。
@@ -157,8 +160,8 @@ project に `{"model":"sonnet"}`、local に `{"model":"haiku"}` を置き、`-p
 
 ### `managedSourcesBehavior`
 
-- `"first-wins"`（既定）: policy key を 1 つ以上届ける最上位のソースだけを使い、残りは無視します。警告は出ません。一部のキーは例外で、全 admin ソースから読みます。
-- `"merge"`（2.1.242 以降）: 全 admin ソースを合成します。多くのキーは上位の値が勝ち、リストは和集合、ロックは最も厳しい値になります。
+- `"first-wins"`（既定）: policy key を 1 つ以上届ける最上位のソースだけを使い、残りは無視します。警告は出ませんが、`/status` の `Skipped sources` に名前が出ます。一部のキーは例外で、全 admin ソースから読みます。
+- `"merge"`（2.1.242 以降）: 全 admin ソースを合成します。多くのキーは上位の値が勝ち、リストは和集合、ロックは最も厳しい値になります。`availableModels` のような制限リストは、最上位の値を丸ごと使います。
 - policy key は `wslInheritsWindowsSettings` と `managedSourcesBehavior` 以外のキーです。制御キーだけのファイルはソースとして数えません。
 
 ### `managed-settings.d/`
@@ -167,7 +170,7 @@ project に `{"model":"sonnet"}`、local に `{"model":"haiku"}` を置き、`-p
 - 順序は `10-telemetry.json`、`20-security.json` のように番号で決めます。
 
 <div class="src">
-  出典: [managed-settings#how-claude-code-combines-managed-sources](https://code.claude.com/docs/en/managed-settings#how-claude-code-combines-managed-sources) · [managed-settings#split-a-file-based-policy-across-teams](https://code.claude.com/docs/en/managed-settings#split-a-file-based-policy-across-teams)
+  出典: [managed-settings#how-claude-code-combines-managed-sources](https://code.claude.com/docs/en/managed-settings#how-claude-code-combines-managed-sources) · [#compose-every-managed-source](https://code.claude.com/docs/en/managed-settings#compose-every-managed-source) · [managed-settings#split-a-file-based-policy-across-teams](https://code.claude.com/docs/en/managed-settings#split-a-file-based-policy-across-teams)
 </div>
 
 <span id="ch18-per-key" />
@@ -189,13 +192,13 @@ project に `{"model":"sonnet"}`、local に `{"model":"haiku"}` を置き、`-p
 
 | 起動のしかた                                                 | init の `model`     |
 | ------------------------------------------------------------ | ------------------- |
-| `ANTHROPIC_MODEL=sonnet` と `--settings '{"model":"haiku"}'` | `claude-sonnet-5-5` |
+| `ANTHROPIC_MODEL=sonnet` と `--settings '{"model":"haiku"}'` | `claude-sonnet-5-6` |
 | `ANTHROPIC_MODEL=sonnet` と `--model haiku`                  | `claude-haiku-5-5`  |
 
 環境変数は `--settings` に勝ち、`--model` は環境変数に勝ちました。
 
 <div class="src">
-  出典: [settings#settings-precedence](https://code.claude.com/docs/en/settings#settings-precedence) · [env-vars#precedence](https://code.claude.com/docs/en/env-vars#precedence) · [settings-reference#model](https://code.claude.com/docs/en/settings-reference#model) · [#promptcachettl](https://code.claude.com/docs/en/settings-reference#promptcachettl) · 実機確認 2.1.321
+  出典: [settings#settings-precedence](https://code.claude.com/docs/en/settings#settings-precedence) · [env-vars#precedence](https://code.claude.com/docs/en/env-vars#precedence) · [settings-reference#model](https://code.claude.com/docs/en/settings-reference#model) · [#promptcachettl](https://code.claude.com/docs/en/settings-reference#promptcachettl) · 実機確認 2.1.354
 </div>
 
 <span id="ch18-strict-1" />
@@ -204,15 +207,16 @@ project に `{"model":"sonnet"}`、local に `{"model":"haiku"}` を置き、`-p
 
 次のキーでは、通常は managed を上書きできないスコープからでも、制限する側の値が採用されます。
 
-| キー                                               | 採用する値       | どこから           | 補足                                    |
-| -------------------------------------------------- | ---------------- | ------------------ | --------------------------------------- |
-| `disableClaudeAiConnectors`                        | `true`           | 全スコープ         | managed が `false` でも有効             |
-| `enableArtifact` / `disableArtifact`               | `false` / `true` | 全スコープ         | Artifact ツールは戻せない。2.1.242 以降 |
-| `isolatePeerMachines`                              | `true`           | 全スコープ         | managed が `false` でも有効             |
-| `permissions.blockReadsOutsideWorkingDirectories`  | `true`           | 全スコープ         | 2.1.257 以降                            |
-| `permissions.blockWritesOutsideWorkingDirectories` | `true`           | 全スコープ         | 2.1.314 以降                            |
-| `permissions.denyInsteadOfPrompting`               | `true`           | user、`--settings` | 2.1.319 以降                            |
-| `autoMode.classifyAllShell`                        | `true`           | user、`--settings` | managed が `false` でも有効             |
+| キー                                               | 採用する値       | どこから           | 補足                                      |
+| -------------------------------------------------- | ---------------- | ------------------ | ----------------------------------------- |
+| `disableClaudeAiConnectors`                        | `true`           | 全スコープ         | managed が `false` でも有効               |
+| `disableRemoteControl`                             | `true`           | 全スコープ         | managed が `false` でも有効。2.1.339 以降 |
+| `enableArtifact` / `disableArtifact`               | `false` / `true` | 全スコープ         | Artifact ツールは戻せない。2.1.242 以降   |
+| `isolatePeerMachines`                              | `true`           | 全スコープ         | managed が `false` でも有効               |
+| `permissions.blockReadsOutsideWorkingDirectories`  | `true`           | 全スコープ         | 2.1.257 以降                              |
+| `permissions.blockWritesOutsideWorkingDirectories` | `true`           | 全スコープ         | 2.1.314 以降                              |
+| `permissions.denyInsteadOfPrompting`               | `true`           | user、`--settings` | 2.1.319 以降                              |
+| `autoMode.classifyAllShell`                        | `true`           | user、`--settings` | managed が `false` でも有効               |
 
 設定したのに外れない場合は、どこか 1 つのファイルが制限側の値を持っていないかを探します。
 
@@ -265,7 +269,7 @@ Claude Code を埋め込むアプリが `CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST` �
 3 件目の `p.txt` は、trust していないフォルダの共有ファイルにあるため使われませんでした（次の節）。この実行だけ haiku に実際のリクエストを送りました。
 
 <div class="src">
-  出典: [settings#lists-merge-instead-of-overriding](https://code.claude.com/docs/en/settings#lists-merge-instead-of-overriding) · 実機確認 2.1.321
+  出典: [settings#lists-merge-instead-of-overriding](https://code.claude.com/docs/en/settings#lists-merge-instead-of-overriding) · 実機確認 2.1.354
 </div>
 
 <span id="ch18-trust" />
@@ -273,18 +277,19 @@ Claude Code を埋め込むアプリが `CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST` �
 ## workspace trust を待つキーと、リポジトリから効かないキー
 
 - 共有 `.claude/settings.json` の `permissions.allow`、`permissions.additionalDirectories`、`extraKnownMarketplaces`、大半の `env` 値は、フォルダを trust するまで効きません。`deny`・`ask` はすぐ効きます。
-- trust ダイアログは対話セッションだけです。`-p` と SDK は出さず、親フォルダの trust も数えません。
+- trust ダイアログは対話セッションだけです。`-p` と SDK は出しません。親フォルダの trust は、`permissions.allow` と `additionalDirectories` には数えません。
 
 | リポジトリが持つもの                         | `-p`・SDK（未 trust）   |
 | -------------------------------------------- | ----------------------- |
 | hooks、`env`、`apiKeyHelper` など            | 使う                    |
 | `permissions.allow`・`additionalDirectories` | 使わない。stderr に警告 |
 | `.mcp.json` のサーバー                       | 確認なしで接続          |
+| サブエージェント定義の hooks・`mcpServers`   | 使わない                |
 
-- スコープが `User`、`User or managed`、`User, local, or managed`、`Managed`、`Global config` のキーは、共有ファイルからは効きません。
+- スコープが `User`、`User or managed`、`User, local, or managed`、`Managed`、`Global config` のキーは、共有ファイルからは効きません。一部のキーは、共有ファイルからオフにだけできます。
 - `permissions.defaultMode` の `auto` と `bypassPermissions` は project・local では無視されます（`bypassPermissions` は 2.1.257 から）。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p --setting-sources project,local "/advisor"
 Ignoring 1 permissions.allow entry from .claude/settings.json:
 this workspace has not been trusted. Run Claude Code
@@ -293,6 +298,7 @@ projects["<cwd>"].hasTrustDialogAccepted: true in
 ~/.claude.json.
 Advisor: off
 Usage: /advisor <fable|opus|sonnet|off>
+…
 ```
 
 git 管理外の新しいディレクトリで実行。長い行は折り返し
@@ -300,10 +306,20 @@ git 管理外の新しいディレクトリで実行。長い行は折り返し
 他人のリポジトリで `-p` を使う前の手段（docs）:
 
 - `--setting-sources user` でプロジェクトの設定と `.mcp.json` を読まない
-- `--settings '{"disableAllHooks": true}'` でフックを止める（user 設定だけだと project が上書きできる）
+- `--bare` で、プロジェクトのフック・Skill・コマンド・サブエージェント・`.mcp.json` を読まない。設定ファイルの `env` と `awsAuthRefresh` などのヘルパーは残る
+- `--settings '{"disableAllHooks": true}'` でフックを止める
+
+:::danger[食い違い]
+user 設定の `disableAllHooks: true` を、project の `false` が上書きできるかが食い違っています。
+
+- **permissions ページ**: 上書きできる。user 設定だけでは足りない
+- **changelog 2.1.353**: user 設定の `disableAllHooks`・`disableSkillShellExecution`・`"skipWebFetchPreflight": false` は、project の `.claude/settings.json` に勝つ。`settings.local.json` には勝たない
+
+2.1.354 の実測は changelog どおりでした。project の `false` ではフックが動かず、local の `false` では動きました。
+:::
 
 <div class="src">
-  出典: [settings#a-committed-key-doesnt-reach-teammates](https://code.claude.com/docs/en/settings#a-committed-key-doesnt-reach-teammates) · [permissions#project-allow-rules-and-workspace-trust](https://code.claude.com/docs/en/permissions#project-allow-rules-and-workspace-trust) · [#what-runs-before-you-trust-a-folder](https://code.claude.com/docs/en/permissions#what-runs-before-you-trust-a-folder) · 実機確認 2.1.321
+  出典: [settings#a-committed-key-doesnt-reach-teammates](https://code.claude.com/docs/en/settings#a-committed-key-doesn’t-reach-teammates) · [permissions#project-allow-rules-and-workspace-trust](https://code.claude.com/docs/en/permissions#project-allow-rules-and-workspace-trust) · [#what-runs-before-you-trust-a-folder](https://code.claude.com/docs/en/permissions#what-runs-before-you-trust-a-folder) · [changelog 2.1.353](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354
 </div>
 
 <span id="ch18-settings-flag" />
@@ -312,15 +328,16 @@ git 管理外の新しいディレクトリで実行。長い行は折り返し
 
 ```bash
 claude --settings ./settings.json
-claude --settings '{"model": "claude-opus-5-5"}'
+claude --settings '{"model": "claude-opus-5-6"}'
 ```
 
 - user・project・local より上、managed より下に入ります。指定しなかったキーはファイルの値のままです。
-- user ファイルに書けるキーはすべて書けます。`Managed` と `Global config` のキーは書けません。
+- `Managed` と `Global config` のキーは書けません。user ファイルのキーにも、`prependPlugins` のように書けないものがあります。
 - ファイルは通常のファイルで、2 MiB 以下に限ります。超えると `Error: Settings file exceeds the 2MiB limit: …` で exit 1 です（2.1.214 から）。デバイス・FIFO・ソケットも拒否します。
-- agent view が起動するセッションにも適用されます。split-pane の teammate を事前承認するには、lead を `--settings` の `permissions.allow` 付きで起動します。`claude remote-control --settings <file>` は 2.1.321 で追加されました（docs のフラグ表には未掲載）。
+- agent view が起動するセッションにも適用されます。split-pane の teammate を事前承認するには、lead を `--settings` の `permissions.allow` 付きで起動します。`claude remote-control --settings <file>` でも指定できます（2.1.321 以降）。
+- JSON として正しくないファイルに `sandbox` キーがあると、起動を止めます（2.1.323 以降）。サンドボックスを有効にする設定が検証に失敗した場合も、`-p` と SDK は起動を止めます。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p --setting-sources project --settings '{"model":' …
 Error: Settings file not found: <cwd>/{"model":
 → exit 1
@@ -328,11 +345,14 @@ Error: Settings file not found: <cwd>/{"model":
 $ claude -p --setting-sources project,local \
     --settings '{"model":"opus","permissions":
     {"defaultMode":"bogusmode"}}' "/advisor"
-These settings files did not load, so nothing in them is
-in effect, including hooks and permission rules. …
+These settings did not load, so nothing in them is in
+effect, including hooks, permission rules and sandbox
+settings, though environment variables they already set can
+stay:
   --settings (inline JSON) (permissions.defaultMode):
   Invalid value. Expected one of: "acceptEdits", "auto",
   "bypassPermissions", "default", "dontAsk", "plan"
+Fix each problem listed, then start Claude Code again. …
 Advisor: off
 …
 ```
@@ -341,7 +361,7 @@ Advisor: off
 - 値が 1 つでもスキーマ違反だと、`--settings` 全体が読まれません。上の 2 例目の init の `model` は opus ではなく、local の haiku でした。
 
 <div class="src">
-  出典: [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · [settings#change-a-setting-for-one-session](https://code.claude.com/docs/en/settings#change-a-setting-for-one-session) · [errors#settings-file-exceeds-the-2mib-limit](https://code.claude.com/docs/en/errors#settings-file-exceeds-the-2mib-limit) · [changelog 2.1.321](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.321
+  出典: [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · [settings#change-a-setting-for-one-session](https://code.claude.com/docs/en/settings#change-a-setting-for-one-session) · [errors#settings-file-exceeds-the-2mib-limit](https://code.claude.com/docs/en/errors#settings-file-exceeds-the-2mib-limit) · [changelog 2.1.321, 2.1.323](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354
 </div>
 
 <span id="ch18-setting-sources" />
@@ -360,7 +380,7 @@ CLAUDE_CONFIG_DIR=~/claude-clean/config \
 - teammate、`/bg`、`claude agents` のセッション、`--worktree --tmux` に引き継がれます（2.1.281 で修正）。SDK では `settingSources` です。
 - 2.1.314 で、除外したファイルから auto mode のルールや保存済みの権限承認が漏れる不具合が直りました。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p --setting-sources bogus …
 Error processing --setting-sources: Invalid setting source:
 bogus. Valid options are: user, project, local
@@ -375,7 +395,7 @@ bogus. Valid options are: user, project, local
 docs の clean-config 手順は、空の `CLAUDE_CONFIG_DIR` と `--setting-sources user` を組み合わせます。それでも managed settings と claude.ai のコネクタは読み込まれます。
 
 <div class="src">
-  出典: [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · [debug-your-config#test-against-a-clean-configuration](https://code.claude.com/docs/en/debug-your-config#test-against-a-clean-configuration) · [memory](https://code.claude.com/docs/en/memory) · [mcp](https://code.claude.com/docs/en/mcp) · [errors](https://code.claude.com/docs/en/errors#output-styles-are-saved-to-local-settings-which-this-session-doesnt-load) · [changelog 2.1.281, 2.1.314](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.321
+  出典: [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · [debug-your-config#test-against-a-clean-configuration](https://code.claude.com/docs/en/debug-your-config#test-against-a-clean-configuration) · [memory](https://code.claude.com/docs/en/memory) · [mcp](https://code.claude.com/docs/en/mcp) · [errors](https://code.claude.com/docs/en/errors#output-styles-are-saved-to-local-settings-which-this-session-doesnt-load) · [changelog 2.1.281, 2.1.314](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354
 </div>
 
 <span id="ch18-reload" />
@@ -405,39 +425,42 @@ docs の clean-config 手順は、空の `CLAUDE_CONFIG_DIR` と `--setting-sour
 
 ## 壊れた設定の扱い（実測）
 
-| 区分             | 条件と挙動                                                                                                                                                                     |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Settings Error   | user・project・local のファイルが不正な JSON か、スキーマが拒否する値を持つ。ファイル全体を読み飛ばす。対話セッションは起動時にダイアログ（Claude と直す・終了・無視して続行） |
-| Settings Warning | 不正な権限ルールや未知のフックイベントなど、個別のエントリだけが失敗。そのエントリだけ読み飛ばす                                                                               |
-| Managed          | 残りのエントリは適用し、一部のキーは fail closed。JSON オブジェクトとして読めない文書があると起動しない（exit 1）                                                              |
-| `~/.claude.json` | 解析できないと `-p` は exit 1。壊れたファイルを `~/.claude/backups/.claude.json.corrupted.<timestamp>` にコピー                                                                |
+| 区分             | 条件と挙動                                                                                                                                                                                                                                |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Settings Error   | user・project・local のファイルが不正な JSON か、スキーマが拒否する値を持つ。ファイル全体を読み飛ばす。対話セッションは起動時にダイアログ（Claude と直す・終了・無視して続行）                                                            |
+| Settings Warning | 不正な権限ルールや未知のフックイベントなど、個別のエントリだけが失敗。そのエントリだけ読み飛ばす                                                                                                                                          |
+| Managed          | 残りのエントリは適用し、一部のキーは fail closed。JSON オブジェクトとして読めない文書があると起動しない（exit 1）                                                                                                                         |
+| `~/.claude.json` | 解析できないと `-p` は既定で exit 1。対話セッションは終了かリセットを選ぶ。壊れたファイルを `~/.claude/backups/.claude.json.corrupted.<timestamp>` にコピー（復元は[診断](/claude-code-deep-dive/ja/settings/diagnostics/#ch27-config-backup)） |
 
-`-p` はダイアログを出しません。text 出力の実行は、2.1.299 から stderr に一覧を出します。stream-json の実行では、この一覧は出ませんでした。
+`-p` はダイアログを出しません。text 出力の実行は、2.1.299 から stderr に一覧を出します。stream-json の実行では、一覧は出ませんでした。JSON の構文エラーには行と列が付きます（2.1.326 以降）。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ cat .claude/settings.json
 {"model":"haiku","permissions":{"defaultMode":"bogusmode"}}
 $ claude -p --setting-sources project "/advisor"
-These settings files did not load, so nothing in them is
-in effect, including hooks and permission rules. Each loads
-again once the problem listed for it is fixed:
+These settings did not load, so nothing in them is in
+effect, including hooks, permission rules and sandbox
+settings, though environment variables they already set can
+stay:
   <cwd>/.claude/settings.json (permissions.defaultMode):
   Invalid value. Expected one of: "acceptEdits", "auto", …
+Fix each problem listed, then start Claude Code again. …
 
 $ cat .claude/settings.json
 {"model":"haiku","permissions":{"allow":["Bash(npm run *"]},
  "hooks":{"NotAnEvent":[]}}
 $ claude -p --setting-sources project "/advisor"
-These settings entries were skipped; the rest of each file
-is in effect:
+These settings entries were skipped; the rest of each
+source is in effect:
   <cwd>/.claude/settings.json (permissions.allow): Invalid
   permission rule "Bash(npm run *" was skipped: …
   <cwd>/.claude/settings.json (hooks.NotAnEvent): Unknown
   hook event "NotAnEvent" was ignored. …
+Fix each problem listed, then start Claude Code again. …
 ```
 
-1 例目は init の `model` が既定モデル（`claude-opus-5-5`）に戻り、ファイル全体が無視されました。2 例目は `haiku` が効き、壊れたエントリだけが除かれました。
+1 例目は init の `model` が既定モデル（`claude-opus-5-6`）に戻り、ファイル全体が無視されました。2 例目は `haiku` が効き、壊れたエントリだけが除かれました。
 
 <div class="src">
-  出典: [settings#fix-a-broken-settings-file](https://code.claude.com/docs/en/settings#fix-a-broken-settings-file) · [managed-settings#find-entries-claude-code-dropped](https://code.claude.com/docs/en/managed-settings#find-entries-claude-code-dropped) · [changelog 2.1.299](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.321
+  出典: [settings#fix-a-broken-settings-file](https://code.claude.com/docs/en/settings#fix-a-broken-settings-file) · [managed-settings#find-entries-claude-code-dropped](https://code.claude.com/docs/en/managed-settings#find-entries-claude-code-dropped) · [errors#configuration-error-in-claude-json](https://code.claude.com/docs/en/errors#configuration-error-in-claude-json) · [changelog 2.1.299, 2.1.326](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354
 </div>

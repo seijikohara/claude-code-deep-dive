@@ -44,10 +44,10 @@ Claude Code はモデルの外側でツールとコンテキストを管理す�
 | Web                    | Web 検索、ドキュメント取得                                   |
 | コードインテリジェンス | 編集後の型エラー、定義ジャンプ、参照検索（プラグインが必要） |
 
-ほかにサブエージェントの起動、ユーザーへの質問などのオーケストレーション用ツールがあります（一覧は [組み込みツール](/claude-code-deep-dive/ja/settings/tools/)）。ループ・ツール・機能は、ターミナル、Desktop、IDE、Web のどこから使っても同じです。
+ほかにサブエージェントの起動、ユーザーへの質問などのオーケストレーション用ツールがあります（一覧は [組み込みツール](/claude-code-deep-dive/ja/settings/tools/)）。ターミナル、Desktop、IDE、Web のどこから使っても、同じエンジンで動きます。
 
 <div class="src">
-  出典: [how-claude-code-works#the-agentic-loop](https://code.claude.com/docs/en/how-claude-code-works#the-agentic-loop) · [glossary#agentic-harness](https://code.claude.com/docs/en/glossary#agentic-harness) · [prompt-caching#how-the-cache-is-organized](https://code.claude.com/docs/en/prompt-caching#how-the-cache-is-organized)
+  出典: [how-claude-code-works#the-agentic-loop](https://code.claude.com/docs/en/how-claude-code-works#the-agentic-loop) · [glossary#agentic-harness](https://code.claude.com/docs/en/glossary#agentic-harness) · [platforms](https://code.claude.com/docs/en/platforms) · [prompt-caching#how-the-cache-is-organized](https://code.claude.com/docs/en/prompt-caching#how-the-cache-is-organized)
 </div>
 
 <span id="ch01-startup" />
@@ -60,15 +60,15 @@ Claude Code はモデルの外側でツールとコンテキストを管理す�
 | CLAUDE.md とスコープなしの rules | 起動時に読む各ファイルの全文                                                                            | システムプロンプトの後のユーザーメッセージとして届く。読み込み順は [メモリ](/claude-code-deep-dive/ja/fundamentals/memory/)                 |
 | auto memory                      | `MEMORY.md` の先頭 200 行または 25KB の早い方                                                           | トピックファイルは必要時に読む                                                                                                           |
 | MCP サーバー                     | ツール名とサーバーの指示だけ                                                                            | 完全なスキーマは tool search で必要時に読み込む                                                                                          |
-| Skill                            | 名前と説明の一覧。本文は呼び出し時                                                                      | 一覧の上限は `skillListingBudgetFraction`（既定 `0.01` = ウィンドウの 1%）。超えると、使用頻度の低い Skill から説明を外す。名前は残る    |
+| Skill                            | 名前と説明の一覧。本文は呼び出し時                                                                      | 一覧の上限は `skillListingBudgetFraction`（既定 `0.01` = ウィンドウの 1%）。超えると、使用頻度の低い Skill から説明を外す。名前は残る。1 件の説明は `skillListingMaxDescChars`（既定 1,536 文字）で切る |
 | 出力スタイル                     | 選んだスタイルの指示全文                                                                                | Default スタイルでは何も載らない                                                                                                         |
-| git status のスナップショット    | 現在のブランチ、main ブランチ、`git status` の出力、最近のコミット                                      | 会話の開始時に読む。`includeGitInstructions: false` で除外（組み込みのコミット・PR 指示も消える）。クラウドセッションには入らない        |
+| git status のスナップショット    | 現在のブランチ、main ブランチ、`git status` の出力、最近のコミット                                      | 会話の開始時に読む。`includeGitInstructions: false` で除外（組み込みのコミット・PR 指示も消える）。クラウドセッションには入らない。`-p` と Agent SDK でシステムプロンプトを置き換えたときや、SDK の既定のプロンプトを使うときも入らない |
 | 環境の告知                       | 作業ディレクトリ、プラットフォーム、シェル、OS バージョン。auto memory のパスはシステムプロンプトに入る | このため、キャッシュは実質「マシンとディレクトリ」単位になる（[コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/#ch06-cache-layers)） |
 
 AGENTS.md は CLAUDE.md の代わりに読まれることがあります（[メモリ](/claude-code-deep-dive/ja/fundamentals/memory/)）。サブエージェントの一覧やファイル変更の通知は、会話中に system reminder として加わります（[system reminder](/claude-code-deep-dive/ja/fundamentals/how-it-works/#ch01-reminders)）。
 
 <div class="src">
-  出典: [context-window#what-the-timeline-shows](https://code.claude.com/docs/en/context-window#what-the-timeline-shows) · [memory](https://code.claude.com/docs/en/memory) · [settings-reference#skilllistingbudgetfraction](https://code.claude.com/docs/en/settings-reference#skilllistingbudgetfraction) · [prompt-caching#cache-scope](https://code.claude.com/docs/en/prompt-caching#cache-scope) · [cli-reference#system-prompt-flags-in-resumed-conversations](https://code.claude.com/docs/en/cli-reference#system-prompt-flags-in-resumed-conversations)
+  出典: [context-window#what-the-timeline-shows](https://code.claude.com/docs/en/context-window#what-the-timeline-shows) · [memory](https://code.claude.com/docs/en/memory) · [settings-reference#skilllistingbudgetfraction](https://code.claude.com/docs/en/settings-reference#skilllistingbudgetfraction) · [#includegitinstructions](https://code.claude.com/docs/en/settings-reference#includegitinstructions) · [prompt-caching#cache-scope](https://code.claude.com/docs/en/prompt-caching#cache-scope) · [cli-reference#system-prompt-flags-in-resumed-conversations](https://code.claude.com/docs/en/cli-reference#system-prompt-flags-in-resumed-conversations)
 </div>
 
 <span id="ch01-costs" />
@@ -86,7 +86,7 @@ AGENTS.md は CLAUDE.md の代わりに読まれることがあります（[メ�
 | Hooks                  | 発火時             | 何も載らない（外部で実行）               | 0。出力を返した場合を除く      |
 
 - Skill の frontmatter に `disable-model-invocation: true` を書くと、説明もコンテキストに載りません。自分で書いていない Skill には、設定の `skillOverrides` で同じことができます。
-- サブエージェントは、自身のシステムプロンプト、`skills` に挙げた Skill の全文、CLAUDE.md と git status を持って始まります。組み込みの Explore と Plan はどちらも持たず、`omitClaudeMd` を設定したエージェントは user・project・local の CLAUDE.md を持ちません。
+- サブエージェントは、自身のシステムプロンプト、`skills` に挙げた Skill の全文、CLAUDE.md と git status を持って始まります。`skills` に挙げていない Skill も、Skill ツールで見つけて呼び出せます。組み込みの Explore と Plan はどちらも持たず、`omitClaudeMd` を設定したエージェントは user・project・local の CLAUDE.md を持ちません。
 - fork は親の会話、システムプロンプト、ツールを引き継ぎます。どちらの場合も、サブエージェントのツール呼び出しはメインのコンテキストに入らず、要約だけが返ります（詳細は [サブエージェント](/claude-code-deep-dive/ja/parallel/subagents/)）。
 
 <div class="src">
@@ -97,41 +97,44 @@ AGENTS.md は CLAUDE.md の代わりに読まれることがあります（[メ�
 
 ## `/context` の読み方
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p "/context"
 ## Context Usage
 
 **Model:** claude-haiku-5-5
-**Tokens:** 14.3k / 1m (1%)
+**Tokens:** 17.8k / 1m (2%)
 
 ### Estimated usage by category
 
 | Category | Tokens | Percentage |
 |----------|--------|------------|
-| System prompt | 3.4k | 0.3% |
-| System tools | 8.5k | 0.9% |
-| System tools (deferred) | 14.6k | 1.5% |
-| Skills | 2.3k | 0.2% |
-| Messages | 10 | 0.0% |
-| Free space | 952.7k | 95.3% |
+| System prompt | 2.7k | 0.3% |
+| System tools | 11.4k | 1.1% |
+| MCP tools (deferred) | 224 | 0.0% |
+| System tools (deferred) | 14.4k | 1.4% |
+| Skills | 2.6k | 0.3% |
+| Messages | 1.2k | 0.1% |
+| Free space | 949.2k | 94.9% |
 | Autocompact buffer | 33k | 3.3% |
 
+### MCP Tools
+…
 ### Skills
 …
 ```
 
-空のディレクトリで `--setting-sources project` と `--model haiku` を付けて実行
+空のディレクトリで `--safe-mode`、`--setting-sources project`、`--model haiku` を付けて実行
 
 - `/context [all]` は使用量を色付きのグリッドとカテゴリ別の内訳で示し、重いツールやメモリの肥大に対する提案を出します。fullscreen では項目別の内訳がたたまれ、`all` で展開します。
 - 会話がウィンドウを超えると、超過量と空きを作るコマンドを示す警告が出ます。
 - `-p` でもモデルを呼ばずに動きます（実測: `num_turns` 0、コスト 0）。
 - **分母はモデルのウィンドウではなく auto-compact window** です。`--autocompact 200k` を付けると `/ 200k` と表示されます（[コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/#ch06-window-values)）。
-- `(deferred)` の行は合計に入っていません。合計 14.3k は残りの行の和で、Free space は 1m から 14.3k と buffer 33k を引いた値です。
+- `(deferred)` の行は合計に入っていません。合計 17.8k は残りの行の和で、Free space は 1m から 17.8k と buffer 33k を引いた値です。
 - CLAUDE.md があると `Memory files` 行と、Type・Path・Tokens の表が加わります。ここに出るのは起動時に読んだファイルだけで、サブディレクトリの CLAUDE.md は出ません。
 - スラッシングが `/clear` 後も続くときは、`Messages` 行とその上の行の合計を比べます。`Messages` が最大なら大きな出力が原因、上の行の合計が大きいなら起動時の読み込みを減らします。
 
 <div class="src">
-  出典: [commands](https://code.claude.com/docs/en/commands)（`/context`） · [memory#troubleshoot-memory-issues](https://code.claude.com/docs/en/memory#troubleshoot-memory-issues) · [troubleshooting](https://code.claude.com/docs/en/troubleshooting#auto-compaction-stops-with-a-thrashing-error) · 実機確認 2.1.321
+  出典: [commands](https://code.claude.com/docs/en/commands)（`/context`） · [memory#troubleshoot-memory-issues](https://code.claude.com/docs/en/memory#troubleshoot-memory-issues) · [troubleshooting](https://code.claude.com/docs/en/troubleshooting#auto-compaction-stops-with-a-thrashing-error) · 実機確認 2.1.354
 </div>
 
 <span id="ch01-reminders" />
@@ -148,7 +151,7 @@ system reminder は、ハーネスである Claude Code が会話に差し込む
 | 使える Skill           | Skill の名前と説明                                           |
 | 使えるサブエージェント | サブエージェントの名前と説明                                 |
 | タスクリストの催促     | タスク管理ツールがあるセッションで、数ターン触れていないとき |
-| ファイル変更の通知     | 以前に読んだファイルがディスク上で変わった                   |
+| ファイル変更の通知     | Claude が以前に編集したファイルがディスク上で変わった        |
 | 帰属表示               | コミットの `Co-Authored-By` trailer と PR のフッター         |
 
 - reminder はシステムプロンプトではなく会話に入ります。そのため、SDK で独自の `systemPrompt` を渡しても多くは届きます。
@@ -175,6 +178,7 @@ system reminder は、ハーネスである Claude Code が会話に差し込む
 | タスクの催促、ファイル変更の通知、Skill 一覧              | `CLAUDE_CODE_DISABLE_ATTACHMENTS=1`。`@` メンションも展開されず平文で送られる。サブエージェント一覧と背景タスクの通知は届く                                                            |
 | `@` メンションの展開だけ                                  | `CLAUDE_CODE_DISABLE_FILE_MENTIONS=1`（v2.1.299 以降）。パスと「ファイルツールで読む」旨の注記が届く                                                                                   |
 
+- `CLAUDE_CODE_DISABLE_ATTACHMENTS`、`CLAUDE_CODE_DISABLE_FILE_MENTIONS`、`OTEL_LOG_RAW_API_BODIES` は、プロジェクト設定とローカル設定の `env` に書いても無視されます。シェルかユーザー設定で指定します。`OTEL_LOG_RAW_API_BODIES` は managed settings でも指定できます。
 - SDK のメッセージストリームには reminder が含まれません。Claude が実際に受け取った内容は、リクエストを記録して確かめます。
 - `OTEL_LOG_RAW_API_BODIES=file:<dir>` は、各リクエストの本文をディレクトリに書き出します。自分で管理するゲートウェイなら、`ANTHROPIC_BASE_URL` を本文を記録するプロキシに向けます。
 

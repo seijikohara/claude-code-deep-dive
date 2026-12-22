@@ -14,10 +14,24 @@ import { version } from "../../../../version.mjs";
 ### 対象と情報源
 
 - 対象はインストール済みの <code>{version}</code> だけです。
-- 情報源は、公式ドキュメント（code.claude.com/docs の英語版）と実機での確認結果です。
-- [実践ガイド](/claude-code-deep-dive/ja/guide/) は、Claude の開発者向け公式ドキュメントと Anthropic の発信（Anthropic Engineering の記事、Anthropic の開発者による claude.dev の記事、GitHub の anthropics リポジトリ）も参照します。Anthropic の発信からは、公式ドキュメントで裏付けが取れた推奨だけを載せます。
-- 実機確認には `--help`、ヘッドレス実行（`-p`）、起動時の init イベントを使いました。
+- 情報源は、Anthropic の公式情報と、インストール済みの `claude` を実行した結果だけです。Anthropic 以外のサイト・記事・ミラーは使いません。
 - 記憶や推測による記述はありません。
+
+| 情報源                         | 使い方                                                                                                       |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Claude Code の公式ドキュメント | code.claude.com/docs の英語版。changelog を含む。すべての章の基礎                                            |
+| Claude の開発者向けドキュメント | platform.claude.com。モデル、料金、API の仕様                                                                |
+| Anthropic の発信               | Anthropic の公式サイトと Engineering の記事、claude.dev の記事、GitHub の anthropics リポジトリ              |
+| 実機                           | `--help`、ヘッドレス実行（`-p`）、起動時の init イベントなど、インストール済みのバイナリを動かして得た出力 |
+
+[実践ガイド](/claude-code-deep-dive/ja/guide/) では、Anthropic の発信のうち、公式ドキュメントで裏付けが取れた推奨だけを載せます。
+
+### 出典と確認した版の表記
+
+- 各節の末尾に、根拠にしたページへの「出典」があります。
+- 「実機確認 2.1.x」と「実測 2.1.x」は、その版のバイナリを実行して確かめたことを示します。
+- 対象より古い版が書かれた節は、同じ手順を対象の版で繰り返せなかった節です。内容が現在の公式ドキュメントと矛盾しないことは確かめています。
+- ログの引用では、利用者の環境に固有の値（パス、ID など）を省略または置き換えています。
 
 ### 操作
 
@@ -41,5 +55,5 @@ import { version } from "../../../../version.mjs";
 :::
 
 <div class="src">
-  出典: [Claude Code docs index](https://code.claude.com/docs/llms.txt) · [changelog](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.321
+  出典: [Claude Code docs index](https://code.claude.com/docs/llms.txt) · [changelog](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354
 </div>

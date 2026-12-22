@@ -1,11 +1,11 @@
 ---
 title: "セキュリティ"
-description: "Claude Code が組み込みで持つ保護とプロンプトインジェクション対策、評価ハーネス向けの --restricted、dev container と security-guidance プラグイン、データの学習・保持と ZDR を扱います。"
+description: "Claude Code が組み込みで持つ保護とプロンプトインジェクション対策、評価ハーネス向けの --restricted、dev container と security-guidance プラグイン、データの学習・保持・送信と ZDR・HIPAA を扱います。"
 sidebar:
   order: 26
 ---
 
-Claude Code が組み込みで持つ保護とプロンプトインジェクション対策、評価ハーネス向けの `--restricted`、dev container と security-guidance プラグイン、データの学習・保持と ZDR を扱います。
+Claude Code が組み込みで持つ保護とプロンプトインジェクション対策、評価ハーネス向けの `--restricted`、dev container と security-guidance プラグイン、データの学習・保持・送信と ZDR・HIPAA を扱います。
 
 <span id="ch26-model" />
 
@@ -13,42 +13,52 @@ Claude Code が組み込みで持つ保護とプロンプトインジェクシ�
 
 ### 組み込みの保護
 
-- **作業ディレクトリ境界**: Manual mode ではファイルツールが起動ディレクトリ外を読み書きする前に確認します。境界は確認にすぎず、承認した Bash コマンドはユーザー権限の範囲に書けます。
-- **ネットワークコマンド**: `curl`・`wget` は既定で自動承認されません。
+- **開始モード**: 対話ターミナルと VS Code の組み込み開始モードは auto です。人の代わりに分類器が操作を審査します。Manual mode は読み取り専用の権限から始まり、編集やコマンドの前に確認します。
+- **作業ディレクトリ境界**: Manual mode ではファイルツールが起動ディレクトリ外を読み書きする前に確認します。境界は確認にすぎず、承認した Bash コマンドはユーザー権限の範囲に書けます。OS で絞るには [サンドボックス](/claude-code-deep-dive/ja/settings/sandbox/) を使いますが、サンドボックスもセキュリティ境界ではありません。
+- **ネットワークコマンド**: Manual mode では、`curl`・`wget` は既定で確認します。
 - **Web ページ要約**: WebFetch は多くの場合、別のモデル呼び出しの回答を Claude に渡し、生のページは渡しません。
-- **信頼確認**: 対話セッションは信頼ダイアログと `.mcp.json` 承認を出します。`-p` はどちらも出しません。
-- **インジェクション検出・フェイルクローズ**: Manual mode では解析しきれないコマンドと、どのルールにも一致しないコマンドを確認します。`Bash(git *)` のような部分一致の allow では省略されません。
-- **認証情報**: macOS は Keychain、Linux はモード `0600` のファイルに保管します。
+- **信頼確認**: 対話セッションは信頼ダイアログと `.mcp.json` 承認を出します。`-p` はどちらも出しません。ホームディレクトリでの信頼は、そのセッション限りです。
+- **インジェクション検出・フェイルクローズ**: Manual mode では解析しきれないコマンドと、どのルールにも一致しないコマンドを確認します。`Bash(git *)` のような部分一致の allow では省略されません。サンドボックスの auto-allow では、確認なしで動くことがあります。
+- **認証情報**: macOS は Keychain（書き込めないときのログインは Linux と同じ形式のファイル）、Linux はモード `0600` のファイル、Windows はユーザープロファイルのアクセス制御を継ぐファイルに保管します。
 
 ### auto mode 側の対策（[Auto mode](/claude-code-deep-dive/ja/settings/auto-mode/#ch24-decision-order)）
 
-- 分類器へのリクエストからツール結果を除き、読んだ内容が分類器を直接操作できないようにします。
+- 自前の分類器リクエストには、ユーザーのメッセージ・CLAUDE.md・ツール呼び出しを渡します。ファイル読み取りなど一部の照会は除きます。
 - サーバー側のプローブが、Claude が読む前のツール結果を走査します。
 - サブエージェントの最終報告を、親が読む前に分類器が確認します。
 
 ### MCP・クラウド・報告
 
 - Anthropic は MCP サーバーのセキュリティ監査をしません。`.mcp.json` だけでは読み込まれる全サーバーは分かりません。
-- クラウドセッションの GitHub 資格情報は VM に入りません。
 - 脆弱性は公開せず HackerOne で報告します。
+- Windows では WebDAV を有効にしないよう勧めています。権限の仕組みを通らずに、外部ホストへの要求が起きることがあるためです。
 
-保護の多くは「Manual mode では」と条件付きです。対話セッションの組み込み開始モードは auto です（[パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/#ch23-starting-mode)）。
+Anthropic ホストのクラウドセッションの保護:
+
+- コマンドとファイル編集は隔離された VM で動き、外向き通信は既定で制限されます。
+- GitHub の資格情報は VM に入りません。プロキシがサーバー側で付けます。
+- プロキシは、ブランチの削除と、タグなどブランチ以外の push を拒否します。更新できるブランチは、リポジトリの保護ルールで決まります。
+- 操作は監査用に記録され、VM は無操作が続くと回収されます。
+
+self-hosted environment のセッションでは、隔離・通信・git の資格情報の管理は組織の責任です。[Remote Control](/claude-code-deep-dive/ja/platforms/remote-control/) は手元のマシンで実行しますが、接続中のトランスクリプトは Anthropic のサーバーに保存されます。
+
+保護の多くは「Manual mode では」と条件付きです。開始モードの決まり方は [パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/#ch23-starting-mode) にあります。
 
 <div class="src">
-  出典: [security#built-in-protections](https://code.claude.com/docs/en/security#built-in-protections) · [#protect-against-prompt-injection](https://code.claude.com/docs/en/security#protect-against-prompt-injection) · [#mcp-security](https://code.claude.com/docs/en/security#mcp-security) · [#cloud-execution-security](https://code.claude.com/docs/en/security#cloud-execution-security) · [permission-modes#how-the-classifier-evaluates-actions](https://code.claude.com/docs/en/permission-modes#how-the-classifier-evaluates-actions)
+  出典: [security#built-in-protections](https://code.claude.com/docs/en/security#built-in-protections) · [#protect-against-prompt-injection](https://code.claude.com/docs/en/security#protect-against-prompt-injection) · [#mcp-security](https://code.claude.com/docs/en/security#mcp-security) · [#cloud-execution-security](https://code.claude.com/docs/en/security#cloud-execution-security) · [authentication#credential-management](https://code.claude.com/docs/en/authentication#credential-management) · [permission-modes#how-the-classifier-evaluates-actions](https://code.claude.com/docs/en/permission-modes#how-the-classifier-evaluates-actions)
 </div>
 
 <span id="ch26-restricted" />
 
-## `--restricted`: 共有マシンで評価ハーネスを動かすとき
+## `--restricted`: 評価ハーネスを動かすとき
 
 | 対象                                      | restricted mode での扱い                                                             |
 | ----------------------------------------- | ------------------------------------------------------------------------------------ |
 | コードを実行する組み込みツールと WebFetch | 削除。`--tools` で個別に名前を挙げた場合だけ残る（`default` プリセットでは戻らない） |
 | 設定ファイル                              | managed settings と `--settings` だけ読む。user・project・local は無視               |
-| MCP サーバー                              | `--strict-mcp-config` を併用するとスキップ（help の記述）                            |
-| ファイルツール                            | 作業ディレクトリ（`--add-dir` を含む）に限定                                         |
-| `bypassPermissions`                       | 拒否                                                                                 |
+| MCP サーバー・フック・プラグイン          | フラグで渡したものはコマンドを実行できる。MCP は `--strict-mcp-config` の併用で絞る  |
+| ファイルツール                            | 作業ディレクトリ（`--add-dir` を含む）と Claude Code 自身の一部のファイルに限定      |
+| `bypassPermissions`                       | 拒否（`Error: bypassPermissions not supported in restricted mode`）                  |
 | 保護パスへの書き込み                      | 分類器は承認できない。人か、設定した permission handler だけが承認できる             |
 | auto memory・subagent memory の `.md`     | 保護パスの例外から外れる                                                             |
 | クラウドセッションの作成                  | 拒否                                                                                 |
@@ -61,10 +71,10 @@ CLAUDE_CODE_RESTRICTED=1 claude -p "query"
 
 - v2.1.248 以降で使えます。`CLAUDE_CODE_RESTRICTED` は設定ファイルの `env` ブロックでは無視されます。
 - クラウドセッションを作ろうとすると `Cloud sessions cannot be created from a --restricted session: they would not enforce it.` で拒否されます。
-- 実機の `-p` では `Bash`・`Monitor`・`CronCreate`・`RemoteTrigger`・`Workflow` が消え、`Glob`・`Grep` が現れました。docs は「コードを実行するツール」という一般的な表現だけです。init の詳細は [ヘッドレス実行](/claude-code-deep-dive/ja/automation/headless/) が扱います。
+- 実機の `-p` では `Bash`・`CronCreate`・`Monitor`・`RemoteTrigger`・`WebFetch`・`Workflow` が消え、`Glob`・`Grep` が現れました。docs は「WebFetch と、コマンドやコードを実行する組み込みツール」という表現だけです。init の詳細は [ヘッドレス実行](/claude-code-deep-dive/ja/automation/headless/) が扱います。
 
 <div class="src">
-  出典: [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · [permission-modes#protected-paths](https://code.claude.com/docs/en/permission-modes#protected-paths) · [env-vars](https://code.claude.com/docs/en/env-vars) · [errors](https://code.claude.com/docs/en/errors#cloud-sessions-cannot-be-created-from-a-restricted-session) · `claude --help` · changelog 2.1.248, 2.1.290 · 実機確認 2.1.321
+  出典: [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · [permission-modes#protected-paths](https://code.claude.com/docs/en/permission-modes#protected-paths) · [env-vars](https://code.claude.com/docs/en/env-vars) · [errors](https://code.claude.com/docs/en/errors#cloud-sessions-cannot-be-created-from-a-restricted-session) · `claude --help` · changelog 2.1.248, 2.1.290 · 実機確認 2.1.354
 </div>
 
 <span id="ch26-devcontainer" />
@@ -84,9 +94,9 @@ CLAUDE_CODE_RESTRICTED=1 claude -p "query"
 - バージョンを固定するには、Dockerfile で `npm install -g @anthropic-ai/claude-code@X.Y.Z` を実行し、`containerEnv` に `DISABLE_AUTOUPDATER=1` を設定します。
 - 再ビルドで認証を失わないよう、`~/.claude` に名前付きボリュームをマウントし、`CLAUDE_CONFIG_DIR` を同じパスに設定します。
 
-* **組織ポリシー**: Dockerfile で `/etc/claude-code/managed-settings.json` へコピーできます。ただしリポジトリに書き込める人なら誰でもこの手順を消せます。回避されたくない場合は server-managed settings か MDM で配ります（[管理設定](/claude-code-deep-dive/ja/enterprise/managed-settings/)）。
+* **組織ポリシー**: Dockerfile で `/etc/claude-code/managed-settings.json` へコピーできます。ただしリポジトリに書き込める人なら誰でもこの手順を消せます。回避されたくない場合は server-managed settings で配ります（[管理設定](/claude-code-deep-dive/ja/enterprise/managed-settings/)）。
 * **通信制限**: 参照用コンテナの `init-firewall.sh` が外向き通信を許可先に絞ります。`runArgs` で `NET_ADMIN` と `NET_RAW` を付けます。
-* **確認なしの実行**: 非 root ユーザーで動くので `--dangerously-skip-permissions` を渡せます。root で起動すると CLI は拒否します。
+* **確認なしの実行**: 非 root ユーザーで動くので `--dangerously-skip-permissions` を渡せます。root で起動すると CLI は拒否します。マウントしたプロジェクトのファイルは変更でき、ホスト側にそのまま現れます。確認を減らすだけなら auto mode も使えます。
 * 参照用コンテナは「保守されたベースイメージではなく動作例」とされています。
 
 :::caution[注意]
@@ -94,7 +104,7 @@ CLAUDE_CODE_RESTRICTED=1 claude -p "query"
 :::
 
 <div class="src">
-  出典: [devcontainer](https://code.claude.com/docs/en/devcontainer)（Add Claude Code / Persist authentication / Enforce organization policy / Restrict network egress / Run without permission prompts）
+  出典: [devcontainer#add-claude-code-to-your-dev-container](https://code.claude.com/docs/en/devcontainer#add-claude-code-to-your-dev-container) · [#persist-authentication-and-settings-across-rebuilds](https://code.claude.com/docs/en/devcontainer#persist-authentication-and-settings-across-rebuilds) · [#enforce-organization-policy](https://code.claude.com/docs/en/devcontainer#enforce-organization-policy) · [#restrict-network-egress](https://code.claude.com/docs/en/devcontainer#restrict-network-egress) · [#run-without-permission-prompts](https://code.claude.com/docs/en/devcontainer#run-without-permission-prompts)
 </div>
 
 <span id="ch26-security-guidance" />
@@ -108,21 +118,23 @@ CLAUDE_CODE_RESTRICTED=1 claude -p "query"
 | 時点                   | フック                                     | 内容                                                                                                 |
 | ---------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
 | ファイル編集ごと       | `PostToolUse`（Edit・Write・NotebookEdit） | パターン照合。モデル呼び出しなし。`eval(`、`pickle`、`.innerHTML =`、`.github/workflows/` の編集など |
-| ターン終了ごと         | `Stop`（バックグラウンド）                 | そのターンの git diff を別の Claude が確認。1 ターン 30 ファイルまで                                 |
+| ターン終了ごと         | `Stop`（バックグラウンド）                 | そのターンの git diff を別の Claude が確認。1 ターン 30 ファイル、連続 3 回まで                               |
 | Claude の commit・push | `PostToolUse`（Bash を絞り込み）           | 周辺コードも読むエージェント型レビュー。1 時間あたり 20 回まで                                       |
 
 - 独自ルールは追加のみです。`.claude/claude-security-guidance.md`（合計 8 KB まで）と `.claude/security-patterns.yaml`（50 ルールまで）を置きます。
 - レビューは既定で Opus です。`SECURITY_REVIEW_MODEL` と `SG_AGENTIC_MODEL` で変えられます。
+- ターン終了時と commit のレビューには git リポジトリが必要です。編集ごとの照合はどこでも動きます。
 - Python 3.7 以降が必要です。commit レビューと、サードパーティプロバイダでのモデルレビューは 3.10 以降が必要です。
-- 層ごとに `ENABLE_PATTERN_RULES=0`・`ENABLE_STOP_REVIEW=0`・`ENABLE_COMMIT_REVIEW=0` で止められます。全体は `SECURITY_GUIDANCE_DISABLE=1` です。
-- 全プランで使えます。クラウドセッションは user やリポジトリの設定からはプラグインを読み込みません。
+- 層ごとに `ENABLE_PATTERN_RULES=0`・`ENABLE_STOP_REVIEW=0`・`ENABLE_COMMIT_REVIEW=0` で止められます。モデルを使うレビューをまとめて止めるのは `ENABLE_CODE_SECURITY_REVIEW=0`、全体は `SECURITY_GUIDANCE_DISABLE=1` です。
+- 全プランで使えます。モデルを使うレビューは利用量に数えます。クラウドセッションは user 設定のプラグインを読み込みません。
+- 既存のコード全体を調べるには Claude Security プラグイン、現在のブランチの変更だけなら `/security-review` を使います（[コードレビュー](/claude-code-deep-dive/ja/automation/code-review/#ch47-security)）。
 
 :::note[補足]
 どの層も書き込みや commit を**止めません**。指摘は Claude への指示として届くだけです。確実に止めるには、編集をブロックするフックと組み合わせます。
 :::
 
 <div class="src">
-  出典: [security-guidance](https://code.claude.com/docs/en/security-guidance)（What the plugin checks / Add your own rules / Usage cost / Disable or uninstall）
+  出典: [security-guidance#prerequisites](https://code.claude.com/docs/en/security-guidance#prerequisites) · [#what-the-plugin-checks](https://code.claude.com/docs/en/security-guidance#what-the-plugin-checks) · [#add-your-own-rules](https://code.claude.com/docs/en/security-guidance#add-your-own-rules) · [#usage-cost](https://code.claude.com/docs/en/security-guidance#usage-cost) · [#disable-or-uninstall](https://code.claude.com/docs/en/security-guidance#disable-or-uninstall)
 </div>
 
 <span id="ch26-data" />
@@ -134,19 +146,42 @@ CLAUDE_CODE_RESTRICTED=1 claude -p "query"
 | 学習 | 設定がオンなら学習に使う                | 使わない。Development Partner Program などで提供を選んだ場合を除く |
 | 保持 | オン 5 年、オフ 30 日                   | 標準 30 日。ZDR は資格のある Enterprise のみ                       |
 
-- `/feedback`・`/bug`・`/share` で送ったトランスクリプトは 5 年保持されます。
-- ローカルのトランスクリプトは `~/.claude/projects/` に平文で 30 日保存されます。期間は `cleanupPeriodDays` で変えます。
-- Bedrock・Agent Platform・Foundry・Claude Platform on AWS では、メトリクス・エラー報告・`/feedback` が既定で無効です。WebFetch のドメイン安全確認はプロバイダによらず、ホスト名だけを `api.anthropic.com` に送ります（`skipWebFetchPreflight` で無効化）。
+- `/feedback`・`/bug`・`/share` で送ったトランスクリプトは 5 年保持されます。`DISABLE_FEEDBACK_COMMAND=1` で止めます。
+- セッションの評価アンケートが記録するのは評価だけです。続く質問でトランスクリプトの共有に **Yes** を選ぶと、内容が送られて最長 6 か月保持されます。`CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1` で止めます。
+- ローカルのトランスクリプトは `~/.claude/projects/` に平文で 30 日保存されます。期間は `cleanupPeriodDays` で変えます。Desktop と Cowork のセッションは、既定で期限の対象外です。
+- Anthropic 側のセッションの写しは、claude.ai の **Settings** で **Delete sessions stored by Anthropic** を検索して消します。
+
+### Claude Code が送るもの
+
+| 送信                   | 直結の既定                                                    | 止め方                              |
+| ---------------------- | ------------------------------------------------------------- | ----------------------------------- |
+| メトリクス             | オン。コード・プロンプト・パスは含まない                      | `DISABLE_TELEMETRY=1`               |
+| エラー報告             | Pro・Max・Ultra のサインインだけオン（ZDR・HIPAA 組織を除く） | `DISABLE_ERROR_REPORTING=1`         |
+| WebFetch の安全確認    | オン。ホスト名だけを `api.anthropic.com` に送る               | 設定の `skipWebFetchPreflight: true` |
+| 必須でない通信の全体   | —                                                             | `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` |
+
+- Bedrock・Agent Platform・Foundry・Claude Platform on AWS では、メトリクス・エラー報告・`/feedback` が既定で無効です。アンケートと WebFetch の安全確認はプロバイダによらず動きます。
+- `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` は WebFetch の安全確認を止めません。`DISABLE_TELEMETRY` と同じく feature flag の取得も止めるので、Remote Control などが使えなくなることがあります。
 - テレメトリの無効化は [監視・コスト・分析](/claude-code-deep-dive/ja/enterprise/monitoring-costs/) が扱います。
 
 ### Zero Data Retention（ZDR）
 
 - Claude for Enterprise の資格を満たすアカウント向けです。標準プランには含まれず、管理画面からは有効にできません。アカウントチームに依頼し、組織ごとに有効化します。
 - 対象は Anthropic 直接プラットフォームでの Claude Code の推論です。ZDR 組織へのログインを強制するには、managed の `forceLoginMethod` と `forceLoginOrgUUID` を使います。
-- 無効になる機能: クラウドセッション（Desktop から開始したものを含む）、Chat と Cowork の統合、Claude Tag、Artifacts、`/feedback`・`/bug`・`/share`、Remote Control。
-- Fable モデルは既定でデータ保持が必要です。ZDR 下では `best` エイリアスは Opus に解決します。
+- 無効になる機能: クラウドセッション（Desktop から開始したものを含む）、Chat と Cowork の統合、Claude Tag、Claude Code の Artifacts、`/feedback`・`/bug`・`/share`、Remote Control。Claude Code からの Claude in Chrome と、貢献度のメトリクスも使えません。
+- 既定モデルの Opus 5.6 と、Fable 5・5.1・5.2 は、既定でデータ保持が必要です。Opus 5.6 は、ZDR での利用資格を Anthropic が確認した組織だけが使えます。
+- `In order to access this model, your organization or workspace must have data retention enabled.` と出たら、`/model claude-opus-5-5` で Opus 5.5 に切り替えます。Opus 5.5 に固定するには `ANTHROPIC_DEFAULT_OPUS_MODEL` を設定します（changelog 2.1.354）。
 - ポリシー違反とされたセッションは、ZDR でも最長 2 年保持されることがあります。
 
+### HIPAA
+
+- HIPAA 構成を適用した Claude Enterprise の組織は、ZDR なしで、CLI と Desktop の Code タブのローカルセッションを BAA（事業提携者契約）の対象にできます。
+- 構成が効くのは、Claude Enterprise アカウントでサインインし、Claude API に直結するセッションだけです。
+- ZDR の組織に統合版の構成を適用すると、Claude Code の ZDR は終わります。元に戻せません。
+- 統合版の構成では、Owner が有効にした後のクラウドセッション・クラウドの定期タスク・Remote Control も対象です。以前のローカル専用の構成では使えません。
+- VS Code と JetBrains の拡張は動きますが、BAA の対象外です。
+- 適用後は、30 日（設定した期間があればその日数）使っていないローカルの作業が消えることがあります。docs は適用前のバックアップを勧めています。
+
 <div class="src">
-  出典: [data-usage#data-training-policy](https://code.claude.com/docs/en/data-usage#data-training-policy) · [#data-retention](https://code.claude.com/docs/en/data-usage#data-retention) · [#default-behaviors-by-api-provider](https://code.claude.com/docs/en/data-usage#default-behaviors-by-api-provider) · [zero-data-retention](https://code.claude.com/docs/en/zero-data-retention)
+  出典: [data-usage#data-training-policy](https://code.claude.com/docs/en/data-usage#data-training-policy) · [#data-retention](https://code.claude.com/docs/en/data-usage#data-retention) · [#default-behaviors-by-api-provider](https://code.claude.com/docs/en/data-usage#default-behaviors-by-api-provider) · [#telemetry-services](https://code.claude.com/docs/en/data-usage#telemetry-services) · [zero-data-retention#features-disabled-under-zdr](https://code.claude.com/docs/en/zero-data-retention#features-disabled-under-zdr) · [#model-availability-under-zdr](https://code.claude.com/docs/en/zero-data-retention#model-availability-under-zdr) · [hipaa-setup](https://code.claude.com/docs/en/hipaa-setup) · changelog 2.1.354
 </div>

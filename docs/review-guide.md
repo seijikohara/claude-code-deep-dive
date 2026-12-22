@@ -9,7 +9,7 @@ Every chapter passes a fact review before the site is published. The reviewer di
 - The research root `$CCDD_RESEARCH`:
   - `docs/*.md`: the docs mirror. The public URL is `https://code.claude.com/docs/en/<page>`.
   - `docs/changelog.md`
-  - `raw/**`, `lab/**`, `machine.md`: observed output from 2.1.321.
+  - `raw/**`, `lab/**`, `machine.md`: observed output from 2.1.354.
 - The research notes (`notes/*.md`) are model-written. Never accept a fact because a note says it.
 
 ## What to check in every section

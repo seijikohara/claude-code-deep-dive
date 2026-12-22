@@ -1,11 +1,11 @@
 ---
 title: "マーケットプレイス"
-description: "プラグインのカタログである marketplace.json と、その配布・管理の仕組みです。この章では、ファイルの書式、プラグインソースとマーケットプレイスソース、ホスティングとリリース、組織による登録と制限、シードと信頼モデルを扱います。"
+description: "プラグインのカタログである marketplace.json と、その配布・管理の仕組みです。この章では、ファイルの書式、プラグインソースとマーケットプレイスソース、ホスティングとリリース、組織による登録と制限、シードと信頼モデル、Anthropic のマーケットプレイスを扱います。"
 sidebar:
   order: 32
 ---
 
-プラグインのカタログである `marketplace.json` と、その配布・管理の仕組みです。この章では、ファイルの書式、プラグインソースとマーケットプレイスソース、ホスティングとリリース、組織による登録と制限、シードと信頼モデルを扱います。
+プラグインのカタログである `marketplace.json` と、その配布・管理の仕組みです。この章では、ファイルの書式、プラグインソースとマーケットプレイスソース、ホスティングとリリース、組織による登録と制限、シードと信頼モデル、Anthropic のマーケットプレイスを扱います。
 
 <span id="ch32-file" />
 
@@ -38,21 +38,22 @@ sidebar:
 | `plugins`（必須）                     | エントリごとに検証。1 つが不正でも全体は落ちない          |
 | `description`・`version`              | `metadata.` の下にも書ける。説明が無いと validate が警告  |
 | `metadata.pluginRoot`                 | bare 名のソースを解決するディレクトリ（v2.1.239 以降）    |
-| `forceRemoveDeletedPlugins`           | `true` なら、消したエントリを利用者側でもアンインストール |
+| `forceRemoveDeletedPlugins`           | `true` なら、消したエントリを利用者側でもアンインストール。既定以外の `path` で追加した利用者は対象外（v2.1.348 以降） |
 | `allowCrossMarketplaceDependenciesOn` | 依存として入れてよい他の marketplace 名                   |
 | `renames`                             | 旧名から新名（削除は `null`）への対応                     |
 
 未知のキーは読み込み時に無視され、validate が警告します。
 
 <div class="src">
-  出典: [plugins/create-marketplace#create-a-marketplace](https://code.claude.com/docs/en/plugins/create-marketplace#create-a-marketplace) · [plugins/marketplace-reference#marketplace-file](https://code.claude.com/docs/en/plugins/marketplace-reference#marketplace-file) · [#top-level-fields](https://code.claude.com/docs/en/plugins/marketplace-reference#top-level-fields)
+  出典: [plugins/create-marketplace#create-a-marketplace](https://code.claude.com/docs/en/plugins/create-marketplace#create-a-marketplace) · [plugins/marketplace-reference#marketplace-file](https://code.claude.com/docs/en/plugins/marketplace-reference#marketplace-file) · [#top-level-fields](https://code.claude.com/docs/en/plugins/marketplace-reference#top-level-fields) · [plugins/host-marketplace#uninstall-removed-plugins-from-users-machines](https://code.claude.com/docs/en/plugins/host-marketplace#uninstall-removed-plugins-from-users-machines)
 </div>
 
 <span id="ch32-entries" />
 
 ## `marketplace.json`: エントリ・strict モード・予約名
 
-- エントリの必須は `name` と `source` です。他に `description`、`version`、`category`、`tags`、`strict`、`relevance`、`dependencies`、`defaultEnabled`、`displayName`、`metadata`、`headers`、`headersHelper` と、`plugin.json` のフィールドを書けます。
+- エントリの必須は `name` と `source` です。他に `description`、`version`、`category`、`tags`、`strict`、`relevance`、`dependencies`、`engines`（v2.1.323 以降）、`defaultEnabled`、`displayName`、`metadata`、`headers`・`headersHelper`（v2.1.238 以降）と、ディレクトリ掲載用を除く `plugin.json` のフィールドを書けます。
+- `engines` のあるエントリが 1 つでもあると、v2.0.15〜v2.1.75 は `marketplace.json` 全体を拒否します。
 - `version` は `plugin.json` が優先し、validate が警告します。`defaultEnabled` と表示用フィールドはエントリが優先します。
 - `headersHelper` を書くエントリは `"strict": false` が必須です。
 - エントリの `hooks` はインラインのオブジェクトだけが動きます。パスや配列は `not yet supported in a marketplace entry` になります。
@@ -65,10 +66,10 @@ sidebar:
 
 ### 使えない marketplace 名
 
-- 公式名 14 個（`claude-plugins-official` など）、コミュニティ名（`claude-community`・`claude-plugins-community`・`healthcare`）、ディレクトリ名 2 個。`github.com/anthropics/` 由来の場合だけ使えます。
+- 公式名（`claude-plugins-official`・`agent-skills`・`first-party-plugins` など）、コミュニティ名（`claude-community`・`claude-plugins-community`・`healthcare`）、ディレクトリ名（`anthropic-plugin-directory`・`claude-plugin-directory`）。`github.com/anthropics/` 由来の場合だけ使えます。
 - 公式に見える名前と非 ASCII 文字（`Marketplace name impersonates an official Anthropic/Claude marketplace`）、記号違いの表記（`claude.code.plugins` など。v2.1.280 以降）。
 - `inline`・`builtin`・`skills-dir`・`synced`・`claude-plugin-test`。
-- `npm`・`pip`・`uv`・`cargo`・`github`・`gh`（大小文字を問わない。v2.1.275 以降）、`toString` などの JS のメンバー名（v2.1.296 以降）。
+- `toString`・`constructor` などの JavaScript のオブジェクトが持つメンバー名（v2.1.296 以降）。
 - `claudeai-` で始まる名前と、登録済みの GitHub marketplace のダウンロード用フォルダ名 `<owner>-<repo>`（v2.1.290 以降）。
 
 <div class="src">
@@ -81,7 +82,7 @@ sidebar:
 
 | 種類         | フィールド                       | 要点                                                                                                   |
 | ------------ | -------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| 相対パス     | 文字列                           | ルート基準で `./` 始まり（`pluginRoot` 下の bare 名も可）。`url` ソースの marketplace では解決できない |
+| 相対パス     | 文字列                           | ルート基準で `./` 始まり（`"."` と `pluginRoot` 下の bare 名も可）。`url` ソースの marketplace では解決できない |
 | `github`     | `repo`・`ref`・`sha`             | `owner/repo` 形式                                                                                      |
 | `url`        | `url`・`ref`・`sha`              | 任意の git URL（`https://`・`http://`・`file://`・`git@`）。`.git` は不要                              |
 | `git-subdir` | `url`・`path`・`ref`・`sha`      | サブディレクトリだけを sparse checkout と partial clone で取得                                         |
@@ -90,13 +91,15 @@ sidebar:
 | `command`    | `command`・`timeout`・`mode`     | 利用者の端末で実行し、出力したディレクトリを使う（v2.1.229 以降）                                      |
 
 - `sha` は小文字 40 文字です。`ref` と両方あれば `sha` を checkout します。
+- marketplace の clone では、プラグインのファイルを含む git submodule だけを取得します（v2.1.295 以降）。
 - `archive` は 256 MiB・120 秒・リダイレクト 5 回までです。展開後は 10 万エントリ、1 ファイル 512 MiB、合計 1 GiB、圧縮率 50 倍が上限です。
 
-* `command` は絶対パスを 1 行出力し、`timeout`（1〜600 秒、既定 60）以内に exit 0 します。利用者が承認したコマンドだけを、セッションごとに再実行します。
+* `command` は絶対パスを 1 行出力し、`timeout`（1〜600 秒、既定 60）以内に exit 0 します。インストールと更新の前に利用者へ承認を求め、その後はセッションごとに再実行します。公式か、ユーザー設定・`--settings`・managed で宣言したマーケットプレイスの `/plugin install <plugin>@<marketplace>` と、git アドレスの指定は、確認なしで実行して後から表示します（v2.1.339 以降）。
 * `mode` は `copy`（既定。256 MiB・2 万エントリまで）か `link`（Windows 不可）です。
+* managed の `disableCommandPluginSources` で `command` ソースを止められます。未設定なら `allowManagedHooksOnly` の値に従います。
 
 <div class="src">
-  出典: [plugins/marketplace-reference#plugin-sources](https://code.claude.com/docs/en/plugins/marketplace-reference#plugin-sources) · [#command-plugin-source](https://code.claude.com/docs/en/plugins/marketplace-reference#command-plugin-source) · [plugins/host-marketplace#stay-within-the-download-limits-for-hosted-files](https://code.claude.com/docs/en/plugins/host-marketplace#stay-within-the-download-limits-for-hosted-files)
+  出典: [plugins/marketplace-reference#plugin-sources](https://code.claude.com/docs/en/plugins/marketplace-reference#plugin-sources) · [#command-plugin-source](https://code.claude.com/docs/en/plugins/marketplace-reference#command-plugin-source) · [plugins/host-marketplace#stay-within-the-download-limits-for-hosted-files](https://code.claude.com/docs/en/plugins/host-marketplace#stay-within-the-download-limits-for-hosted-files) · [#how-users-accept-a-headershelper-command](https://code.claude.com/docs/en/plugins/host-marketplace#how-users-accept-a-headershelper-command)
 </div>
 
 <span id="ch32-marketplace-sources" />
@@ -112,12 +115,12 @@ sidebar:
 | `./`・`../`・`/`・`~/` のディレクトリ                                          | `directory`                            |
 | 同じ形式の `.json` ファイル                                                    | `file`                                 |
 
-- フラグは `--scope`（`-s` は無い。既定 user）、`--sparse <paths...>`、`--claudeai`、`--json` です。
-- `list`（`--json`）、`update [name]`（名前なしで全部。`--json` は名前が必要）、`remove`（`rm`）があります。最後のスコープから外すと、そこから入れたプラグインを全部アンインストールし、オプション・秘密・データも消します。
+- フラグは `--scope`（`-s` は無い。既定 user）、`--sparse <paths...>`、`--claudeai`（v2.1.273 以降）、`--json`（v2.1.287 以降）です。
+- `list`（`--json`）、`update [name]`（名前なしで全部。`--json` は名前が必要）、`remove`（`rm`）があります。`remove` は `--scope` を省くと全スコープから外します。最後のスコープから外すと、そこから入れたプラグインを全部アンインストールし、オプション・秘密・データも消します。
 
 | 種類                | フィールドと注意                                                       |
 | ------------------- | ---------------------------------------------------------------------- |
-| `github`・`git`     | `ref`、`path`（既定 `.claude-plugin/marketplace.json`）、`sparsePaths` |
+| `github`・`git`     | `ref`（v2.1.324 以降は完全なコミット SHA も可）、`path`（既定 `.claude-plugin/marketplace.json`）、`sparsePaths` |
 | `url`               | `url`・`headers`・`headersHelper`。5 MiB・10 秒まで                    |
 | `file`・`directory` | `path`。その場で読み、コピーしない                                     |
 | `settings`          | `name`・`plugins`・`owner` の埋め込みカタログ。相対パスは不可          |
@@ -140,6 +143,7 @@ sidebar:
 - **版を固定する**: エントリの `ref`・`sha`、追加時の `#<ref>`、`<plugin>--v<version>` タグを使います。
 - **チャネル**: Claude Code にチャネルの概念はありません。別の `name` を持つ 2 つの marketplace（例 `stable-tools` と `latest-tools`）で別の ref を指します。
 - **自動更新**: 自作の marketplace は既定で無効です。`marketplace.json` に有効化のフィールドはなく、利用者か管理者が有効にします。
+- **エントリの編集**: サードパーティの marketplace では、エントリの変更の多くは、新しい版か再インストールで利用者に届きます（2.1.340 以降）。
 
 ```json title="marketplace.json"
 {
@@ -160,7 +164,7 @@ sidebar:
 - Anthropic のディレクトリ（claude.ai）経由の掲載は別経路で、Claude Code には `@synced` として届きます。
 
 <div class="src">
-  出典: [plugins/host-marketplace#host-your-marketplace](https://code.claude.com/docs/en/plugins/host-marketplace#host-your-marketplace) · [#keep-users-up-to-date](https://code.claude.com/docs/en/plugins/host-marketplace#keep-users-up-to-date) · [#run-release-channels](https://code.claude.com/docs/en/plugins/host-marketplace#run-release-channels) · [#rename-or-remove-a-plugin](https://code.claude.com/docs/en/plugins/host-marketplace#rename-or-remove-a-plugin) · [plugins/publish](https://code.claude.com/docs/en/plugins/publish)
+  出典: [plugins/host-marketplace#host-your-marketplace](https://code.claude.com/docs/en/plugins/host-marketplace#host-your-marketplace) · [#keep-users-up-to-date](https://code.claude.com/docs/en/plugins/host-marketplace#keep-users-up-to-date) · [#run-release-channels](https://code.claude.com/docs/en/plugins/host-marketplace#run-release-channels) · [#rename-or-remove-a-plugin](https://code.claude.com/docs/en/plugins/host-marketplace#rename-or-remove-a-plugin) · [plugins/publish](https://code.claude.com/docs/en/plugins/publish) · changelog 2.1.340
 </div>
 
 <span id="ch32-org" />
@@ -183,21 +187,29 @@ sidebar:
 ```
 
 - managed で `true` にしたプラグインは、次のセッション開始時にインストールされ、利用者は無効化できません。`false` は全スコープで禁止し、一覧から隠します。
-- managed の `autoUpdate` があると、利用者の `/plugin` のトグルは拒否されます。
+- 公式マーケットプレイスは、そのプラグインを 1 つでも `true` にすれば登録されます。`extraKnownMarketplaces` への記載は不要です。
+- managed の `autoUpdate` があると、利用者の `/plugin` のトグルは拒否されます。changelog 2.1.331 は、2026 年 11 月 30 日以降のリリースで managed の `extraKnownMarketplaces` の自動更新を既定で有効にすると予告しています。止めるなら `"autoUpdate": false` を明示します。
+- 全体の自動更新は、managed の `env` の `DISABLE_AUTOUPDATER` で止めます。Claude Code 本体の更新も止まります。`command` ソースは対象外です。
 - `-p` と CI ではインストールが裏で走ります。`CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1` で最初のクエリ前に待ちます。
 
-* リポジトリの `.claude/settings.json` に書いた `extraKnownMarketplaces` は、そのフォルダの workspace trust を受け入れた後にだけ効きます。`-p` では、対話で信頼済みのフォルダに限ります。
-* 別名は `additionalMarketplaces`（v2.1.232 以降）です。配布経路は [管理設定](/claude-code-deep-dive/ja/enterprise/managed-settings/) で扱います。
+* リポジトリの `.claude/settings.json` に書いた `extraKnownMarketplaces` は、そのフォルダの workspace trust を受け入れた後にだけ効きます。`-p` では、対話で信頼済みのフォルダか、`~/.claude.json` で `hasTrustDialogAccepted` を設定したフォルダに限ります。
+* 別名は、`extraKnownMarketplaces` が `additionalMarketplaces`、`strictKnownMarketplaces` が `allowedMarketplaces` です（v2.1.232 以降）。配布経路は [管理設定](/claude-code-deep-dive/ja/enterprise/managed-settings/) で扱います。
 
 :::note[補足]
 2.1.321 で managed の `extraKnownMarketplaces` が次のように変わりました。
 
 - 宣言した名前を別のソースから追加できない。他から入ったエントリは隠され、そのプラグインは宣言側から入れ直される。
-- 宣言外のソースの同名を置き換えると、データは `cleanupPeriodDays` の間、オプションと秘密は `claude plugin restore-set-aside <plugin>` まで退避される（`--discard` で破棄）。
+- 宣言外のソースの同名を置き換えると、データは `cleanupPeriodDays` の間、オプションと秘密は `claude plugin restore-set-aside <plugin>@<marketplace>` まで退避される（`--discard` で破棄）。
   :::
 
+### 利用者のプラグインを移す・説明を加える
+
+- `pluginRedirects`（managed）は、利用者のプラグインを、組織が管理するマーケットプレイスの審査済みの写しへ移します。有効・無効の状態と、秘密でないオプションは引き継ぎます。2.1.352 で追加されました。
+- `pluginTrustMessage`（managed）は、インストール前の警告に組織の文を加えます。
+- `syncClaudeAiPlugins: false`（managed）は、ターミナルで claude.ai からの同期を止めます（[同期](/claude-code-deep-dive/ja/extensions/plugins/#ch31-synced)）。
+
 <div class="src">
-  出典: [plugins/org#require-a-marketplace-and-its-plugins](https://code.claude.com/docs/en/plugins/org#require-a-marketplace-and-its-plugins) · [#require-plugins-per-repository](https://code.claude.com/docs/en/plugins/org#require-plugins-per-repository) · [#set-update-policy](https://code.claude.com/docs/en/plugins/org#set-update-policy) · changelog 2.1.321（`restore-set-aside` はリファレンス未掲載）· 実機確認 2.1.321（`--help`）
+  出典: [plugins/org#require-a-marketplace-and-its-plugins](https://code.claude.com/docs/en/plugins/org#require-a-marketplace-and-its-plugins) · [#require-plugins-per-repository](https://code.claude.com/docs/en/plugins/org#require-plugins-per-repository) · [#set-update-policy](https://code.claude.com/docs/en/plugins/org#set-update-policy) · [#control-matrix](https://code.claude.com/docs/en/plugins/org#control-matrix) · [plugins/cli-reference#plugin-restore-set-aside](https://code.claude.com/docs/en/plugins/cli-reference#plugin-restore-set-aside) · changelog 2.1.321, 2.1.331, 2.1.352（`pluginRedirects` はリファレンス未掲載）· 実機確認 2.1.354（`--help`）
 </div>
 
 <span id="ch32-lockdown" />
@@ -229,10 +241,43 @@ sidebar:
 
 - **許可リスト**は `repo`・`url`・`ref`・`path` の完全一致で、`owner/*`・`hostPattern`・`pathPattern` も使えます。`[]` は公式も閉じます。
 - **拒否リスト**は先に評価され、git URL を正規化して照合します。
-- `skills-dir` の無い許可リストは skills-dir プラグインも止めます。
-- **シード**: ビルド時に `CLAUDE_CODE_PLUGIN_CACHE_DIR` で入れ、実行時に `CLAUDE_CODE_PLUGIN_SEED_DIR` で指します。読み取り専用です。
+- `skills-dir` の無い許可リストと、`skills-dir` を書いた拒否リストは、skills-dir プラグインも止めます。
+- claude.ai のマーケットプレイスは、`claude.ai` に一致する `hostPattern` で許可・拒否します（v2.1.273 以降）。`[]` でも `@synced` のプラグインは止まりません。
+- サーバー管理の設定に書いた 2 つのリストは、claude.ai でマーケットプレイスを追加するときにも検査されます。
+- **シード**: ビルド時に `CLAUDE_CODE_PLUGIN_CACHE_DIR` で入れ、実行時に `CLAUDE_CODE_PLUGIN_SEED_DIR` で指します。複数のパスは `:`（Windows は `;`）で区切ります。読み取り専用で、読み込むには `enabledPlugins` も必要です。
 - **信頼**: 公式名は `github.com/anthropics/` 由来に限ります。フック・モニター・サーバーのプロセスはサンドボックス外で動き、MCP ツールの呼び出しと `bin/` の実行には権限ルールが効きます。
 
 <div class="src">
   出典: [plugins/org#allow-the-official-marketplace-and-your-own](https://code.claude.com/docs/en/plugins/org#allow-the-official-marketplace-and-your-own) · [#restrict-what-users-can-install](https://code.claude.com/docs/en/plugins/org#restrict-what-users-can-install) · [#seed-containers-and-ci](https://code.claude.com/docs/en/plugins/org#seed-containers-and-ci) · [plugins/security](https://code.claude.com/docs/en/plugins/security)
+</div>
+
+<span id="ch32-anthropic" />
+
+## Anthropic のマーケットプレイスと非推奨になったもの
+
+| 名前                      | リポジトリ                               | 状態                                              |
+| ------------------------- | ---------------------------------------- | ------------------------------------------------- |
+| `claude-plugins-official` | `anthropics/claude-plugins-official`     | 公式。対話ターミナルの初回起動で自動的に追加      |
+| 分野別                    | `anthropics/skills`、`anthropics/knowledge-work-plugins` など | `/plugin marketplace add <owner>/<repo>` で追加 |
+| `claude-community`        | `anthropics/claude-plugins-community`    | 非推奨。入れたプラグインは読み込まれなくなり得る  |
+| `claude-code-plugins`     | `anthropics/claude-code`                 | 非推奨。更新は `claude-plugins-official` から届く |
+
+- 公式の自動追加は `CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL=1` で止まります。
+- 公式の掲載プラグインの多くは、Anthropic 以外の提供元が作ったものです。サードパーティのマーケットプレイスを Anthropic は審査しません。
+
+`claude-community` のプラグインは、次の手順で claude.ai 側の写しに移します。
+
+1. [claude.ai/plugins](https://claude.ai/plugins) でアカウントに追加し、Claude Code を起動し直す
+2. `claude plugin list` の `Synced from claude.ai` に `<plugin>@synced` が出ることを確かめる
+3. `claude plugin disable <plugin>@claude-community` で元のプラグインを止める
+
+claude.ai でサインインしない場合は、公式か作者のマーケットプレイスから入れ直します。
+
+`claude-code-plugins` で対応が必要なのは次の 2 つです。
+
+- `ralph-wiggum` は `ralph-loop` に変わりました。`claude plugin install ralph-loop@claude-plugins-official` で入れます。
+- `claude-opus-4-5-migration` は廃止されました。`claude plugin uninstall claude-opus-4-5-migration@claude-code-plugins` で消します。
+
+<div class="src">
+  出典: [plugins/anthropic-marketplaces](https://code.claude.com/docs/en/plugins/anthropic-marketplaces) · [#deprecated-claude-community-marketplace](https://code.claude.com/docs/en/plugins/anthropic-marketplaces#deprecated-claude-community-marketplace) · [#deprecated-claude-code-plugins-marketplace](https://code.claude.com/docs/en/plugins/anthropic-marketplaces#deprecated-claude-code-plugins-marketplace)
 </div>

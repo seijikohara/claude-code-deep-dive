@@ -15,26 +15,27 @@ sidebar:
 - stdout が TTY でない場合も、`-p` なしで非対話モードになります（`--help`）。
 - 標準入力はプロンプトの文脈として読み込まれます。パイプ入力の上限は 10MB で、超えると非ゼロで終了します。
 - ワークスペースの信頼ダイアログは出ません。検証に失敗した設定ファイルは、エラーを出さずに無視されます（`--help`）。
-- `--bare` がない場合、未信頼のフォルダでも、プロジェクトの `.claude/settings.json` のフックと `.mcp.json` のサーバーが動きます。サーバーごとの承認もありません。
+- `--bare` がない場合、未信頼のフォルダでも、プロジェクトの `.claude/settings.json` のフックと `.mcp.json` のサーバーが動きます。サーバーごとの承認もありません。リポジトリが実行できるものを絞る方法は [permissions#what-runs-before-you-trust-a-folder](https://code.claude.com/docs/en/permissions#what-runs-before-you-trust-a-folder) にあります。
 - `--bg` と、タスク文付きの `--cloud` はエラーで拒否されます。セッション ID 付きの `--cloud` は、そのクラウドセッションにメッセージを積んで終了します（[クラウドセッション](/claude-code-deep-dive/ja/platforms/cloud/)）。
 
 ### `-p` でのスラッシュコマンド
 
-- ユーザーが呼び出す skill とカスタムコマンドは使えます。プロンプトに `/skill-name` を含めます。
-- `/login` など、端末 UI 専用の組み込みコマンドは使えません。
+- ユーザーが呼び出す skill とカスタムコマンドは使えます。プロンプトを `/skill-name` で始めます。
+- `/login` など、端末 UI 専用の組み込みコマンドは使えません。MCP サーバーが提供する skill も使えません。
+- `/mcp` は、引数なしでサーバーの状態の要約を文字列で返します。
 - `/model`・`/effort`・`/fast`・`/color`・`/rename` は、`/model sonnet` のように値を引数で受け取ります。
-- 設定の変更は `/config thinking=false` の形です。`/output-style` は v2.1.269 以降です。実測の一覧は [セッション](/claude-code-deep-dive/ja/fundamentals/sessions/) と [スラッシュコマンド完全ガイド](/claude-code-deep-dive/ja/operation/commands/) です。
+- 設定の変更は `/config verbose=true` の形です。`/output-style` は v2.1.269 以降です。実測の一覧は [セッション](/claude-code-deep-dive/ja/fundamentals/sessions/) と [スラッシュコマンド完全ガイド](/claude-code-deep-dive/ja/operation/commands/) です。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 Warning: no stdin data received in 3s, proceeding
 without it. If piping from a slow command, redirect
 stdin explicitly: < /dev/null to skip, or wait longer.
 ```
 
-stdin にデータが 3 秒届かないと、この警告を出して先に進みます。CI では `< /dev/null` を付けます。
+stdin にデータが 3 秒届かないと、この警告を出して先に進みます。CI では `< /dev/null` を付けます。stdin を読めない場合も、stderr に警告を出して続けます。
 
 <div class="src">
-  出典: [headless#basic-usage](https://code.claude.com/docs/en/headless#basic-usage) · [#pipe-data-through-claude](https://code.claude.com/docs/en/headless#pipe-data-through-claude) · [#create-a-commit](https://code.claude.com/docs/en/headless#create-a-commit) · 実機確認 2.1.321
+  出典: [headless#basic-usage](https://code.claude.com/docs/en/headless#basic-usage) · [#pipe-data-through-claude](https://code.claude.com/docs/en/headless#pipe-data-through-claude) · [#create-a-commit](https://code.claude.com/docs/en/headless#create-a-commit) · 実機確認 2.1.354
 </div>
 
 <span id="ch44-flags-1" />
@@ -46,18 +47,18 @@ stdin にデータが 3 秒届かないと、この警告を出して先に進�
 | `--output-format`            | `text`（既定）・`json`・`stream-json`                                      | print モード                    | あり     |
 | `--input-format`             | `text`・`stream-json`                                                      | print モード                    | あり     |
 | `--json-schema`              | 作業完了後、JSON Schema で検証した出力を返す。不正なスキーマは起動時に終了 | print モード                    | あり     |
-| `--max-turns`                | エージェントのターン数の上限。既定は無制限                                 | print モード                    | なし     |
-| `--max-budget-usd`           | 推定支出が達したら停止。サブエージェント分も計上し、上限を超えることがある | print モード                    | あり     |
+| `--max-turns`                | ターン数の上限。既定は無制限。`--input-format stream-json` では、上限に達したとき順番待ちのメッセージが、別の上限を持つ新しいターンを始める   | print モード                    | なし     |
+| `--max-budget-usd`           | 推定支出が達したら停止。サブエージェント分も計上し、上限を超えることがある。再開前の支出は数えない | print モード                    | あり     |
 | `--include-partial-messages` | 部分ストリーミングイベントを含める                                         | stream-json 出力                | あり     |
 | `--include-hook-events`      | フックのイベントを含める。`SessionStart`・`Setup` は指定なしでも出る       | stream-json 出力                | あり     |
 | `--replay-user-messages`     | stdin のユーザーメッセージを stdout に再送                                 | stream-json 入出力              | あり     |
 | `--forward-subagent-text`    | サブエージェントの text・thinking ブロックも出す                           | stream-json 出力、v2.1.211 以降 | あり     |
 | `--prompt-suggestions`       | ターンごとに `prompt_suggestion` メッセージを出す                          | stream-json 出力と `--verbose`  | あり     |
 
-cli-reference は「`--help` は全フラグを載せない。載っていないことは使えないことを意味しない」と明記しています。`--max-turns` は `--help` にありませんが、実機で動作します。
+cli-reference は「`--help` は全フラグを載せない。載っていないことは使えないことを意味しない」と明記しています。`--max-turns` は `--help` にありませんが、実機で動作します。`Notification`・`SessionEnd`・`PreCompact`・`PostCompact` フックは、`--include-hook-events` でも `hook_started` を出しません。
 
 <div class="src">
-  出典: [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · `claude --help` · 実機確認 2.1.321
+  出典: [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · `claude --help` · 実機確認 2.1.354
 </div>
 
 <span id="ch44-flags-2" />
@@ -72,13 +73,25 @@ cli-reference は「`--help` は全フラグを載せない。載っていない
 | `--fallback-model`                                    | 過負荷・利用不可のとき順に試すモデル（カンマ区切り）。`fallbackModel` 設定より優先                                                                                   | なし                   | あり                       |
 | `--exclude-dynamic-system-prompt-sections`            | ユーザー・マシン固有の文脈を最初のユーザーメッセージへ移し、キャッシュを共有しやすくする                                                                             | 既定のプロンプト使用時 | あり                       |
 | `--init` / `--maintenance`                            | `init` / `maintenance` matcher の Setup フックをセッション前に実行                                                                                                   | print モード           | なし                       |
+| `--allow-account-switch`                              | 別のサインインで始めた会話を `--resume`・`--continue` で続ける。付けないと `This session was started with` で始まるメッセージを出して止まる（段階的に展開中）                          | v2.1.341 以降          | あり                       |
+| `--correlation-id <id>`                               | `--environment` と併用。ID を `spawn-runner` フックに `CLAUDE_RUNNER_CORRELATION_ID` で渡す                                                                          | v2.1.328 以降          | なし                       |
+| `--metadata <key=value>`                              | `--environment` と併用。セッションに付けるラベル。オーケストレーターの `--hook-label` で指定したラベルだけが `CLAUDE_RUNNER_META_<LABEL>` として `spawn-runner` フックに渡る。複数回指定できる。秘密情報を書かない                                                                          | v2.1.328 以降          | なし                       |
 | `--mcp-config`                                        | `-p` では保留中のサーバーを `MCP_TIMEOUT` まで待ってから最初のターンを始める                                                                                         | v2.1.221 以降          | あり                       |
 | <span class="undocumented">`--file <specs...>`</span> | 起動時にファイルリソースを取得。書式は `file_id:relative_path`                                                                                                       | docs 未掲載            | あり                       |
 
-`--file` は `--help` にだけ載り、どの docs ページにもありません。`--bare` は次の 2 つの節で扱います。
+```bash
+claude -p "Run the build" --environment ccpool_abc123 --correlation-id build-4821
+```
+
+- `--allow-account-switch` を使わずに続けるには、`--fork-session` で分岐します。確認自体を止めるには `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1` を設定します。
+- `permissions.denyInsteadOfPrompting` 設定は、`--permission-prompts none` を常に適用します。
+- `--allowedTools`・`--tools` に複数の値を空白区切りで渡すと、起動が止まることがあります（v2.1.333 以降）。値を 1 つにまとめ、カンマで区切ります。
+- `--file` は `--help` にだけ載り、どの docs ページにもありません。
+
+`--bare` は [`--bare`](#ch44-bare) と [分離モードの比較](#ch44-isolation) で扱います。
 
 <div class="src">
-  出典: [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · `claude --help` · 実機確認 2.1.321
+  出典: [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · [self-hosted-environments-configuration](https://code.claude.com/docs/en/self-hosted-environments-configuration#the-spawn-runner-hook) · changelog 2.1.326・2.1.328・2.1.333・2.1.341 · `claude --help` · 実機確認 2.1.354
 </div>
 
 <span id="ch44-exit" />
@@ -95,23 +108,28 @@ cli-reference は「`--help` は全フラグを載せない。載っていない
 | `--max-budget-usd 0.0001`          | 1    | `error_max_budget_usd`・`budget_exhausted`・`"errors":["Reached maximum budget ($0.0001)"]`                                                 |
 | `--max-turns 1` と `--json-schema` | 1    | `error_max_turns`・`max_turns`・`"num_turns":2`                                                                                             |
 | `--permission-prompts none` で拒否 | 0    | `success`。拒否は `permission_denials` に残る                                                                                               |
+| skill・コマンドの展開に失敗（docs） | 1    | `text`・`json` 出力でプロンプトを組み立てられない（v2.1.346 以降）                                                                          |
+| auto mode の検査ができない（docs） | 1    | `"is_error":true`（v2.1.337 以降）。`CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR=1` で `is_error` は false のままになるが、`text`・`json` 出力では終了コード 1 になることがある                                                  |
 | SIGTERM（docs）                    | 143  | 実行中のターンは未完のまま、結果を記録しない                                                                                                |
 
-- docs が定める終了コードは「成功 0・失敗は非ゼロ」と SIGTERM の 143 だけです。不正なフラグは実行前に stderr へ、実行中の失敗（認証なしなど）は stdout の result に出ます。
+- docs は「成功 0・失敗は非ゼロ」と SIGTERM の 143 を定めています。不正なフラグは実行前に stderr へ、実行中の失敗（認証なしなど）は stdout の result に出ます。
+- stream-json の `--verbose` は、設定で `verbose` を有効にした環境では不要です。同じ設定は `--output-format json` の出力を、result 1 個から全メッセージの配列に変えます。CI では `--setting-sources` か専用の `CLAUDE_CONFIG_DIR` で設定を固定します。
 - **`subtype` だけでは成否を判定できません。**&#x8A8D;証失敗でも `success` でした。`is_error` と終了コードで判定します。
 
 <div class="src">
-  出典: [headless#basic-usage](https://code.claude.com/docs/en/headless#basic-usage) · [#stop-a-run-with-sigterm](https://code.claude.com/docs/en/headless#stop-a-run-with-sigterm) · 実機確認 2.1.321（haiku）
+  出典: [headless#basic-usage](https://code.claude.com/docs/en/headless#basic-usage) · [#stop-a-run-with-sigterm](https://code.claude.com/docs/en/headless#stop-a-run-with-sigterm) · changelog 2.1.337・2.1.346 · 実機確認 2.1.354（haiku）
 </div>
 
 <span id="ch44-bare" />
 
-## `--bare`: 自動検出をすべて省く
+## `--bare`: 自動検出を省く
 
-- フック・skill・カスタムコマンド・サブエージェント・インストール済みプラグイン・MCP サーバー・auto memory・CLAUDE.md の自動検出を省きます。`CLAUDE_CODE_SIMPLE` を設定します。
-- OAuth とキーチェーンを読みません。Anthropic API には `ANTHROPIC_API_KEY` か、`--settings` の JSON に書いた `apiKeyHelper` を使います。Bedrock・Agent Platform・Foundry は各自の認証情報を読みます。
+- フック・skill・カスタムコマンド・サブエージェント・MCP サーバー・auto memory・CLAUDE.md の自動検出を省きます。`CLAUDE_CODE_SIMPLE` を設定します。
+- 設定ファイルと、その権限ルールは読みます。
+- <span class="undocumented">ユーザー設定で有効にしたプラグインは、実測では init の `plugins`・`skills` に残りました。除くには `--setting-sources project` を付けます。</span>
+- OAuth（`CLAUDE_CODE_OAUTH_TOKEN` を含む）とキーチェーンを読みません。Anthropic API には `ANTHROPIC_API_KEY` か、`--settings` の JSON に書いた `apiKeyHelper` を使います。Bedrock・Agent Platform・Foundry は各自の認証情報を読みます。
 - 使えるツールは Bash・ファイル読み取り・ファイル編集です。実測の init は `["Bash","Edit","Read"]` でした。
-- フックは、`--settings` に書いても、フラグで読み込んだプラグインに入れても動きません。
+- フックは、`--settings` に書いても、フラグで読み込んだプラグインに入れても動きません。Agent SDK のフックのコールバックも動きません。`--help` は、組み込み機能と managed のプラグインのフックを例外としています。
 - `--add-dir` のディレクトリからは `.claude/skills/` だけを読み込みます。`.claude/commands/` と `.claude/agents/` は読みません。
 - v2.1.286 以降の制限: コマンドラインで渡した MCP サーバーだけが接続します。system reminder（変更ファイルの通知、skill 一覧）は送られません。バックグラウンドのコマンドとサブエージェントは使えず、タイムアウトしたコマンドは停止します。
 
@@ -128,11 +146,11 @@ claude --bare -p "Summarize README.md" --allowedTools "Read"
 ```
 
 :::note[補足]
-docs は `--bare` を「スクリプトと SDK 呼び出しの推奨モード」とし、将来 `-p` の既定になると予告しています。`--help` は「Skills still resolve via /skill-name」と補足しています。
+docs は `--bare` を「フックが不要なスクリプトと SDK 呼び出しの推奨モード」とし、将来 `-p` の既定になると予告しています。`--help` は「Skills still resolve via /skill-name」と補足しています。
 :::
 
 <div class="src">
-  出典: [headless#start-faster-with-bare-mode](https://code.claude.com/docs/en/headless#start-faster-with-bare-mode) · [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · changelog 2.1.81・2.1.286 · 実機確認 2.1.321
+  出典: [headless#start-faster-with-bare-mode](https://code.claude.com/docs/en/headless#start-faster-with-bare-mode) · [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · changelog 2.1.81・2.1.286 · 実機確認 2.1.354
 </div>
 
 <span id="ch44-isolation" />
@@ -141,25 +159,25 @@ docs は `--bare` を「スクリプトと SDK 呼び出しの推奨モード」
 
 |                              | `--bare`                                                                                  | `--safe-mode`                                                                                      | `--restricted`                                                                               |
 | ---------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| 用途                         | スクリプト・CI の再現性と起動速度                                                         | 壊れた設定の切り分け                                                                               | 共有マシンで評価ハーネスが動かす                                                             |
-| 設定                         | 自動検出なし。フラグで明示                                                                | カスタマイズをすべて無効。managed は適用                                                           | managed と `--settings` だけ                                                                 |
+| 用途                         | スクリプト・CI の再現性と起動速度                                                         | 壊れた設定の切り分け                                                                               | 評価ハーネスからの実行                                                                       |
+| 設定                         | 設定ファイルと権限ルールは読む。フック・skill などの自動検出はしない                      | カスタマイズをすべて無効。managed は適用                                                           | managed と `--settings` だけ                                                                 |
 | 認証                         | API キーか `apiKeyHelper`。OAuth 不可                                                     | 通常どおり                                                                                         | docs に記載なし                                                                              |
 | ツール（実測 init）          | `Bash`・`Edit`・`Read` だけ                                                               | 組み込みツールは通常どおり                                                                         | `Bash`・`Monitor`・`CronCreate`・`RemoteTrigger`・`Workflow` が消え、`Glob`・`Grep` が現れる |
-| skill・コマンド（実測 init） | skill 18・コマンド 51。`schedule`・`ultrareview`・`usage-credits`・`extra-usage` が消える | user・project の skill とカスタムコマンドを読まない。同梱分は残る（init は skill 19・コマンド 55） | 既定の `-p` と同じ                                                                           |
-| その他                       | フックは動かない                                                                          | managed のフック・ステータスラインは動く。managed のプラグイン・skill・CLAUDE.md・MCP は読まない   | ファイルツールを作業ディレクトリに限定。`bypassPermissions` とクラウドセッション作成を拒否   |
+| skill・コマンド（実測 init） | skill 19・コマンド 50（`--setting-sources project`）。既定の `-p` から `schedule`・`usage-credits`・`extra-usage`・`ultrareview` が消える | user・project の skill とカスタムコマンドを読まない。同梱分は残る（init は skill 20・コマンド 54） | 既定の `-p` と同じ（skill 20・コマンド 54）                                                  |
+| その他                       | フックは動かない                                                                          | managed のフック・ステータスラインと、組織が強制的に有効にしたプラグインのフック（v2.1.326 以降）は動く。managed の skill・CLAUDE.md・MCP と、同じプラグインの skill・エージェント・コマンド・MCP は読まない   | ファイルツールを作業ディレクトリに限定。`bypassPermissions` とクラウドセッション作成を拒否。フラグで渡したフック・プラグイン・MCP はコマンドを実行できる |
 | 環境変数・版                 | `CLAUDE_CODE_SIMPLE`                                                                      | `CLAUDE_CODE_SAFE_MODE`                                                                            | v2.1.248 以降                                                                                |
 
-`--restricted` の docs は「コマンドやコードを実行する組み込みツールと WebFetch を外す」という一般的な表現だけです。外れるツール名は実測です。`--tools` で個別に名前を挙げれば残せます（`default` プリセットでは戻りません）。詳細は [セキュリティ](/claude-code-deep-dive/ja/settings/security/) と [診断](/claude-code-deep-dive/ja/settings/diagnostics/) です。
+`--restricted` の docs は「コマンドやコードを実行する組み込みツールと WebFetch を外す」という一般的な表現だけです。外れるツール名は実測です。`--safe-mode`・`--restricted` と既定の `-p` の数は、ログイン済みで API に接続できる環境で測りました。API に接続できない環境では `ultrareview` が一覧から消えてコマンドは 53 になり、既定の init に `WebFetch` が加わります（`--restricted` では外れます）。コマンドの数は、ログインの状態とアカウントで変わります。`--tools` で個別に名前を挙げれば残せます（`default` プリセットでは戻りません）。詳細は [セキュリティ](/claude-code-deep-dive/ja/settings/security/) と [診断](/claude-code-deep-dive/ja/settings/diagnostics/) です。
 
 <div class="src">
-  出典: [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags)（`--bare`・`--safe-mode`・`--restricted`） · [headless#start-faster-with-bare-mode](https://code.claude.com/docs/en/headless#start-faster-with-bare-mode) · 実機確認 2.1.321
+  出典: [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags)（`--bare`・`--safe-mode`・`--restricted`） · [headless#start-faster-with-bare-mode](https://code.claude.com/docs/en/headless#start-faster-with-bare-mode) · [debug-your-config#test-against-a-clean-configuration](https://code.claude.com/docs/en/debug-your-config#test-against-a-clean-configuration) · 実機確認 2.1.354
 </div>
 
 <span id="ch44-result" />
 
 ## 出力形式と result JSON（実測）
 
-```json title="実測 2.1.321" frame="terminal"
+```json title="実測 2.1.354" frame="terminal"
 $ claude -p --model haiku --output-format json "Reply with OK"
 {
   "duration_api_ms": …, "stop_reason": "end_turn",
@@ -172,7 +190,7 @@ $ claude -p --model haiku --output-format json "Reply with OK"
   "terminal_reason": "completed",
   "fast_mode_state": "off",
   "fast_mode_disabled_reason": "sdk_opt_in_required",
-  "subagent_stats": { "spawned": 0, … },
+  "subagent_stats": { "spawned": 0, "requested": …, … },
   "safety_stops": 0,
   "is_error": false, "num_turns": 1, "subtype": "success",
   "api_error_status": null, "result": "OK", …,
@@ -181,26 +199,25 @@ $ claude -p --model haiku --output-format json "Reply with OK"
 }
 ```
 
-通常の実行（safe-mode なし）の捕捉から抜粋。数値と ID は伏せています。
+捕捉から抜粋。数値と ID は伏せています。
 
-- `text` は本文だけ、`json` は result オブジェクト 1 個、`stream-json` は改行区切りのイベント列です。
+- `text` は本文だけ、`json` は result オブジェクト 1 個（`verbose` 設定が有効なら全メッセージの配列）、`stream-json` は改行区切りのイベント列です。
 
-- stream-json には `--verbose` が必須です。docs は例で併用しているだけですが、実機は付けないと終了コード 1 で止まります。
+- stream-json には `--verbose` が必須です。docs は例で併用しているだけですが、実機は、`verbose` 設定が無効なら終了コード 1 で止まります。
 
 - フィールドの出どころ:
 
-  - docs（`SDKResultMessage`）: `terminal_reason`・`result_index`・`queued_turn_count`・`ttft_ms` など
-  - changelog のみ: `credential_expires_at`（2.1.318）
-  - <span class="undocumented">docs 未掲載: `subagent_stats`・`safety_stops`・`model_usage_since_last_result`（stream-json のみ）</span>
+  - docs（`SDKResultMessage`）: `terminal_reason`・`result_index`・`queued_turn_count`・`ttft_ms`・`credential_expires_at`（ログインの期限の見込み。v2.1.318 以降）など
+  - <span class="undocumented">docs 未掲載: `subagent_stats`・`safety_stops`・`tool_calls`（ツールを呼んだとき）・`api_error`（API に届かないとき。`no_credential` など）・`model_usage_since_last_result`（stream-json のみ）</span>
 
 - `usage` はメインループだけです。`modelUsage` はサブエージェントと圧縮も含みます。費用はどちらもクライアント側の推定で、`--resume` では過去分を含みます。
 
-- バックグラウンド処理で次のターンが走った場合、`text` は各ターンの結果を（v2.1.295 以降）、`json` は最後のターンだけを出します。
+- バックグラウンド処理で次のターンが走った場合、`text` は各ターンの結果を（v2.1.295 以降）、`json` の `result` は最後のターンだけを出します。以前のターンの答えは `earlier_results` 配列に古い順で入ります（v2.1.353 以降）。両方を取り出すには `jq -r '.earlier_results[]?, .result'` を使います。
 
 - 2.1.311 以降、DEL・C1 制御文字・Unicode 書式文字は `\uXXXX` でエスケープされます。
 
 <div class="src">
-  出典: [headless#get-structured-output](https://code.claude.com/docs/en/headless#get-structured-output) · [agent-sdk/typescript#sdkresultmessage](https://code.claude.com/docs/en/agent-sdk/typescript#sdkresultmessage) · changelog 2.1.311・2.1.318（リファレンス未掲載） · 実機確認 2.1.321
+  出典: [headless#get-structured-output](https://code.claude.com/docs/en/headless#get-structured-output) · [agent-sdk/typescript#sdkresultmessage](https://code.claude.com/docs/en/agent-sdk/typescript#sdkresultmessage) · [headless#read-answers-when-background-work-starts-another-turn](https://code.claude.com/docs/en/headless#read-answers-when-background-work-starts-another-turn) · changelog 2.1.311・2.1.318・2.1.353 · 実機確認 2.1.354
 </div>
 
 <span id="ch44-errors" />
@@ -213,13 +230,13 @@ $ claude -p --model haiku --output-format json "Reply with OK"
 | `error_max_turns`                     | ターン数の上限に到達                         | なし     |
 | `error_max_budget_usd`                | 予算の上限に到達                             | なし     |
 | `error_during_execution`              | 実行中のエラー（リクエストの取り消しなど）   | なし     |
-| `error_max_structured_output_retries` | 再試行の上限内に有効な構造化出力が得られない | なし     |
+| `error_max_structured_output_retries` | 再試行の上限内に有効な構造化出力が得られない。モデルの切り替えで出力が取り消された場合を含む | なし     |
 
 - エラー側は `errors: string[]` を持ち、`result` と `structured_output` を持ちません。実測では `api_error_status`・`ttft_ms` などのタイミング系もありませんでした。
-- 既知の理由で起動を拒否した場合は、`error_during_execution` に `startup_failure_reason` が付きます（Agent SDK v0.3.274 以降）。
+- 起動を拒否した場合、一部の理由では `error_during_execution` の result に `startup_failure_reason` が付きます（Agent SDK v0.3.274 以降）。`stream-json` 出力で `CLAUDE_CODE_STARTUP_FAILURE_RESULTS=1` を設定すると、既知のすべての理由を result に出します。未設定なら、stderr と終了コードでも確かめます。
 - `UserPromptSubmit` フックが止めたメッセージにも result が返ります。`success`・`"num_turns": 0` で、`terminal_reason` はありません。
 
-### `terminal_reason` の値（19 種）
+### `terminal_reason` の値
 
 `completed` · `max_turns` · `tool_deferred` · `aborted_streaming` · `aborted_tools` · `hook_stopped` · `stop_hook_prevented` · `background_requested` · `blocking_limit` · `rapid_refill_breaker` · `prompt_too_long` · `image_error` · `model_error` · `api_error` · `malformed_tool_use_exhausted` · `budget_exhausted` · `structured_output_retry_exhausted` · `tool_deferred_unavailable` · `turn_setup_failed`
 
@@ -232,33 +249,33 @@ $ claude -p --model haiku --output-format json "Reply with OK"
 | `success` / `completed`（`--json-schema`）  | `tool_use`      |
 
 <div class="src">
-  出典: [agent-sdk/typescript#sdkresultmessage](https://code.claude.com/docs/en/agent-sdk/typescript#sdkresultmessage) · [agent-sdk/agent-loop#handle-the-result](https://code.claude.com/docs/en/agent-sdk/agent-loop#handle-the-result) · 実機確認 2.1.321
+  出典: [agent-sdk/typescript#sdkresultmessage](https://code.claude.com/docs/en/agent-sdk/typescript#sdkresultmessage) · [agent-sdk/agent-loop#handle-the-result](https://code.claude.com/docs/en/agent-sdk/agent-loop#handle-the-result) · 実機確認 2.1.354
 </div>
 
 <span id="ch44-json-schema" />
 
 ## `--json-schema` の内部動作（実測）
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p --output-format stream-json --verbose \
     --json-schema '{"type":"object",…}' "What is 2+2?"
 {"type":"system","subtype":"init",…,"tools":[…,
  "StructuredOutput",…],…}
 {"type":"assistant","message":{…,"content":[{"type":
- "text","text":"4"}],…},…}
+ "text","text":"2 + 2 = 4"}],…},…}
 {"type":"user","message":{"role":"user","content":[{
  "type":"text","text":"[structured-output-enforce] You
  MUST call the StructuredOutput tool to complete this
  request. Call this tool now."}]},…,"isSynthetic":true}
 {"type":"assistant","message":{…,"content":[{"type":
  "tool_use","id":"…","name":"StructuredOutput","input":
- {"answer":"4","confidence":1},…}],…},…}
+ {"answer":"2 + 2 = 4","confidence":1},…}],…},…}
 {"type":"user","message":{"role":"user","content":[{…,
  "type":"tool_result","content":"Structured output
  provided successfully"}]},…}
 {"duration_api_ms":…,"stop_reason":"tool_use",…,
  "num_turns":3,"subtype":"success",…,"structured_output":
- {"answer":"4","confidence":1},…,"type":"result",…}
+ {"answer":"2 + 2 = 4","confidence":1},…,"type":"result",…}
 ```
 
 共通のフラグ（`--model haiku`・`--no-session-persistence` など）と、途中の一部のイベントは省略しています。
@@ -268,10 +285,11 @@ $ claude -p --output-format stream-json --verbose \
 - `"format": "email"` などの `format` は注記扱いで検証しません。SDK ページは検証器を draft-07 としています。
 - Claude Code は `StructuredOutput` ツールを足します（呼び出しと結果の文言は docs どおり）。
 - <span class="undocumented">モデルが文章で答えると、合成ユーザーメッセージで呼び出しを強制しました。この文言は docs にありません。</span>
+- 出力をフックで検査するには、`StructuredOutput` に一致する `PreToolUse` フックを使います。
 - 強制の分もターンに数えます。`--max-turns 1` では `error_max_turns` で終わりました。
 
 <div class="src">
-  出典: [headless#get-structured-output](https://code.claude.com/docs/en/headless#get-structured-output) · [agent-sdk/structured-outputs](https://code.claude.com/docs/en/agent-sdk/structured-outputs#recognize-the-structuredoutput-tool-call) · 実機確認 2.1.321
+  出典: [headless#get-structured-output](https://code.claude.com/docs/en/headless#get-structured-output) · [agent-sdk/structured-outputs](https://code.claude.com/docs/en/agent-sdk/structured-outputs#recognize-the-structuredoutput-tool-call) · 実機確認 2.1.354
 </div>
 
 <span id="ch44-stream" />
@@ -283,19 +301,21 @@ $ claude -p --output-format stream-json --verbose \
 | `system/init`                                                                            | モデル・ツール・MCP サーバー・プラグインなどのメタデータ                                                                 | 常に。原則として最初                                         |
 | `system/hook_started`・`hook_progress`・`hook_response`                                  | フックの進行。フックが出力するたびに流れる                                                                               | `SessionStart`・`Setup` は常に。他は `--include-hook-events` |
 | `system/plugin_install`                                                                  | 初回ターン前のマーケットプレイスのプラグインのインストール。`status` は `started`・`installed`・`failed`・`completed`    | `CLAUDE_CODE_SYNC_PLUGIN_INSTALL`                            |
-| `system/api_retry`                                                                       | 再試行の前。`attempt`・`max_retries`・`retry_delay_ms`・`error_status`・`error`（`rate_limit`・`overloaded` など 12 種） | 再試行可能なエラー                                           |
+| `system/api_retry`                                                                       | 再試行の前。`attempt`・`max_retries`・`retry_delay_ms`・`error_status`・`error`（`rate_limit`・`overloaded` など）。`no_response`・`usage_limit` が付くこともある | 再試行可能なエラー                                           |
 | `system/permission_denied`                                                               | 確認の代わりに拒否した呼び出し                                                                                           | 拒否が起きたとき                                             |
 | `stream_event`                                                                           | API の生イベント（`message_start`・`content_block_delta` など）                                                          | `--include-partial-messages`                                 |
 | `assistant`・`user`                                                                      | 応答とツール結果。サブエージェントの分も含む                                                                             | 常に                                                         |
 | `rate_limit_event`・`system/status`・`system/thinking_tokens`・`system/commands_changed` | 実測で出たイベント。いずれも TS SDK の `SDKMessage` に型がある                                                           | 状況による                                                   |
-| `result`                                                                                 | 最終結果・費用・セッション情報                                                                                           | 常に。最後の行                                               |
+| `result`                                                                                 | 最終結果・費用・セッション情報                                                                                           | 常に。後ろにタスクの通知などが続くことがある                 |
+
+`result` は行の位置ではなく `type` で探します。`apiKeyHelper` の 401・403 では、最初の 2 回の再試行を `api_retry` に出しません（v2.1.246 以降）。作業ディレクトリが実行中に消えると、次のターンの開始時に警告メッセージが流れ、ディレクトリが戻るまでシェルコマンドは失敗します。
 
 :::danger[食い違い]
 docs は init より前に出るのを `SessionStart`・`Setup` のフックと `plugin_install` に限っています。実測では `UserPromptSubmit`・`UserPromptExpansion` のフックイベントも init より前に出ました（[Hooks](/claude-code-deep-dive/ja/extensions/hooks/)）。
 :::
 
 <div class="src">
-  出典: [headless#read-session-metadata](https://code.claude.com/docs/en/headless#read-session-metadata) · [#handle-api-retries](https://code.claude.com/docs/en/headless#handle-api-retries) · [#track-plugin-installs](https://code.claude.com/docs/en/headless#track-plugin-installs) · [agent-sdk/typescript#sdkmessage](https://code.claude.com/docs/en/agent-sdk/typescript#sdkmessage) · 実機確認 2.1.321
+  出典: [headless#read-session-metadata](https://code.claude.com/docs/en/headless#read-session-metadata) · [#handle-api-retries](https://code.claude.com/docs/en/headless#handle-api-retries) · [#track-plugin-installs](https://code.claude.com/docs/en/headless#track-plugin-installs) · [#if-the-working-directory-is-deleted](https://code.claude.com/docs/en/headless#if-the-working-directory-is-deleted) · [agent-sdk/typescript#sdkmessage](https://code.claude.com/docs/en/agent-sdk/typescript#sdkmessage) · 実機確認 2.1.354
 </div>
 
 <span id="ch44-stream-subagents" />
@@ -308,6 +328,7 @@ docs は init より前に出るのを `SessionStart`・`Setup` のフックと 
 | メインから Skill ツールで fork skill | その Skill `tool_use` の ID  | 作業中               |
 | プロンプトに `/<skill-name>`         | `forked-command-` で始まる値 | 終了後にまとめて順に |
 
+- fork skill とフォアグラウンドのサブエージェントでは、最初にプロンプトを含む `user` メッセージが届きます。
 - メインの会話は `null` です。`forked-command-` の後ろの名前は入力と違うことがあるため、接頭辞で照合します。
 - 既定では `tool_use`・`tool_result` だけが届きます。`--forward-subagent-text` か `CLAUDE_CODE_FORWARD_SUBAGENT_TEXT` で text・thinking も届き、入れ子の全階層が対象になります。
 - 欠ける場合の最低版: Skill ツールの fork skill は v2.1.86（text・thinking は v2.1.265）、入れ子は v2.1.275、`/<skill-name>` の fork skill は v2.1.287 です。
@@ -323,7 +344,7 @@ claude -p "Write a poem" --output-format stream-json \
 
 docs の例を紙面に合わせて折り返しています。
 
-- 読み手が遅い場合、終了前に出力の排出を待ちます。待ち時間は残量に応じて伸び、上限は 30 秒です。
+- 読み手が遅い場合、終了前に出力の排出を最長 30 秒待ちます。
 - Agent SDK のストリームイベントはメインセッションだけで、サブエージェントの差分は転送しません（[Agent SDK](/claude-code-deep-dive/ja/automation/agent-sdk/)）。
 
 <div class="src">
@@ -342,7 +363,7 @@ docs の例を紙面に合わせて折り返しています。
 - `--safe-mode` の init でも `plugins` には `"path": "builtin"` の組み込みプラグインが並びます。「空であること」は条件にできません。
 - init の主なキー（実測）: `tools`・`mcp_servers`・`model`・`permissionMode`・`slash_commands`・`agents`・`skills`・`plugins`・`capabilities` ほか（[組み込みツール](/claude-code-deep-dive/ja/settings/tools/)・[スラッシュコマンド完全ガイド](/claude-code-deep-dive/ja/operation/commands/)）。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p --strict-mcp-config --mcp-config \
   '{"mcpServers":{"bad":{"url":"https://example.invalid/mcp"}}}' \
     --plugin-dir ./no-such-plugin \
@@ -368,7 +389,7 @@ jq -e 'select(.type == "system" and .subtype == "init")
 上の出力で 1、エラーなしで 0 を返すことを確認済み（jq 1.8.2）。共通のフラグ（`--model haiku` など）は省略しています。
 
 <div class="src">
-  出典: [headless#read-session-metadata](https://code.claude.com/docs/en/headless#read-session-metadata) · [#fail-ci-when-a-plugin-or-mcp-server-doesnt-load](https://code.claude.com/docs/en/headless#fail-ci-when-a-plugin-or-mcp-server-doesnt-load) · 実機確認 2.1.321
+  出典: [headless#read-session-metadata](https://code.claude.com/docs/en/headless#read-session-metadata) · [#fail-ci-when-a-plugin-or-mcp-server-doesn’t-load](https://code.claude.com/docs/en/headless#fail-ci-when-a-plugin-or-mcp-server-doesn’t-load) · 実機確認 2.1.354
 </div>
 
 <span id="ch44-permissions" />
@@ -376,9 +397,11 @@ jq -e 'select(.type == "system" and .subtype == "init")
 ## 無人実行の権限（実測）
 
 - モード未指定の `-p` は、v2.1.302 以降 Manual（設定値は `default`）で始まります。2.1.285〜2.1.301 は、サードパーティのプロバイダやテレメトリ無効時に auto で始まりました（[パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/)）。
-- Manual の `-p` では、承認が要る呼び出しは拒否されます。承認できるのは allow ルール、`PermissionRequest` フック、`--permission-prompt-tool` です。
-- `--allowedTools` は権限ルール構文です。`Bash(git diff*)` は `git diff-index` にも一致するため、`*` の前に空白を入れます。auto で始まる実行では素の `Bash` が捨てられます。
-- `dontAsk`: 確認になる呼び出しをすべて拒否します。`AskUserQuestion`、組織が `ask` にしたコネクタ、`requiresUserInteraction` の MCP ツール、ネットワークパスの読み取りは、allow ルールがあっても拒否です。
+- Manual の `-p` では、承認が要る呼び出しは拒否されます。承認できるのは allow ルール、フック、Agent SDK の `canUseTool`、`--permission-prompt-tool` です。
+- `--allowedTools` は権限ルール構文です。`Bash(git commit*)` は `git commit-tree` にも一致するため、`*` の前に空白を入れます。auto で始まる実行では素の `Bash` が捨てられます。
+- `Bash(rm *)` や `Bash(sed *)` などの許可ルールは、`xargs` から起動する同じコマンドには効きません。SDK と GitHub Actions では、`$` や括弧などのシェル構文を含む読み取り専用の Bash コマンドにも許可が必要です（どちらも v2.1.347 以降）。
+- Bash サンドボックスは、認証情報の一般的な置き場所を既定で隠します（v2.1.341 以降）。`aws` や SSH 署名付きの `git commit` が失敗する場合は、サンドボックスの設定で許可します。
+- `dontAsk`: 確認になる呼び出しをすべて拒否します（インストール済みの mod が承認する一部の呼び出しを除く）。`AskUserQuestion`、組織が `ask` にしたコネクタ、`requiresUserInteraction` の MCP ツール、ネットワークパスの読み取りは、allow ルールがあっても拒否です。
 - `--permission-prompts none`: ホスト（`canUseTool`・プロンプトツール）に問い合わせず待ちません。`AskUserQuestion` を外し、未応答の elicitation を取り消します。ルール・フック・モードが先に判定します。
 
 ```bash
@@ -386,7 +409,7 @@ claude -p "Update the dependency pins and run the tests" \
   --permission-mode auto --permission-prompts none
 ```
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p --permission-prompts none \
     --output-format stream-json --verbose \
     "Use the Write tool to create a file named out.txt …"
@@ -394,7 +417,9 @@ $ claude -p --permission-prompts none \
  "tool_name": "Write", "decision_reason_type": "asyncAgent",
  "decision_reason": "no approval surface in this
    session; permission request denied automatically",
- "message": "Permission for this tool use was denied. …", …}
+ "message": "Permission for this tool use was denied. It
+   requires approval, and this session has no approval
+   surface…", …}
 {"type": "result", "subtype": "success", …, "permission_denials":
    [{"tool_name": "Write", "tool_use_id": …, "tool_input": {…}}]}
 → exit 0
@@ -402,8 +427,17 @@ $ claude -p --permission-prompts none \
 
 共通のフラグ（`--model haiku`・`--no-session-persistence` など）と、途中の一部のイベントは省略しています。拒否されても終了コードは 0 です。CI で拒否を失敗扱いにするなら `permission_denials` を調べます。
 
+:::danger[食い違い]
+`acceptEdits` で `mv` を自動承認するかが、公式の資料で異なります。
+
+- docs: 「Claude Code auto-approves common filesystem commands such as `mkdir`, `touch`, `mv`, and `cp`」
+- changelog 2.1.340: 「Changed accept edits mode to ask before every `mv`; headless, background and scheduled runs in that mode now need an allow rule such as `Bash(mv *)`」
+
+無人実行で `mv` を使うなら、`--allowedTools` に `Bash(mv *)` を足します。
+:::
+
 <div class="src">
-  出典: [headless#auto-approve-tools](https://code.claude.com/docs/en/headless#auto-approve-tools) · [#turn-off-permission-prompts-in-unattended-runs](https://code.claude.com/docs/en/headless#turn-off-permission-prompts-in-unattended-runs) · [permission-modes](https://code.claude.com/docs/en/permission-modes#tool-calls-denied-in-claude--p-and-agent-sdk-runs) · changelog 2.1.285・2.1.302 · 実機確認 2.1.321
+  出典: [headless#auto-approve-tools](https://code.claude.com/docs/en/headless#auto-approve-tools) · [#turn-off-permission-prompts-in-unattended-runs](https://code.claude.com/docs/en/headless#turn-off-permission-prompts-in-unattended-runs) · [permission-modes](https://code.claude.com/docs/en/permission-modes#tool-calls-denied-in-claude--p-and-agent-sdk-runs) · [#if-a-sandboxed-command-can’t-find-your-credentials](https://code.claude.com/docs/en/headless#if-a-sandboxed-command-can’t-find-your-credentials) · changelog 2.1.285・2.1.302・2.1.340・2.1.347 · 実機確認 2.1.354
 </div>
 
 <span id="ch44-system-prompt" />
@@ -447,8 +481,20 @@ claude -p --append-system-prompt-file ./style.md --append-system-prompt "Always 
 
 ### バックグラウンド処理の待ち
 
-- ターン終了後も、Claude が始めたバックグラウンドのコマンド・サブエージェント・ワークフロー・Monitor・`/loop` の wakeup を待ちます。MCP タスクは待ちません。
-- 連続 10 分の待機で残りを止めます（`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS`、`0` で無制限）。メインが始めたコマンドの実行中は、この上限で止まりません。
+- ターン終了後も、Claude が始めたバックグラウンドの作業を待ちます。連続 10 分の待機で残りを止め、途中の結果を捨てます。上限は `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS` で変え、`0` で無制限になります。
+
+| 作業                                 | 待ち方                                                                                                              |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| メインの会話が始めたコマンド         | 終了か、コマンドの制限時間まで待つ。10 分の上限では止まらない。Claude は結果を受けてもう 1 ターン動く               |
+| サブエージェント・ワークフロー       | 終了か 10 分の上限まで待つ                                                                                          |
+| Monitor                              | 監視の期限（既定 5 分）か 10 分の上限まで待つ                                                                       |
+| `/loop` の wakeup                    | プロンプトを文字列で渡した実行では、10 分を超えてもループの終わりまで待つ                                           |
+| MCP タスク・自動で背景に回った MCP 呼び出し | 待たない。リモートの MCP タスクはサーバーで続き、背景に回った呼び出しの結果は失われる                        |
+
+- stderr が端末なら、5 秒の待機後に `Waiting for background work to finish` で始まる行が出ます。
+- 終了コード 0 でサブエージェントの結果が欠けた場合は、stderr の `Background tasks still running` を探します。10 分の上限で止めた作業の名前が載ります。
+- `--max-budget-usd` に達すると、残りの作業を待たずに止めます。
+- サブエージェントの長いコマンドには、`BASH_DEFAULT_TIMEOUT_MS` で制限時間を延ばします。
 
 ### SIGTERM
 
@@ -461,5 +507,5 @@ claude -p "Continue that review" --resume "$session_id"
 ```
 
 <div class="src">
-  出典: [headless#continue-conversations](https://code.claude.com/docs/en/headless#continue-conversations) · [#background-tasks-at-exit](https://code.claude.com/docs/en/headless#background-tasks-at-exit) · [#stop-a-run-with-sigterm](https://code.claude.com/docs/en/headless#stop-a-run-with-sigterm) · [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags)
+  出典: [headless#continue-conversations](https://code.claude.com/docs/en/headless#continue-conversations) · [#background-tasks-at-exit](https://code.claude.com/docs/en/headless#background-tasks-at-exit) · [#mcp-work-when-a-non-interactive-run-ends](https://code.claude.com/docs/en/headless#mcp-work-when-a-non-interactive-run-ends) · [#stop-a-run-with-sigterm](https://code.claude.com/docs/en/headless#stop-a-run-with-sigterm) · [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags)
 </div>

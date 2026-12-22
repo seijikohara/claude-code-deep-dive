@@ -1,102 +1,205 @@
 ---
 title: "IDE"
-description: "VS Code 拡張と JetBrains プラグイン、そして CLI が IDE とつながる仕組みです。この章では、VS Code の要件と開始時の権限モード、選択範囲と差分、claudeCode.* 設定とショートカット、JetBrains、IDE MCP サーバーと /ide・--ide を扱います。"
+description: "VS Code 拡張と JetBrains プラグイン、そして CLI が IDE とつながる仕組みです。この章では、VS Code の要件と開始時の権限モード、New Look、選択範囲と差分、セッション管理、claudeCode.* 設定とショートカット、JetBrains、IDE MCP サーバーと /ide・--ide を扱います。"
 sidebar:
   order: 53
 ---
 
 import { Badge } from "@astrojs/starlight/components";
 
-VS Code 拡張と JetBrains プラグイン、そして CLI が IDE とつながる仕組みです。この章では、VS Code の要件と開始時の権限モード、選択範囲と差分、`claudeCode.*` 設定とショートカット、JetBrains、IDE MCP サーバーと `/ide`・`--ide` を扱います。
+VS Code 拡張と JetBrains プラグイン、そして CLI が IDE とつながる仕組みです。この章では、VS Code の要件と開始時の権限モード、New Look、選択範囲と差分、セッション管理、`claudeCode.*` 設定とショートカット、JetBrains、IDE MCP サーバーと `/ide`・`--ide` を扱います。
 
 <span id="ch53-vscode" />
 
 ## VS Code 拡張: 要件と開始時の権限モード
 
-- VS Code 1.94.0 以降が必要です。アカウントは有料の Claude プラン（Pro・Max・Ultra・Team・Enterprise）か Claude Console で、API キーは不要です。
-- Cursor にもそのまま入ります。Devin Desktop・Kiro などのフォークは、拡張ビューか Open VSX から入れます。
-- **拡張のバージョンは、同梱する Claude Code のバージョン**です。「v2.1.286 以降が必要」な機能には拡張 2.1.286 以降が要ります。
-- 拡張はチャットパネル用に専用の CLI を同梱しますが、`claude` を PATH に追加しません。統合ターミナルで `claude` を使うには CLI を別途インストールします。
-- パネルはエディタツールバーの Spark アイコン（ファイルを開いているとき）、アクティビティバー、コマンドパレット、ステータスバーの **✻ Claude Code** から開きます。
-- 拡張と CLI は会話履歴を共有します。CLI で続けるには `claude --resume` を使います。
+- VS Code 1.94.0 以降が必要です。アカウントは有料の Claude プラン（Pro・Max・Ultra・Team・Enterprise）か Claude Console です。
+- Cursor にも入ります。VS Code をもとにした他のエディタには、拡張ビューか Open VSX から入れます。
+- **拡張のバージョンは、同梱する Claude Code のバージョン**です。「v2.1.333 以降が必要」な機能には拡張 2.1.333 以降が要ります。
+- 拡張はチャットパネル用に専用の Claude Code を同梱しますが、`claude` を PATH に追加しません。統合ターミナルで `claude` を使うには CLI を別途インストールします。
+- パネルは、エディタ右上の Claude アイコン（ファイルを開いているとき）、コマンドパレット、ステータスバーの **Claude Code** から開きます。アクティビティバーの Claude アイコンはセッション一覧を開きます。
+- 拡張と CLI は、会話履歴・設定・ログインを共有します。CLI で続けるには、同じフォルダで `claude --resume` を使います。
+- 制限モード（ワークスペースを信頼していない状態）では動きません。
+
+### サインイン
+
+| 方法                                | 補足                                                                                                                                                                           |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Claude.ai subscription**          | Pro・Max・Ultra・Team・Enterprise                                                                                                                                              |
+| **Anthropic Console**               | API 従量課金。API キーを作るかどうかは、下の食い違いを参照                                                       |
+| Bedrock・Agent Platform・Foundry    | `claudeCode.disableLoginPrompt` をオンにし、環境変数を `~/.claude/settings.json` の `env` に書く。プランの使用量バー・音声入力・クラウドセッションの再開は使えない            |
+| Claude apps gateway（v2.1.316 以降） | サインイン画面の **Cloud gateway** を選ぶ。URL と証明書のフィンガープリントを、管理者が公開した値と照合する                                                                     |
+
+:::danger[食い違い]
+**vs-code ページ**: **Anthropic Console** でサインインすると、Console 組織に API キーを作るとしています。キーを作らずに使うボタンは **Anthropic Console (no API key)** です。
+
+**changelog 2.1.353**: **Anthropic Console** は、大半の環境で API キーを作らなくなりました。作る場合は **Anthropic Console (API key)** を選びます。
+:::
 
 ### 新しい会話の開始モード（最初に当たったもの）
 
-1. `claudeCode.initialPermissionMode`（user 設定のみ。`auto` は指定不可）
-2. モード表示で最後に選んだ Manual・Edit automatically・Auto（Plan と Bypass はその会話だけ）
+1. `claudeCode.initialPermissionMode`（user 設定か remote 設定。`auto` は指定不可）
+2. モード表示で最後に選んだ Manual・Accept edits・Auto（Plan と Bypass permissions はその会話だけ）
 3. managed settings か `~/.claude/settings.json` の `permissions.defaultMode`
-4. プラン・プロバイダ・組織設定による組み込みの既定
+4. プラン・プロバイダ・組織設定による組み込みの既定（v2.1.283 以降は auto mode）
 
 - プロジェクトの `.claude/settings.json`・`settings.local.json` は開始モードに使いません。
 - `claudeCode.claudeProcessWrapper` を設定すると 3 と 4 は使われず、1・2 がなければ Manual で始まります。
 - Bypass permissions は `claudeCode.allowDangerouslySkipPermissions` がオンのときだけ表示されます。オフのまま `bypassPermissions` を指定すると Manual で始まります。
-- 表示名: Manual＝`default`、Edit automatically＝`acceptEdits`。モード自体は [パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/) で扱います。
+- 表示名: Manual＝`default`、Accept edits＝`acceptEdits`（v2.1.335 で Edit automatically から改称）。モード自体は [パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/) で扱います。
 
 <div class="src">
-  出典: [vs-code#prerequisites](https://code.claude.com/docs/en/vs-code#prerequisites) · [#install-the-extension](https://code.claude.com/docs/en/vs-code#install-the-extension) · [#get-started](https://code.claude.com/docs/en/vs-code#get-started) · [permission-modes#switch-permission-modes](https://code.claude.com/docs/en/permission-modes#switch-permission-modes)
+  出典: [vs-code#prerequisites](https://code.claude.com/docs/en/vs-code#prerequisites) · [#sign-in-and-check-usage](https://code.claude.com/docs/en/vs-code#sign-in-and-check-usage) · [vs-code-guide#parts-of-the-vs-code-extension](https://code.claude.com/docs/en/vs-code-guide#parts-of-the-vs-code-extension) · [vs-code-troubleshooting#a-button-or-command-is-missing](https://code.claude.com/docs/en/vs-code-troubleshooting#a-button-or-command-is-missing) · [permission-modes#switch-permission-modes](https://code.claude.com/docs/en/permission-modes#switch-permission-modes) · changelog 2.1.335 / 2.1.353
+</div>
+
+<span id="ch53-new-look" />
+
+## VS Code 拡張: New Look
+
+New Look は、チャットパネルとセッション一覧の新しいデザインです。`claudeCode.newLook` で切り替えます（v2.1.333 以降）。
+
+- 最新のデスクトップ版 VS Code に拡張 2.1.339 以降を初めて入れた場合は、既定でオンです。
+- プロンプト欄で `/` を入力し、**Turn off new look** があれば、そのウィンドウはオンです。
+- 変更した後は、開いている各ウィンドウで **Developer: Reload Window** を実行します。
+
+| 機能                                               | New Look が必要なバージョン |
+| -------------------------------------------------- | --------------------------- |
+| Mermaid の図を描画する                             | v2.1.334 以降               |
+| サイドバーでの会話内検索                           | v2.1.339 以降               |
+| セッションの削除（右クリックの **Delete...**）     | v2.1.339 以降               |
+| 前後のプロンプト・前後のセッションへ移動するコマンド | v2.1.339 以降               |
+| OS の通知（`systemNotifications`）                 | v2.1.354 以降               |
+
+- プラグインの設定とアンインストールは、オンのときは **More actions** メニュー、オフのときは歯車とゴミ箱のアイコンです。
+
+<div class="src">
+  出典: [vs-code-settings#turn-the-new-look-setting-on-or-off](https://code.claude.com/docs/en/vs-code-settings#turn-the-new-look-setting-on-or-off) · [#controls-that-depend-on-the-new-look-setting](https://code.claude.com/docs/en/vs-code-settings#controls-that-depend-on-the-new-look-setting) · [vs-code-guide#view-diagrams-in-responses](https://code.claude.com/docs/en/vs-code-guide#view-diagrams-in-responses)
 </div>
 
 <span id="ch53-context" />
 
 ## 選択範囲・@メンション・差分のレビュー
 
-- エディタで選択したテキストと、開いているファイルの名前は自動で Claude に渡ります。<kbd>Option</kbd>+<kbd>K</kbd>（Windows・Linux は <kbd>Alt</kbd>+<kbd>K</kbd>）で `@app.ts#5-10` のような参照を挿入します。
-- `claudeCode.attachSelection`（v2.1.300 以降）と `claudeCode.attachOpenFile`（v2.1.271 以降）をオフにすると、それぞれ渡さなくなります。統合ターミナルの `claude` にも効きます。
+- エディタで選択したテキストと、開いているファイルのパスは自動で Claude に渡ります。<kbd>Option</kbd>+<kbd>K</kbd>（Windows・Linux は <kbd>Alt</kbd>+<kbd>K</kbd>）で `@app.ts#5-10` のような参照を挿入します。
+- `claudeCode.attachSelection`（v2.1.300 以降）と `claudeCode.attachOpenFile`（v2.1.271 以降）をオフにすると、それぞれ渡さなくなります（ファイルのパスは、選択したテキストを渡すときには付きます）。統合ターミナルの `claude` にも効きます。
 - チャットパネルでは、`files.exclude`・`search.exclude` に一致するファイルや git が無視するファイルの選択テキストを渡しません。統合ターミナルにはこの除外がないため、`Read` の deny ルールで防ぎます。
-- `@` はあいまい一致です（フォルダは末尾に `/`）。`@terminal:name` でターミナルの出力を参照します。PDF はページ範囲を指定して読めます（poppler-utils が必要）。
-- `@browser` で Claude in Chrome を使います（Chrome 拡張 1.0.36 以降、[Chrome と Computer use](/claude-code-deep-dive/ja/platforms/chrome-computer-use/)）。
+- `@` に続けて名前の一部を入力すると、ファイルとフォルダを選べます。`@terminal:` とターミナルのタイトル（空白は `_`）で、ターミナルの出力を参照します。
+- `@browser` で Claude in Chrome を使います（[Chrome と Computer use](/claude-code-deep-dive/ja/platforms/chrome-computer-use/)）。
 
-* Manual では、編集のたびに元と提案の差分を並べて表示し、許可を求めます。差分を直接編集してから受け入れると、Claude は変更されたことを知らされます。
-* 変更ごとの **Accept this change**・**Reject this change** で 1 か所ずつレビューできます（v2.1.275 以降）。100 か所を超える差分にはこのボタンが出ません。
-* セッション履歴は検索でき、14 日間活動のないセッションは自動でアーカイブされます（`archiveInactiveSessions`）。plan mode で終えた会話は plan mode で再開します（v2.1.246 以降）。
-* **Session history** の **Web** タブで、claude.ai のクラウドセッションを再開できます。会話のコピーをダウンロードするだけで、claude.ai には同期しません。Remote Control のセッションは、開いているフォルダのものならローカルの会話を開きます。
-* CLI 専用の機能: `!` の Bash ショートカットと Tab 補完。コマンドと Skill は一部だけです。
+### ターミナルの履歴と開いているタブ
+
+チャットパネルの Claude は、統合ターミナルで実行したコマンドと、開いているファイルを調べられます（拡張 2.1.339 以降）。
+
+| ツール                                    | 渡る内容                                                                       |
+| ----------------------------------------- | ------------------------------------------------------------------------------ |
+| `mcp__claude-vscode__getTerminalCommands` | 開いているターミナルの最近のコマンド、終了コード、出力の末尾                   |
+| `mcp__claude-vscode__getOpenEditors`      | エディタのタブにあるワークスペースのファイル、表示中の行番号、未保存かどうか   |
+
+- Manual と Accept edits では、既定で確認します。Auto・Plan・Bypass permissions では、確認しない場合があります。
+- 止めるには、ツール名で `ask` か `deny` のルールを書きます。`Read` のルール・`Read` のフック・サンドボックスは、ターミナルの出力を絞り込みません。
+- `claudeProcessWrapper` を設定した環境では使えません。**Attach Open File** をオフにしている間は、タブの一覧を取得できません。
+
+:::danger[食い違い]
+**vs-code-troubleshooting ページ**: サードパーティプロバイダと、テレメトリをオフにするなどしてフィーチャーフラグを取得しないセッションでは、どちらのツールも使えないとしています。
+
+**changelog 2.1.353**: テレメトリをオフにしていても、どちらも使えるようになりました。タブの一覧は、Bedrock・Vertex・Foundry でも使えます。
+:::
+
+### 差分と計画のレビュー
+
+- Manual では、編集のたびに差分をエディタに開き、許可を求めます。差分を直接書き換えてから **Yes** を押すと、書き換えた内容で適用します。
+- 差分は、パネルで **Yes** か **No** を押すまで保存せずに開いておきます。保存すると、編集を受け入れたことになる場合があります。
+- 変更ごとの **Accept this change**・**Reject this change** で 1 か所ずつ選べます（変更が 100 か所以下の差分）。
+- **Claude Code: Review Session Changes** は、このセッションで Claude が編集したファイルの差分を読み取り専用で開きます（v2.1.334 以降）。シェルコマンドだけが変えたファイルは含まない場合があります。
+- Plan の計画は Markdown の文書としてエディタに開きます。行コメントを付けてから、承認かフィードバックを選びます。
+- 編集を取り消すには、元のメッセージにカーソルを合わせ、曲がった矢印のボタンから **Rewind code to here** を選びます。
 
 <div class="src">
-  出典: [vs-code#use-the-prompt-box](https://code.claude.com/docs/en/vs-code#use-the-prompt-box) · [#automatic-context-from-your-selection-and-open-file](https://code.claude.com/docs/en/vs-code#automatic-context-from-your-selection-and-open-file) · [#get-started](https://code.claude.com/docs/en/vs-code#get-started) · [#resume-past-conversations](https://code.claude.com/docs/en/vs-code#resume-past-conversations) · [#resume-cloud-sessions-from-claude-ai](https://code.claude.com/docs/en/vs-code#resume-cloud-sessions-from-claude-ai) · [#automate-browser-tasks-with-chrome](https://code.claude.com/docs/en/vs-code#automate-browser-tasks-with-chrome)
+  出典: [vs-code-guide#add-context-to-a-prompt](https://code.claude.com/docs/en/vs-code-guide#add-context-to-a-prompt) · [#let-claude-read-your-terminal-commands-and-open-tabs](https://code.claude.com/docs/en/vs-code-guide#let-claude-read-your-terminal-commands-and-open-tabs) · [#control-and-review-edits](https://code.claude.com/docs/en/vs-code-guide#control-and-review-edits) · [vs-code-settings#keep-selections-in-excluded-or-gitignored-files-out-of-your-messages](https://code.claude.com/docs/en/vs-code-settings#keep-selections-in-excluded-or-gitignored-files-out-of-your-messages) · [vs-code-troubleshooting#claude-can’t-see-your-terminal-commands-or-open-tabs](https://code.claude.com/docs/en/vs-code-troubleshooting#claude-can’t-see-your-terminal-commands-or-open-tabs) · changelog 2.1.353
+</div>
+
+<span id="ch53-sessions" />
+
+## VS Code 拡張: セッションの管理
+
+- **Session history** ボタンかアクティビティバーの一覧から、開いているフォルダの過去の会話を再開します。
+- 14 日間活動のないセッションは、自動でアーカイブされます（`archiveInactiveSessions`。`0` でオフ）。開いているセッション、未読のセッション、グループに入れたセッションは対象外です。
+- 一覧の **Cloud** タブで、claude.ai のクラウドセッションを再開できます（v2.1.333 より前は **Web** タブ）。会話のコピーをダウンロードし、変更を claude.ai へ同期しません。
+- 並行して作業するには、**Open in New Tab** か **Open in New Window** で会話を増やします。`/fork` は、同じ履歴から別の会話を始めます。
+- タブのアイコンの点は状態を表します。青は許可待ち、オレンジはタブが隠れている間に完了したことを示します。
+- `/tasks` でエージェントマップを開き、サブエージェントとバックグラウンドタスクの確認と停止をします。待たされているコマンドは **Run in background** で裏に回します。
+- ウィンドウを再読み込みすると、1 時間以内に中断した手順を Claude が続けます（`continueAfterReload`）。サイドバーの会話は、直近 10 分以内にやり取りがあれば開き直します。
+- plan mode で終えた会話は、plan mode で再開します（v2.1.246 以降）。
+- `This session is still open somewhere else` は、別の Claude Code が同じ会話を開いている状態です。相手を終了してから **Open here anyway** を押します。
+
+CLI との違いは次のとおりです。
+
+- `!` のシェルショートカットと、一部のコマンドは CLI 専用です。使う場合は統合ターミナルで `claude` を実行します。
+- パネルの `/` メニューから、権限ルール、フック、メモリ、出力スタイル、サンドボックス、Remote Control の自動接続を設定できます。
+
+<div class="src">
+  出典: [vs-code-guide#manage-sessions-and-background-tasks](https://code.claude.com/docs/en/vs-code-guide#manage-sessions-and-background-tasks) · [vs-code-troubleshooting#fix-session-problems](https://code.claude.com/docs/en/vs-code-troubleshooting#fix-session-problems) · [vs-code-settings#use-the-prompt-box’s-command-menu](https://code.claude.com/docs/en/vs-code-settings#use-the-prompt-box’s-command-menu) · [#vs-code-extension-vs-claude-code-cli](https://code.claude.com/docs/en/vs-code-settings#vs-code-extension-vs-claude-code-cli)
 </div>
 
 <span id="ch53-settings" />
 
 ## `claudeCode.*` 設定とショートカット
 
-| 設定（`claudeCode.` を省略）      | 既定    | 内容                                                   |
-| --------------------------------- | ------- | ------------------------------------------------------ |
-| `useTerminal`                     | `false` | パネルの代わりにターミナルモード                       |
-| `preferredLocation`               | `panel` | `sidebar` か `panel`（新しいタブ）                     |
-| `lockEditorGroups`                | `true`  | Claude のタブのエディタグループを固定                  |
-| `autosave`                        | `true`  | Claude が読み書きする前に保存                          |
-| `useCtrlEnterToSend`              | `false` | <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Enter</kbd> で送信 |
-| `respectGitIgnore`                | `true`  | ファイル検索と選択文脈から除外                         |
-| `environmentVariables`            | `[]`    | Claude プロセスの環境変数                              |
-| `disableLoginPrompt`              | `false` | サードパーティプロバイダ用に認証画面を省く             |
-| `allowDangerouslySkipPermissions` | `false` | Bypass を選択肢に追加                                  |
-| `claudeProcessWrapper`            | なし    | Claude プロセスを起動する実行ファイル                  |
+| 設定（`claudeCode.` を省略）      | 既定    | 内容                                                                     |
+| --------------------------------- | ------- | ------------------------------------------------------------------------ |
+| `initialPermissionMode`           | なし    | 新しい会話の開始モード                                                   |
+| `allowDangerouslySkipPermissions` | `false` | Bypass permissions を選択肢に追加                                        |
+| `useTerminal`                     | `false` | パネルの代わりにターミナルモード                                         |
+| `preferredLocation`               | `panel` | `sidebar` か `panel`（エディタタブ）                                     |
+| `lockEditorGroups`                | `true`  | Claude のタブのために作ったエディタグループを固定（v2.1.274 以降）       |
+| `openSessionsInActiveGroup`       | `false` | Claude のタブがあるグループがないとき、一覧から開くタブを使用中のグループに開く（v2.1.335 以降） |
+| `autosave`                        | `true`  | Claude が読み書きする前に保存                                            |
+| `respectGitIgnore`                | `true`  | @メンションの候補と選択文脈から、`.gitignore` に一致するファイルを除外   |
+| `showFixActions`                  | `true`  | エラーと失敗したテストに **Fix with Claude Code** を表示（v2.1.331 以降） |
+| `useCtrlEnterToSend`              | `false` | <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Enter</kbd> で送信                   |
+| `escapeStopsClaude`               | `true`  | <kbd>Esc</kbd> で応答を止める（v2.1.330 以降）                           |
+| `promptSuggestions`               | `true`  | 応答の後に次のプロンプトを提案。使用量を消費する（v2.1.326 以降）        |
+| `contextUsageThreshold`           | `50`    | コンテキスト使用率の表示を始める割合（v2.1.330 以降）                    |
+| `systemNotifications`             | `false` | 別のウィンドウにいる間、完了と質問を OS の通知で知らせる（v2.1.354 以降） |
+| `environmentVariables`            | `[]`    | パネルのセッションの環境変数                                             |
+| `disableLoginPrompt`              | `false` | サードパーティプロバイダ用に認証画面を省く                               |
+| `claudeProcessWrapper`            | なし    | Claude プロセスを起動する実行ファイル。同梱版の代わりに使うなら v2.1.339 以降 |
 
-| ショートカット（Mac）                          | 動作                                                 |
-| ---------------------------------------------- | ---------------------------------------------------- |
-| <kbd>Cmd</kbd>+<kbd>Esc</kbd>                  | エディタと Claude のフォーカス切替                   |
-| <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Esc</kbd> | 新しい会話をエディタタブで開く                       |
-| <kbd>Option</kbd>+<kbd>K</kbd>                 | 現在のファイルと選択範囲の参照を挿入                 |
-| <kbd>Cmd</kbd>+<kbd>N</kbd>                    | 新しい会話（`enableNewConversationShortcut` が必要） |
-| <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>   | 閉じた Claude タブを再度開く                         |
-| <kbd>Ctrl</kbd>+<kbd>Option</kbd>+<kbd>F</kbd> | Focus view の切替                                    |
+| 操作                               | Mac                                            | Windows                                        | Linux                                           |
+| ---------------------------------- | ---------------------------------------------- | ---------------------------------------------- | ----------------------------------------------- |
+| エディタと Claude のフォーカス切替 | <kbd>Cmd</kbd>+<kbd>Esc</kbd>                  | <kbd>Alt</kbd>+<kbd>Y</kbd>                    | <kbd>Ctrl</kbd>+<kbd>Esc</kbd>                  |
+| 新しい会話をエディタタブで開く     | <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Esc</kbd> | <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>Y</kbd>   | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Esc</kbd> |
+| ファイルと選択範囲の参照を挿入     | <kbd>Option</kbd>+<kbd>K</kbd>                 | <kbd>Alt</kbd>+<kbd>K</kbd>                    | <kbd>Alt</kbd>+<kbd>K</kbd>                     |
+| 新しい会話 ※                       | <kbd>Cmd</kbd>+<kbd>N</kbd>                    | <kbd>Ctrl</kbd>+<kbd>N</kbd>                   | <kbd>Ctrl</kbd>+<kbd>N</kbd>                    |
+| 閉じた Claude タブを再度開く       | <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>   | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>  | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>   |
+| Focus view の切替                  | <kbd>Ctrl</kbd>+<kbd>Option</kbd>+<kbd>F</kbd> | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd>    | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd>     |
+| 音声入力の開始と停止               | <kbd>Cmd</kbd>+<kbd>D</kbd>                    | <kbd>Ctrl</kbd>+<kbd>D</kbd>                   | <kbd>Ctrl</kbd>+<kbd>D</kbd>                    |
 
-- Windows・Linux では <kbd>Cmd</kbd> を <kbd>Ctrl</kbd>、<kbd>Option</kbd> を <kbd>Alt</kbd> に読み替えます。
-- Claude Code 本体の設定は `~/.claude/settings.json` で CLI と共有します。
-- `vscode://anthropic.claude-code/open` で、外部ツールから新しい Claude タブを開けます。
+- ※ `enableNewConversationShortcut` を `true` にした場合だけ使えます。
+- Windows の <kbd>Alt</kbd>+<kbd>Y</kbd> と <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>Y</kbd> には拡張 2.1.335 以降が必要です。
+- macOS Tahoe 以降で <kbd>Cmd</kbd>+<kbd>Esc</kbd> が効かない場合は、システムの **Game Overlay** のショートカットを外します。
+- 権限ルール・フック・環境変数など Claude Code 本体の設定は、`~/.claude/settings.json` で CLI と共有します。
+
+### 外部ツールから開く URL
+
+| URL                                           | 動作                                                                                                  |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `vscode://anthropic.claude-code/open`           | 新しい Claude タブを開く。`prompt` は入力欄に入れるだけで送信しない。`session` はセッション ID を再開 |
+| `vscode://anthropic.claude-code/install-plugin` | プラグインのインストール画面を開く。`plugin` は必須、`marketplace` は配布元                          |
+
+ターミナルで開く `claude-cli://` のリンクは、`q`（5,000 文字まで）・`cwd`・`repo` を受け取ります。どのリンクもプロンプトを自動では送信しません。
 
 <div class="src">
-  出典: [vs-code#extension-settings](https://code.claude.com/docs/en/vs-code#extension-settings) · [#vs-code-commands-and-shortcuts](https://code.claude.com/docs/en/vs-code#vs-code-commands-and-shortcuts) · [#launch-a-vs-code-tab-from-other-tools](https://code.claude.com/docs/en/vs-code#launch-a-vs-code-tab-from-other-tools)
+  出典: [vs-code-settings#vs-code-extension-settings](https://code.claude.com/docs/en/vs-code-settings#vs-code-extension-settings) · [#vs-code-commands-and-shortcuts](https://code.claude.com/docs/en/vs-code-settings#vs-code-commands-and-shortcuts) · [#open-a-claude-code-tab-from-other-tools](https://code.claude.com/docs/en/vs-code-settings#open-a-claude-code-tab-from-other-tools) · [#share-a-plugin-install-link](https://code.claude.com/docs/en/vs-code-settings#share-a-plugin-install-link) · [vs-code-troubleshooting#fix-keyboard-shortcuts](https://code.claude.com/docs/en/vs-code-troubleshooting#fix-keyboard-shortcuts) · [deep-links#build-a-link](https://code.claude.com/docs/en/deep-links#build-a-link)
 </div>
 
 <span id="ch53-jetbrains" />
 
 ## JetBrains プラグイン <Badge text="Beta" variant="note" size="small" class="badge beta" />
 
-- IntelliJ IDEA・PyCharm・Android Studio・WebStorm・PhpStorm・GoLand などで動きます。プラグイン名と設定画面は **Claude Code \[Beta]** です。
+- IntelliJ IDEA・PyCharm・Android Studio・WebStorm・PhpStorm・GoLand などで動きます。設定画面の名前は **Claude Code \[Beta]** です。
 - プラグインは IDE の統合ターミナルで `claude` を起動して接続します。CLI を同梱しないため、CLI を別途インストールします（PATH になければ `Cannot launch Claude Code`）。
-- 機能: <kbd>Cmd</kbd>+<kbd>Esc</kbd> での起動、IDE の diff ビューア、選択範囲とタブの共有、<kbd>Cmd</kbd>+<kbd>Option</kbd>+<kbd>K</kbd> でのファイル参照、診断の共有。
+- 機能: <kbd>Cmd</kbd>+<kbd>Esc</kbd>（Windows・Linux は <kbd>Ctrl</kbd>+<kbd>Esc</kbd>）での起動、IDE の diff ビューア、選択範囲とタブの共有、<kbd>Cmd</kbd>+<kbd>Option</kbd>+<kbd>K</kbd>（Windows・Linux は <kbd>Alt</kbd>+<kbd>Ctrl</kbd>+<kbd>K</kbd>）でのファイル参照、診断の共有。
 - 外部ターミナルからは `/ide` で接続し、`Connected to IntelliJ IDEA.` のように表示されます。
 - 差分の表示先は `/config` の **Diff tool**（`diffTool`: `auto` か `terminal`）で、IDE に接続中だけ表示されます。
 
@@ -106,37 +209,40 @@ VS Code 拡張と JetBrains プラグイン、そして CLI が IDE とつなが
 * <kbd>Esc</kbd> で中断できない場合は、ターミナル設定の「Move focus to the editor with Escape」を外します。
 
 :::caution[注意]
-`acceptEdits` では、IDE が自動実行する設定ファイルを Claude が書き換え、Bash の確認を迂回しうると docs は警告しています。`acceptEdits` と auto mode は作業ディレクトリ内の編集を確認なしで通すため、編集は Manual を勧めています。
+`acceptEdits` では、IDE が自動実行する設定ファイルを Claude が書き換え、Bash の確認を迂回しうると docs は警告しています。`acceptEdits` と auto mode は、保護対象のパスを除き、作業ディレクトリ内の編集を確認なしで通します。docs は編集に Manual を使うことを勧めています。
 :::
 
 <div class="src">
-  出典: [jetbrains](https://code.claude.com/docs/en/jetbrains)（Features / Installation / Plugin settings / Special configurations / Security considerations） · [settings-reference#difftool](https://code.claude.com/docs/en/settings-reference#difftool)
+  出典: [jetbrains#features](https://code.claude.com/docs/en/jetbrains#features) · [#installation](https://code.claude.com/docs/en/jetbrains#installation) · [#plugin-settings](https://code.claude.com/docs/en/jetbrains#plugin-settings) · [#special-configurations](https://code.claude.com/docs/en/jetbrains#special-configurations) · [#security-considerations](https://code.claude.com/docs/en/jetbrains#security-considerations) · [settings-reference#difftool](https://code.claude.com/docs/en/settings-reference#difftool)
 </div>
 
 <span id="ch53-ide-mcp" />
 
 ## IDE MCP サーバー
 
-- 拡張・プラグインが有効なとき、ローカルの MCP サーバー `ide` が動き、CLI が自動で接続します。diff の表示、選択範囲の取得、Jupyter の実行に使います。設定項目がないため `/mcp` には表示されませんが、PreToolUse フックで MCP ツールを許可リスト管理している組織は、存在を知っておく必要があります。
-- 接続中は、各プロンプトに選択範囲と開いているファイルのパスが付き、`⧉ Selected N lines from <file>` と表示されます。`Read` の deny ルールに一致するファイルは渡しません。キューに入れたメッセージは <kbd>Enter</kbd> 時点の選択を保ちます。
-- 通信は loopback の `ws://` で、ポートは変更できません（VS Code は 10000–65535 のランダム、JetBrains は OS 割り当て）。起動ごとのトークンを `~/.claude/ide/<port>.lock`（VS Code では `0600`、ディレクトリは `0700`）に書き、CLI は `X-Claude-Code-Ide-Authorization` ヘッダーで提示します。
-- JetBrains の **Accept connections from all network interfaces** をオンにすると、ポートが LAN から届き、通信とトークンが平文で流れます。WSL2 では mirrored ネットワークを優先します。
+- 拡張・プラグインが有効なとき、ローカルの MCP サーバー `ide` が動き、CLI が自動で接続します。diff の表示、選択範囲の取得、診断、Jupyter の実行に使います。設定項目がないため `/mcp` には表示されません。PreToolUse フックで MCP ツールを許可リスト管理している組織は、フックでこのサーバーのツールを考慮します。
+- 接続中は、各プロンプトに選択範囲と開いているファイルのパスが付き、`⧉ Selected N lines from <file>` と表示されます。`Read` の deny ルールに一致するファイルは渡しません。キューに入れたメッセージは、送信した時点の選択を保ちます。
+- 通信は暗号化しない `ws://` で、ポートは変更できません（VS Code は 10000–65535 のランダム、JetBrains は OS 割り当て）。起動ごとのトークンを `~/.claude/ide/<port>.lock` に書き、CLI は `X-Claude-Code-Ide-Authorization` ヘッダーで提示します。macOS・Linux の VS Code では、ロックファイルの権限は `0600` です。
 
-| モデルに見えるツール                 | 内容                                                            |
-| ------------------------------------ | --------------------------------------------------------------- |
-| `mcp__ide__getDiagnostics`           | Problems パネル・インスペクションの診断（読み取り専用）         |
-| `mcp__ide__executeCode`              | アクティブな Jupyter ノートブックで Python を実行。VS Code のみ |
-| `mcp__claude-vscode__getDiagnostics` | VS Code のチャットパネル用の診断（v2.1.285 以降）               |
+:::caution[注意]
+JetBrains の **Accept connections from all network interfaces** は、Windows では既定でオンです。オンの間はポートが LAN から届き、ネットワーク経由の接続では通信とトークンが平文で流れます。loopback で届く環境ではオフにして IDE を再起動します。WSL2 では、先に mirrored ネットワークへ切り替えます。
+:::
 
-- サーバー上の他のツールは CLI 自身の UI 用で、モデルに渡る前に除かれます。
-- `executeCode` は末尾にセルを追加し、VS Code の Quick Pick で **Execute** か **Cancel** を毎回確認します。ノートブックがない、Jupyter 拡張がない、カーネルが Python でない場合は拒否します。
+| モデルに見えるツール                 | 内容                                                                         |
+| ------------------------------------ | ---------------------------------------------------------------------------- |
+| `mcp__ide__getDiagnostics`           | Problems パネル・インスペクションの診断（読み取り専用）                      |
+| `mcp__ide__executeCode`              | アクティブな Jupyter ノートブックのカーネルで Python を実行。VS Code のみ    |
+| `mcp__claude-vscode__getDiagnostics` | VS Code のチャットパネル用の診断（v2.1.285 以降）                            |
+
+- `ide` サーバー上の他のツールは CLI 自身の UI 用で、モデルに渡る前に除かれます。
+- `executeCode` は末尾にセルを追加し、VS Code の Quick Pick で **Execute** か **Cancel** を毎回確認します。アクティブなノートブック、Jupyter 拡張、Python カーネルが必要です。
 
 :::note[補足]
-診断を止めるには、`mcp__ide__getDiagnostics` と `mcp__claude-vscode__getDiagnostics` の両方を deny します。`Read` の deny はどちらにも効きません。`executeCode` を PreToolUse で許可しても、実行には Quick Pick の確認が要ります。
+診断を止めるには、`mcp__ide__getDiagnostics` と `mcp__claude-vscode__getDiagnostics` の両方を deny します。`executeCode` を PreToolUse で許可しても、実行には Quick Pick の確認が要ります。
 :::
 
 <div class="src">
-  出典: [vs-code#the-built-in-ide-mcp-server](https://code.claude.com/docs/en/vs-code#the-built-in-ide-mcp-server) · [jetbrains#the-built-in-ide-mcp-server](https://code.claude.com/docs/en/jetbrains#the-built-in-ide-mcp-server)
+  出典: [vs-code-settings#how-the-claude-code-cli-connects-to-vs-code](https://code.claude.com/docs/en/vs-code-settings#how-the-claude-code-cli-connects-to-vs-code) · [#tools-on-the-ide-mcp-server](https://code.claude.com/docs/en/vs-code-settings#tools-on-the-ide-mcp-server) · [#confirm-jupyter-notebook-cell-runs](https://code.claude.com/docs/en/vs-code-settings#confirm-jupyter-notebook-cell-runs) · [jetbrains#the-built-in-ide-mcp-server](https://code.claude.com/docs/en/jetbrains#the-built-in-ide-mcp-server)
 </div>
 
 <span id="ch53-connect" />
@@ -149,13 +255,15 @@ VS Code 拡張と JetBrains プラグイン、そして CLI が IDE とつなが
 | `/ide`                                                                 | IDE 連携の管理と状態表示。外部ターミナルから IDE に接続する                                                   |
 | `claude --ide`                                                         | 有効な IDE がちょうど 1 つあれば、起動時に自動接続する                                                        |
 | `autoConnectIde`（global config）                                      | `true` で外部ターミナルからも自動接続。既定 `false`。`/config` の **Auto-connect to IDE (external terminal)** |
-| `CLAUDE_CODE_AUTO_CONNECT_IDE`                                         | `autoConnectIde` より先に読む。`false` で無効、`true` で接続を強制（tmux で検出に失敗する場合など）           |
+| `CLAUDE_CODE_AUTO_CONNECT_IDE`                                         | `autoConnectIde` より優先する。`false` で無効、`true` で接続を強制（tmux で検出に失敗する場合など）           |
 | `autoInstallIdeExtension` / `CLAUDE_CODE_IDE_SKIP_AUTO_INSTALL=1`      | 外部ターミナルからの `/ide` による VS Code・Cursor・Devin Desktop への拡張インストールを許可 / 停止           |
 | `diffTool`（global config）                                            | `"auto"`（既定）で IDE の diff ビューア、`"terminal"` でターミナル                                            |
-| `CLAUDE_CODE_IDE_HOST_OVERRIDE` / `CLAUDE_CODE_IDE_SKIP_VALID_CHECK=1` | 接続先ホストの上書き（WSL など）/ ロックファイルの検証を省く                                                  |
+| `CLAUDE_CODE_IDE_HOST_OVERRIDE` / `CLAUDE_CODE_IDE_SKIP_VALID_CHECK=1` | 接続先ホストの上書き / ロックファイルの検証を省く                                                             |
 
-- v2.1.318 以降、`claude` の起動時に拡張をインストール・更新しません。VS Code の統合ターミナルでも、拡張を入れるまで `/ide` は `No available IDEs detected`、`/status` は `Not connected` になります。
+- v2.1.318 以降、`claude` の起動時に拡張をインストール・更新しません。
+- `/ide` が `No available IDEs detected` を返す場合は、拡張が入っていること、`claude` を実行したフォルダが IDE で開いていることを確かめます。
+- 拡張を削除しても戻ってくる場合は、`~/.claude.json` の `autoInstallIdeExtension` を `false` にしてから削除し直します。
 
 <div class="src">
-  出典: [vs-code#run-cli-in-vs-code](https://code.claude.com/docs/en/vs-code#run-cli-in-vs-code) · [settings-reference#autoconnectide](https://code.claude.com/docs/en/settings-reference#autoconnectide) · [#autoinstallideextension](https://code.claude.com/docs/en/settings-reference#autoinstallideextension) · [#difftool](https://code.claude.com/docs/en/settings-reference#difftool) · [env-vars](https://code.claude.com/docs/en/env-vars) · [cli-reference](https://code.claude.com/docs/en/cli-reference) · [commands](https://code.claude.com/docs/en/commands)
+  出典: [vs-code-settings#run-the-claude-code-cli-with-vs-code](https://code.claude.com/docs/en/vs-code-settings#run-the-claude-code-cli-with-vs-code) · [vs-code-troubleshooting#vs-code-extension-returns-after-an-uninstall](https://code.claude.com/docs/en/vs-code-troubleshooting#vs-code-extension-returns-after-an-uninstall) · [settings-reference#autoconnectide](https://code.claude.com/docs/en/settings-reference#autoconnectide) · [#autoinstallideextension](https://code.claude.com/docs/en/settings-reference#autoinstallideextension) · [#difftool](https://code.claude.com/docs/en/settings-reference#difftool) · [env-vars](https://code.claude.com/docs/en/env-vars) · [cli-reference](https://code.claude.com/docs/en/cli-reference) · [commands](https://code.claude.com/docs/en/commands)
 </div>

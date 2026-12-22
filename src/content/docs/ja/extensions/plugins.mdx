@@ -1,13 +1,13 @@
 ---
 title: "プラグイン"
-description: "Skill・エージェント・フック・MCP サーバーなどを 1 つのディレクトリにまとめ、1 単位で配布・有効化する仕組みです。この章では、構成とマニフェスト、パス変数と userConfig、読み込みと名前の衝突、有効化の優先順位とキャッシュ、バージョンと依存関係、claude plugin コマンド、コストの測り方と eval を扱います。"
+description: "Skill・エージェント・フック・MCP サーバーなどを 1 つのディレクトリにまとめ、1 単位で配布・有効化する仕組みです。この章では、構成とマニフェスト、パス変数と userConfig、読み込みと名前の衝突、claude.ai からの同期、有効化の優先順位とキャッシュ、バージョンと依存関係、claude plugin コマンド、コストの測り方と eval を扱います。"
 sidebar:
   order: 31
 ---
 
 import { Badge, FileTree } from "@astrojs/starlight/components";
 
-Skill・エージェント・フック・MCP サーバーなどを 1 つのディレクトリにまとめ、1 単位で配布・有効化する仕組みです。この章では、構成とマニフェスト、パス変数と userConfig、読み込みと名前の衝突、有効化の優先順位とキャッシュ、バージョンと依存関係、`claude plugin` コマンド、コストの測り方と eval を扱います。
+Skill・エージェント・フック・MCP サーバーなどを 1 つのディレクトリにまとめ、1 単位で配布・有効化する仕組みです。この章では、構成とマニフェスト、パス変数と userConfig、読み込みと名前の衝突、claude.ai からの同期、有効化の優先順位とキャッシュ、バージョンと依存関係、`claude plugin` コマンド、コストの測り方と eval を扱います。
 
 <span id="ch31-structure" />
 
@@ -48,7 +48,6 @@ Skill・エージェント・フック・MCP サーバーなどを 1 つのデ�
     - deploy-tool
   - scripts/
     - format.sh
-  - settings.json
   - .mcp.json
   - .lsp.json
 
@@ -68,7 +67,7 @@ docs の標準レイアウト例（抜粋）
 | ------------------ | ------------------------ | ----------------------- | ------------ | ---------------------------------------------------------------------------- |
 | Skill              | `skills/<name>/SKILL.md` | `skills`                | 追加         | `/<plugin>:<dir>`                                                            |
 | コマンド（旧形式） | `commands/*.md`          | `commands`              | 置換         | `commands/db/migrate.md` は `/my-plugin:db:migrate`                          |
-| エージェント       | `agents/*.md`            | `agents`（`.md` のみ）  | 置換         | `<plugin>:<name>`。サブフォルダも `:` で連結                                 |
+| エージェント       | `agents/*.md`            | `agents`（`.md` のみ）  | 置換         | `<plugin>:<name>`。既定フォルダではサブフォルダも `:` で連結                 |
 | フック             | `hooks/hooks.json`       | `hooks`                 | マージ       | `modules` を書くと Mod（[Mods](/claude-code-deep-dive/ja/extensions/mods/)） |
 | MCP サーバー       | `.mcp.json`              | `mcpServers`            | マージ       | `plugin:<plugin>:<server>`                                                   |
 | LSP サーバー       | `.lsp.json`              | `lspServers`            | マージ       | 拡張子ごとに 1 サーバー                                                      |
@@ -77,7 +76,8 @@ docs の標準レイアウト例（抜粋）
 | テーマ             | `themes/*.json`          | `experimental.themes`   | 置換         | `/theme` にファイルの `name` で並ぶ                                          |
 | モニター           | `monitors/monitors.json` | `experimental.monitors` | 置換         | セッション中ずっと動くコマンド                                               |
 | 実行ファイル       | `bin/`                   | なし                    | —            | Bash ツールの `PATH` に入る                                                  |
-| 既定の設定         | `settings.json`          | `settings`              | ファイル優先 | `agent`・`subagentStatusLine` のみ有効                                       |
+| チャンネル         | なし                     | `channels`              | —            | 同じプラグインの MCP サーバーに結び付ける                                    |
+| eval ケース        | `evals/`                 | `experimental.evals`    | 置換         | [Plugin evals](/claude-code-deep-dive/ja/extensions/plugins/#ch31-evals)     |
 
 置換キーを書くと既定フォルダは走査されず、両方あると `Default <folder>/ folder is ignored because the manifest sets "<key>"` と警告されます。`experimental` の形は今後変わり得ると docs は書いています。
 
@@ -112,13 +112,36 @@ docs の標準レイアウト例（抜粋）
 
 - `name` だけが必須です。空、空白、`@`、`:`、パス区切り、制御文字は使えません。kebab-case で書きます。
 - `displayName` は表示用です。マーケットプレイスのエントリにあれば、そちらが優先します。
-- `version` は semver として検査されません。設定すると、値を変えるまで同じ版に留まります。
-- `homepage` は URL として解釈できないと読み込みに失敗します。`repository` は検証されません。
+- `version` は semver として検査されません。設定すると、値を変えるまで同じ版に留まります。`command` ソース、claude.ai のマーケットプレイス、その場で読み込むローカルのプラグインには効きません。
+- `homepage` は URL として書きます。`author` や `homepage` のような表示用フィールドの書式が誤っていても、値を無視してプラグインを読み込み、`/plugin` と `claude plugin list` に注記を出します（v2.1.326 以降）。
 - `metadata`（v2.1.222 以降）は Claude Code が読みません。
 - `defaultEnabled` の既定は `true` で、エントリ側が優先します。
+- `engines` は対応する Claude Code の範囲です（v2.1.323 以降）。範囲外の版では、インストール・更新・読み込みをしません。v2.0.15〜v2.1.75 は、このキーがあるマニフェストを `Unrecognized key` で拒否します。
+- `network.hosts` は接続先の申告です（v2.1.328 以降）。validate が一覧にするだけで、通信の許可や遮断はしません。
+- `icon`・`documentationUrl`・`supportUrl`・`privacyPolicyUrl`・`termsOfServiceUrl` は、Anthropic のディレクトリの掲載ページで使います。
+
+```json title="plugin.json"
+{
+  "engines": { "claude-code": ">=2.1.323" },
+  "network": { "hosts": ["api.example.com"] }
+}
+```
+
+### Anthropic の名前に見えるプラグイン名
+
+`claude plugin validate` は、大小文字と区切り文字の違いを無視して名前を調べます。
+
+| 名前                                                                                 | 結果 |
+| ------------------------------------------------------------------------------------ | ---- |
+| `claude-`・`anthropic-`・`anthropics-`・`cc-plugin-` で始まる                        | エラー |
+| `claude`・`anthropic`・`anthropics`・`claude-code`・`claude-mods` そのもの           | エラー |
+| `official` が `claude` か `anthropic` と隣り合う（`official-claude-tools` など）     | エラー |
+| それ以外の位置に `claude`・`anthropic`・`anthropics` を単語として含む                | 警告 |
+
+エラーになる名前は `claude plugin init` と `claude plugin tag` も拒否します。インストールと読み込みは止まりません。
 
 <div class="src">
-  出典: [plugins/manifest-reference#manifest-file](https://code.claude.com/docs/en/plugins/manifest-reference#manifest-file) · [#fields](https://code.claude.com/docs/en/plugins/manifest-reference#fields)
+  出典: [plugins/manifest-reference#manifest-file](https://code.claude.com/docs/en/plugins/manifest-reference#manifest-file) · [#fields](https://code.claude.com/docs/en/plugins/manifest-reference#fields) · [#name](https://code.claude.com/docs/en/plugins/manifest-reference#name) · [#directory-listing-fields](https://code.claude.com/docs/en/plugins/manifest-reference#directory-listing-fields) · changelog 2.1.326
 </div>
 
 <span id="ch31-manifest-2" />
@@ -188,7 +211,7 @@ docs の標準レイアウト例（抜粋）
 
 | コンポーネントと展開されるフィールド                 | プロセスへのエクスポート                                |
 | ---------------------------------------------------- | ------------------------------------------------------- |
-| フック: `command`・`args`                            | ROOT・DATA・PROJECT\_DIR と `CLAUDE_PLUGIN_OPTION_<KEY>` |
+| フック: `command`・`args`                            | ROOT・DATA・PROJECT_DIR と `CLAUDE_PLUGIN_OPTION_<KEY>` |
 | モニター: `command`                                  | なし                                                    |
 | MCP stdio: `command`・`args`・`env`                  | ROOT・DATA・PROJECT_DIR                                 |
 | MCP http・sse・ws: `url`・`headers`・`headersHelper` | 対象外                                                  |
@@ -212,9 +235,9 @@ Windows では置換後のパスの多くがスラッシュ区切りになりま
 | `description`（必須） | ラベルの下の説明                                                         |
 | `required`            | `true` なら空の値を受け付けない                                          |
 | `default`             | 文字列・数値・真偽値・文字列の配列                                       |
-| `options`             | `string` の選択肢（各 1〜64 文字）。書くと v2.1.271 未満では読み込めない |
+| `options`             | `string` の選択肢（各 1〜64 文字）。書くと v2.1.271 未満では読み込めない。`multiple`・`sensitive` とは併用できず、一覧内の `default` か `required: true` が必要 |
 | `multiple`            | `string` の配列を許す                                                    |
-| `sensitive`           | 入力を伏せ、settings ではなく OS の資格情報ストアに保存                  |
+| `sensitive`           | 入力を伏せ、settings ではなく資格情報ストア（macOS は Keychain、他は `~/.claude/.credentials.json`）に保存 |
 | `min`・`max`          | `number` の範囲                                                          |
 
 キーは英数字と `_` で、数字から始められません。各項目は厳格なオブジェクトで、未知のキーは検証エラーになります。
@@ -223,7 +246,13 @@ Windows では置換後のパスの多くがスラッシュ区切りになりま
 - **`${user_config.KEY}`**: MCP と LSP の設定、exec 形式フックの `args`、Skill・エージェントの本文で展開されます。本文では `sensitive` の値はプレースホルダーになります。
 - **`CLAUDE_PLUGIN_OPTION_<KEY>`**: 全項目がフックのプロセスへ渡ります（`api_token` なら `$CLAUDE_PLUGIN_OPTION_API_TOKEN`）。
 - シェル形式のフック、モニター、MCP の `headersHelper` は `${user_config.*}` を拒否します。展開した値をシェルが再解釈するためです。モニターと `headersHelper` には値を渡す手段がありません。
-- **入力の経路**: 未設定の項目のダイアログは、`/plugin` でのインストール・有効化と `/plugin configure <plugin>@<marketplace>` で開きます。`--plugin-dir` と `claude plugin install` では開きません。シェルからは `--config KEY=VALUE` か `claude plugin configure <id> --values-stdin` で渡します。
+- **入力の経路**: ダイアログが開くのは次の場合です。`--plugin-dir` と `claude plugin install` では開きません。
+
+  - インストール時に、`default` の無い `required` の項目が未設定のとき
+  - **Installed** タブで有効にし、未設定の項目があるとき
+  - `/plugin configure <plugin>@<marketplace>` を実行したとき
+
+- シェルからは `--config KEY=VALUE` か `claude plugin configure <id> --values-stdin` で渡します。
 
 <div class="src">
   出典: [plugins/manifest-reference#user-configuration](https://code.claude.com/docs/en/plugins/manifest-reference#user-configuration) · [#fields-that-run-through-a-shell](https://code.claude.com/docs/en/plugins/manifest-reference#fields-that-run-through-a-shell) · [plugins/components#when-the-configuration-dialog-appears](https://code.claude.com/docs/en/plugins/components#when-the-configuration-dialog-appears)
@@ -231,7 +260,7 @@ Windows では置換後のパスの多くがスラッシュ区切りになりま
 
 <span id="ch31-hooks-monitors" />
 
-## フック・モニター・`bin/`・既定の設定
+## フック・モニター・`bin/`・`agent` 設定
 
 ### フック
 
@@ -241,25 +270,24 @@ Windows では置換後のパスの多くがスラッシュ区切りになりま
 - 自分の MCP ツールには `mcp__plugin_<plugin>_<server>__<tool>` の完全名で matcher を書きます。サーバー名だけでは発火しません。
 - イベントと入出力は [Hooks](/claude-code-deep-dive/ja/extensions/hooks/) で扱います。
 
-### 既定の設定（`settings.json`・`settings`）
+### プラグインの `agent` 設定
 
-- 効くのは `agent` と `subagentStatusLine` だけで、他のキーは捨てられます。
-- プラグインの既定値は設定の最下層です。ユーザーの `agent` が勝ちます。2 つのプラグインが同じキーを持つと、後に読んだ方が勝ちます。
+- プラグインが既定のエージェントを決める `agent` 設定は 2.1.323 で非推奨になりました。まだ効きますが、起動時、`claude plugin list`、`claude plugin validate` で警告が出ます。docs のリファレンスからは記載が消えています。
 
 ### モニター
 
 - `name`・`command`・`description` が必須です。`when` は `"always"`（既定。開始時と再読み込み時）か `"on-skill-invoke:<skill>"` です。
 - セッションの作業ディレクトリで、ユーザーの全権限で、サンドボックスの外で動きます。出力は通知として Claude に届きます。
-- `-p` では起動しません。feature flag を取得しない環境（Bedrock・Foundry など、`DISABLE_TELEMETRY`）では v2.1.310 以降が必要です。
+- `-p` では起動しません。feature flag を取得しない環境（Bedrock・Foundry など、`DISABLE_TELEMETRY`、`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`）では v2.1.310 以降が必要です。
 - `${user_config.*}` は使えず、`CLAUDE_PLUGIN_OPTION_<KEY>` も渡りません。途中で無効化しても、セッション終了まで動き続けます。
 
 ### `bin/`
 
-- 有効な間は Bash ツールの `PATH` に入ります。ユーザーの `PATH` より後ろなので、`git` や `ls` は上書きできません。
-- `bin/` を持つプラグインは、claude.ai と Cowork にはインストールされません。
+- 有効な間は Bash ツールの `PATH` に入ります。PowerShell ツールではサンドボックス外のコマンドだけが対象です。ユーザーの `PATH` より後ろなので、`git` や `ls` は上書きできません。
+- `bin/` を持つプラグインは、claude.ai と Cowork にはインストールされません。validate は注記として示します。
 
 <div class="src">
-  出典: [plugins/components#hooks](https://code.claude.com/docs/en/plugins/components#hooks) · [#monitors](https://code.claude.com/docs/en/plugins/components#monitors) · [#executables](https://code.claude.com/docs/en/plugins/components#executables) · [#default-settings](https://code.claude.com/docs/en/plugins/components#default-settings) · [plugins/manifest-reference#monitors](https://code.claude.com/docs/en/plugins/manifest-reference#monitors)
+  出典: [plugins/components#hooks](https://code.claude.com/docs/en/plugins/components#hooks) · [#monitors](https://code.claude.com/docs/en/plugins/components#monitors) · [#executables](https://code.claude.com/docs/en/plugins/components#executables) · [plugins/manifest-reference#monitors](https://code.claude.com/docs/en/plugins/manifest-reference#monitors) · changelog 2.1.323（`agent` の非推奨はリファレンス未掲載）, 2.1.346
 </div>
 
 <span id="ch31-mcp-lsp" />
@@ -273,17 +301,17 @@ Windows では置換後のパスの多くがスラッシュ区切りになりま
 | `mcpServers` の値                   | 動作                                         |
 | ----------------------------------- | -------------------------------------------- |
 | `"./mcp/servers.json"`              | `mcpServers` マップとして読む                |
-| `"./bundle.mcpb"`                   | `.mcpb-cache/` に展開して読む（`.dxt` も可） |
+| `"./bundle.mcpb"`                   | `~/.claude/plugins/mcpb/` に展開して読む（v2.1.324 以降。`.dxt` も可） |
 | `"https://example.com/server.mcpb"` | ダウンロードして展開                         |
 | インラインのマップ                  | 名前ごとのサーバー設定                       |
 
 MCPB サーバーの名前はバンドル側の `name` です。必須の `user_config` が未設定だと起動しません。`/plugin` の **Configure** か `--config <server>.<key>=<value>`（v2.1.285 以降）で設定します。接続の詳細は [MCP](/claude-code-deep-dive/ja/extensions/mcp/) で扱います。
 
 - `.lsp.json` はサーバー名から設定への対応で、包みはありません。validate はこのファイルを読みません。不正なエントリが 1 つでもあると、ファイル全体が読み飛ばされます。
-- 必須は `command` と `extensionToLanguage`（キーは `.` 始まり）です。任意: `args`、`transport`（`socket` も受け付けるが常に stdio）、`env`、`initializationOptions`、`settings`、`workspaceFolder`、`startupTimeout`、`shutdownTimeout`、`requestTimeout`（既定 60000、v2.1.288 以降）、`restartOnCrash`（既定 true）、`maxRestarts`、`diagnostics`（既定 true）。
+- 必須は `command` と `extensionToLanguage`（キーは `.` 始まり）です。任意: `args`、`transport`（`socket` も受け付けるが常に stdio）、`env`、`initializationOptions`、`settings`、`workspaceFolder`、`startupTimeout`（既定は応答まで待つ）、`shutdownTimeout`（既定 60000、v2.1.333 以降）、`requestTimeout`（既定 60000、v2.1.288 以降）、`restartOnCrash`（既定 true）、`maxRestarts`、`diagnostics`（既定 true）。
 - バイナリは同梱されません。`PATH` に無いと `Executable not found in $PATH` になります。
 - 1 つの拡張子は先に登録したサーバーだけが受け持ちます。stdout はプロトコル専用で、ヘッダー 64 KiB・本文 32 MiB を超えると切断され、クラッシュとして数えられます。
-- 公式マーケットプレイスには 13 個のコードインテリジェンスプラグインがあります。編集後の診断と読み取り専用の `LSP` ツールが加わります。クラウドセッションでは起動しません。
+- 公式マーケットプレイスには、言語ごとのコードインテリジェンスプラグインがあります。編集後の診断と読み取り専用の `LSP` ツールが加わります。クラウドセッションでは起動しません。
 
 <div class="src">
   出典: [plugins/components#mcp-servers](https://code.claude.com/docs/en/plugins/components#mcp-servers) · [#lsp-servers](https://code.claude.com/docs/en/plugins/components#lsp-servers) · [plugins/manifest-reference#mcpservers](https://code.claude.com/docs/en/plugins/manifest-reference#mcpservers) · [#lspservers](https://code.claude.com/docs/en/plugins/manifest-reference#lspservers) · [plugins/code-intelligence](https://code.claude.com/docs/en/plugins/code-intelligence)
@@ -296,28 +324,29 @@ MCPB サーバーの名前はバンドル側の `name` です。必須の `user_
 | 指定方法                  | 動作                                                                                                           |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `--plugin-dir <path>`     | ディレクトリか `.zip`。フラグ 1 つにパス 1 つで、繰り返せる                                                    |
-| `--plugin-url <url>`      | 起動時に `.zip` を取得。失敗してもプラグインなしで起動し、**Errors** タブに記録                                |
-| `CLAUDE_CODE_PLUGIN_DIRS` | 絶対パスを `:`（Windows は `;`）区切り。相対パスは無視。project・local 設定からは設定できない（v2.1.280 以降） |
+| `--plugin-url <url>`      | 起動時に `.zip` を取得。空白区切りの URL を 1 つの引用符で渡せる。失敗してもプラグインなしで起動し、**Errors** タブに記録 |
+| `CLAUDE_CODE_PLUGIN_DIRS` | 絶対パスか `~` で始まるパスを `:`（Windows は `;`）区切り。相対パスは無視。project・local 設定からは設定できない（v2.1.280 以降） |
 
 - `.claude-plugin/` もコンポーネントも無いフォルダを渡すと、直下で `.claude-plugin/plugin.json` を持つ子をそれぞれ読み込みます（v2.1.265 以降）。`.claude-plugin/` に `marketplace.json` だけがあっても同様で、その `marketplace.json` は読みません（v2.1.281 以降）。
 - ディレクトリはコピーせずにその場で読みます。対話セッションでは、子フォルダの追加と削除にも追従します。
 - ID は `<name>@inline` です。`"enabledPlugins": {"hello-plugin@inline": false}` で止められます。
 
-```text
+```text title="実測 2.1.354" frame="terminal"
 $ claude plugin init my-tool
 ✔ Created plugin "my-tool" at ~/.claude/skills/my-tool
-It will auto-load next session as my-tool@skills-dir.
-Run /reload-plugins to load it now.
+  It will auto-load next session as my-tool@skills-dir. Run /reload-plugins to load it now.
+  Disable: claude plugin disable my-tool@skills-dir. Remove: delete the directory.
 ```
 
 - `~/.claude/skills/<name>/` か `.claude/skills/<name>/` に `.claude-plugin/plugin.json` があれば、インストールなしで毎セッション読み込みます。
 - ルートの `SKILL.md` は個人の Skill として `/my-tool` になります。`skills/` 配下は `/my-tool:example` です。
-- プロジェクト側は workspace trust の承認が必要で、primary working directory だけを見ます。MCP はサーバーごとに承認され、MCPB とモニターは読み込まれません。
-- `strictPluginOnlyCustomization` や、`skills-dir` を含まない `strictKnownMarketplaces` があると、エラー表示なしで読み込まれません。
-- 2.1.321 から、`~/.claude/plugins` の中の `.claude/skills` は、Claude がそこで作業しても読み込まれません。
+- プロジェクト側は、そのフォルダ自体の workspace trust が必要です。primary working directory だけを見て、親ディレクトリは探しません。MCP はサーバーごとに承認され、MCPB、モニター、プラグインの外のファイルで宣言した MCP サーバーは読み込まれません。
+- `strictPluginOnlyCustomization`、`skills-dir` を含まない `strictKnownMarketplaces`、`skills-dir` を含む `blockedMarketplaces` のどれかがあると、エラー表示なしで読み込まれません。
+- `~/.claude/plugins` の中と、`--plugin-dir` で渡したプラグインの中の `.claude/skills` は読み込まれません（それぞれ 2.1.321、2.1.325 から）。
+- managed の `disableSideloadFlags` は、`--plugin-dir`・`--plugin-url`・`CLAUDE_CODE_PLUGIN_DIRS` を起動時に拒否します。
 
 <div class="src">
-  出典: [plugins/create#develop-without-a-marketplace](https://code.claude.com/docs/en/plugins/create#develop-without-a-marketplace) · [plugins/cli-reference#flags-that-load-a-plugin-for-one-session](https://code.claude.com/docs/en/plugins/cli-reference#flags-that-load-a-plugin-for-one-session) · [plugins/loading#plugins-shared-through-a-repository](https://code.claude.com/docs/en/plugins/loading#plugins-shared-through-a-repository) · changelog 2.1.321
+  出典: [plugins/create#develop-without-a-marketplace](https://code.claude.com/docs/en/plugins/create#develop-without-a-marketplace) · [plugins/cli-reference#flags-that-load-a-plugin-for-one-session](https://code.claude.com/docs/en/plugins/cli-reference#flags-that-load-a-plugin-for-one-session) · [plugins/loading#plugins-shared-through-a-repository](https://code.claude.com/docs/en/plugins/loading#plugins-shared-through-a-repository) · changelog 2.1.321, 2.1.325 · 実機確認 2.1.354
 </div>
 
 <span id="ch31-ids" />
@@ -329,7 +358,7 @@ Run /reload-plugins to load it now.
 | `@<marketplace>` | マーケットプレイスからインストール。名前はエントリ名                               |
 | `@inline`        | `--plugin-dir`・`--plugin-url`・`CLAUDE_CODE_PLUGIN_DIRS`・SDK の `plugins`        |
 | `@skills-dir`    | skills ディレクトリのプラグイン                                                    |
-| `@synced`        | claude.ai のアカウントや組織で有効にしたもの                                       |
+| `@synced`        | claude.ai のアカウントや組織で有効にしたもの（[同期](/claude-code-deep-dive/ja/extensions/plugins/#ch31-synced)） |
 | `@builtin`       | Claude Code の内蔵プラグイン（[Mods](/claude-code-deep-dive/ja/extensions/mods/)） |
 
 同じ manifest 名が複数あるときの優先順は、次のとおりです。
@@ -340,7 +369,7 @@ Run /reload-plugins to load it now.
 4. skills-dir 版（`~/.claude/skills/` がプロジェクトより先）
 5. claude.ai から同期した版
 
-- インストール・更新・有効化・無効化・ディスク上の編集を、再起動せずに反映します。`/plugin` で変更して閉じると自動で実行されます。
+`/reload-plugins` は、インストール・更新・有効化・無効化・ディスク上の編集を、再起動せずに反映します。`/plugin` で変更して閉じると自動で実行されます。新しくインストールしたプラグインは、開いているセッションが自分で読み込みます（2.1.339 以降）。別のターミナルの `claude plugin install` で入れたものも対象です。
 
 ```text
 Reloaded: N plugins · N skills · N agents · N hooks ·
@@ -348,11 +377,45 @@ N plugin MCP servers · N plugin LSP servers
 ```
 
 - MCP サーバーか `LSP` ツールの増減で prompt cache が壊れる場合は、適用せずに `Run /reload-plugins --force to apply.` と表示します。
-- `-p`・SDK・Desktop でも動きます（v2.1.260 以降）。ただし本人が入力したときだけで、プラグインの MCP サーバーの接続と切断はしません。
+- `-p`・SDK・Desktop でも動きます（v2.1.260 以降）。ただし本人がそのセッションに入力したときだけで、Remote Control 経由では拒否されます。プラグインの MCP サーバーの接続と切断はしません。
 - 別マーケットプレイスの同名プラグインを 2 つ有効にすると、フックを登録するのは片方だけです。**Errors** タブに `Its hooks.json hooks do not run` と出ます（v2.1.296 以降）。
 
+:::danger[食い違い]
+
+- **docs**（plugins/cli-reference のエラー文）: "Built-in plugins don't appear in `claude plugin list`."
+- **実機 2.1.354**: `claude plugin list` は `Built-in plugins:` の見出しで `@builtin` のプラグインを並べる。
+
+本資料は実機の結果を採ります。
+:::
+
 <div class="src">
-  出典: [plugins/loading#find-where-a-plugin-came-from](https://code.claude.com/docs/en/plugins/loading#find-where-a-plugin-came-from) · [#name-conflicts](https://code.claude.com/docs/en/plugins/loading#name-conflicts) · [plugins/cli-reference#reload-plugins](https://code.claude.com/docs/en/plugins/cli-reference#reload-plugins)
+  出典: [plugins/loading#find-where-a-plugin-came-from](https://code.claude.com/docs/en/plugins/loading#find-where-a-plugin-came-from) · [#name-conflicts](https://code.claude.com/docs/en/plugins/loading#name-conflicts) · [plugins/cli-reference#reload-plugins](https://code.claude.com/docs/en/plugins/cli-reference#reload-plugins) · changelog 2.1.337, 2.1.339 · 実機確認 2.1.354
+</div>
+
+<span id="ch31-synced" />
+
+## claude.ai から同期されるプラグイン（`@synced`）
+
+- claude.ai のアカウントで有効にしたプラグインと、組織がメンバー向けに有効にしたプラグインは、`<name>@synced` として読み込まれます。マーケットプレイスもインストール記録もありません。
+- ターミナルでは、Claude Code を起動するたびに 1 回、裏で同期します（v2.1.273 以降）。クラウドセッションと Cowork では、セッションの開始時に取得します。
+- 実行中のセッションに増減が届くと、`Plugins changed. Run /reload-plugins to activate.` と表示します。
+- ターミナルでの同期には claude.ai のサインインが必要です。次のセッションでは同期も読み込みもしません。
+
+  - `ANTHROPIC_AUTH_TOKEN`・`CLAUDE_CODE_OAUTH_TOKEN`・`apiKeyHelper` で認証する
+  - feature flag を取得しない（`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` など）。`DISABLE_TELEMETRY` だけなら v2.1.341 以降は同期する
+  - `--bare`、`--safe-mode`、`user` を含まない `--setting-sources` で起動する
+
+| 止める対象                 | 方法                                                                              |
+| -------------------------- | --------------------------------------------------------------------------------- |
+| 1 つ                       | `claude plugin disable <name>@synced`（user の `enabledPlugins` に `false` を書く） |
+| プロジェクトで 1 つ        | `.claude/settings.json` の `enabledPlugins` に `"<name>@synced": false`           |
+| その端末のターミナルで全部 | user か managed の `syncClaudeAiPlugins: false`                                   |
+
+- `syncClaudeAiPlugins: false` にすると、次の起動で同期済みのプラグインを `~/.claude/plugins/.trash/` に移します。
+- 組織が必須にしたプラグインは無効化できず、`claude plugin list` に `required by your org` と出ます。削除は claude.ai で行います。
+
+<div class="src">
+  出典: [plugins/loading#synced-plugins](https://code.claude.com/docs/en/plugins/loading#synced-plugins) · [#sign-in-requirements-for-terminal-sync](https://code.claude.com/docs/en/plugins/loading#sign-in-requirements-for-terminal-sync) · [#control-which-synced-plugins-load](https://code.claude.com/docs/en/plugins/loading#control-which-synced-plugins-load) · [settings-reference#syncclaudeaiplugins](https://code.claude.com/docs/en/settings-reference#syncclaudeaiplugins)
 </div>
 
 <span id="ch31-enable" />
@@ -361,7 +424,7 @@ N plugin MCP servers · N plugin LSP servers
 
 | ソース      | 場所と効き方（下ほど優先）                                      |
 | ----------- | --------------------------------------------------------------- |
-| `--add-dir` | 渡したディレクトリの `.claude/settings.json`。`true` だけが効く |
+| `--add-dir` | 渡したディレクトリの `settings.json` と `settings.local.json`。対話ターミナルでは、`true` が効くにはそのフォルダの信頼の保存が必要（v2.1.319 以降） |
 | user        | `~/.claude/settings.json`                                       |
 | project     | `.claude/settings.json`                                         |
 | local       | `.claude/settings.local.json`                                   |
@@ -369,21 +432,29 @@ N plugin MCP servers · N plugin LSP servers
 | managed     | `true` は強制有効、`false` は禁止。上書き不可                   |
 
 - プラグイン ID ごとにマージし、その ID に触れている最上位の値が勝ちます。
-- project の `true` だけでは、外部ソースのプラグインは取得されません（相対パスのソースとシードは例外）。取得されるのは、user・git 管理外の local・`--settings`・managed が `true` のときです。
+- 外部ソースのプラグインを取得するのは、user・git 管理外の local・`--settings`・managed のどれかが `true` のときです。
+- project の `true` だけでは、自分の端末にインストールするまで読み込まれません。`claude plugin install <name>@<marketplace> --scope project` で入れます。次の場合は、インストールなしで読み込めます。
+
+  - シードにあるプラグイン
+  - ローカルパスから追加したマーケットプレイスの、相対パスのプラグイン
+  - git マーケットプレイスの相対パスのプラグイン。`/reload-plugins` か、`-p` では `CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1` が必要
 
 | `~/.claude/plugins` 以下                  | 中身                          |
 | ----------------------------------------- | ----------------------------- |
 | `cache/<marketplace>/<plugin>/<version>/` | 版ごとのコピー                |
 | `data/<plugin-id>/`                       | `${CLAUDE_PLUGIN_DATA}`       |
 | `marketplaces/<name>/`                    | git・URL のマーケットプレイス |
+| `mcpb/`                                   | 展開した MCP バンドル         |
+| `synced/`・`.trash/`                      | claude.ai から同期したものと、同期から外れたもの |
 | `installed_plugins.json`                  | インストール記録              |
+| `known_marketplaces.json`                 | 取得したマーケットプレイスの記録 |
 | `flagged-plugins.json`                    | 掲載終了で外したもの          |
 
-- ルートは `CLAUDE_CODE_PLUGIN_CACHE_DIR` で変えられます。旧版には `.orphaned_at` が付き、14 日後に消えます。
-- コピーされる版では、`package.json` とロックファイルがあれば依存を自動で入れます。`--ignore-scripts` 付き、60 秒まで、無効化はできません。
+- ルートは `CLAUDE_CODE_PLUGIN_CACHE_DIR` で変えられます（`synced/` と `.trash/` を除く）。旧版には `.orphaned_at` が付き、14 日後に消えます。
+- コピーされる版では、`package.json` とロックファイル（`bun.lock`、`npm-shrinkwrap.json`、`package-lock.json` の順に採用）があれば依存を自動で入れます。対象はレジストリのパッケージだけです。`--ignore-scripts` 付き、60 秒まで、無効化はできません。
 
 <div class="src">
-  出典: [plugins/loading#find-where-a-plugin-is-enabled](https://code.claude.com/docs/en/plugins/loading#find-where-a-plugin-is-enabled) · [#find-plugins-on-disk](https://code.claude.com/docs/en/plugins/loading#find-plugins-on-disk) · [#node-js-package-dependencies](https://code.claude.com/docs/en/plugins/loading#node-js-package-dependencies)
+  出典: [plugins/loading#find-where-a-plugin-is-enabled](https://code.claude.com/docs/en/plugins/loading#find-where-a-plugin-is-enabled) · [#enabled-in-project-settings-but-not-installed](https://code.claude.com/docs/en/plugins/loading#enabled-in-project-settings-but-not-installed) · [#find-plugins-on-disk](https://code.claude.com/docs/en/plugins/loading#find-plugins-on-disk) · [#node-js-package-dependencies](https://code.claude.com/docs/en/plugins/loading#node-js-package-dependencies)
 </div>
 
 <span id="ch31-versions" />
@@ -394,7 +465,7 @@ manifest の `version`、エントリの `version` の順に使います。ど�
 
 | ソース                             | 版の値                                                                 |
 | ---------------------------------- | ---------------------------------------------------------------------- |
-| `github`・`url`・`git-subdir`      | コミット SHA の先頭 12 文字                                            |
+| `github`・`url`・`git-subdir`      | コミット SHA の先頭 12 文字（`git-subdir` はパスのハッシュも付く）     |
 | `archive`                          | SHA-256 の先頭 12 文字                                                 |
 | git マーケットプレイス内の相対パス | そのディレクトリのコミット SHA                                         |
 | git でないローカル、`npm`          | `unknown`                                                              |
@@ -404,13 +475,13 @@ manifest の `version`、エントリの `version` の順に使います。ど�
 - 版が同じなら `claude plugin update` は `<name> is already at the latest version (<version>).` と表示します。
 
 * **インストール前の更新**: `name@marketplace` の指定では、その marketplace を先に更新します。名前だけの `claude plugin install` は何も更新しません。
-* **実行タイミング**: 対話セッションで最初のメッセージを送ると、最大 10 分後に自動更新が走ります。ディスク上のプラグインが更新され、`Plugin updated: <name> · Run /reload-plugins to apply` と出ます。
-* **有効かどうか**: `extraKnownMarketplaces` の `autoUpdate`、`/plugin` のトグル、既定値の順です。既定で有効なのは公式（`knowledge-work-plugins`・`first-party-plugins` を除く）と claude.ai から追加したものです。
+* **実行タイミング**: 対話セッションで最初のメッセージを送ると、最大 10 分後に自動更新が走ります。ディスク上のプラグインが更新されます。実行中のセッションには `/reload-plugins` で反映します。
+* **有効かどうか**: `extraKnownMarketplaces` の `autoUpdate`、`/plugin` のトグル（`known_marketplaces.json`）、既定値の順です。既定で有効なのは公式（`knowledge-work-plugins`・`first-party-plugins` を除く）と claude.ai から追加したものです。自動更新されない managed のマーケットプレイスは、`/status` の Marketplace auto-update 行に理由付きで出ます。
 * **停止**: `DISABLE_UPDATES`・`DISABLE_AUTOUPDATER`・`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` で全体が止まります。`FORCE_AUTOUPDATE_PLUGINS=1` で再開します。エントリに `headersHelper` があるプラグインは対象外です。
 * **反映**: 実行中のセッションは旧版のパスを使い続けます。フック・MCP・LSP は `/reload-plugins` で切り替わり、モニターは再起動が必要です。
 
 <div class="src">
-  出典: [plugins/loading#how-claude-code-computes-the-version](https://code.claude.com/docs/en/plugins/loading#how-claude-code-computes-the-version) · [#when-claude-code-refreshes-a-marketplace-before-an-install](https://code.claude.com/docs/en/plugins/loading#when-claude-code-refreshes-a-marketplace-before-an-install) · [#when-auto-update-runs](https://code.claude.com/docs/en/plugins/loading#when-auto-update-runs)
+  出典: [plugins/loading#how-claude-code-computes-the-version](https://code.claude.com/docs/en/plugins/loading#how-claude-code-computes-the-version) · [#when-claude-code-refreshes-a-marketplace-before-an-install](https://code.claude.com/docs/en/plugins/loading#when-claude-code-refreshes-a-marketplace-before-an-install) · [#when-auto-update-runs](https://code.claude.com/docs/en/plugins/loading#when-auto-update-runs) · changelog 2.1.329
 </div>
 
 <span id="ch31-deps" />
@@ -438,13 +509,15 @@ manifest の `version`、エントリの `version` の順に使います。ど�
 | `~2.1`   | `~3.0`   | B が `has conflicting version requirements` で失敗 |
 | `=2.1.0` | なし     | 2.1.0 に固定。自動更新も新版を飛ばす               |
 
-- 別の marketplace の依存には、ルート marketplace の `allowCrossMarketplaceDependenciesOn` が必要です。
+- 別の marketplace の依存には、ルート marketplace の `allowCrossMarketplaceDependenciesOn` が必要です。同じスコープでインストール済みかつ有効なら不要です。
+- 新しい版で増えた依存は、自動更新と `claude plugin update` でも入ります（v2.1.319 以降）。`command` ソースと `headersHelper` の依存は自動では入りません。
+- `optionalDependencies` に書いたプラグインは、一緒にインストールされ、単独で無効化やアンインストールができます（2.1.331 で追加）。
 - 依存されているプラグインは無効化できません。自動で入った依存は `claude plugin prune` か `uninstall --prune` で消します。
 - 開発中は `claude --plugin-dir ./my-dependency --plugin-dir ./my-plugin` で両方を読み込みます。この場合、範囲は検査されません。
 - `claude plugin tag --push` は検証のうえで `Created tag secrets-vault--v2.1.0` のようにタグを作ります。
 
 <div class="src">
-  出典: [plugins/dependencies](https://code.claude.com/docs/en/plugins/dependencies) · [plugins/manifest-reference#dependencies](https://code.claude.com/docs/en/plugins/manifest-reference#dependencies)
+  出典: [plugins/dependencies](https://code.claude.com/docs/en/plugins/dependencies) · [plugins/manifest-reference#dependencies](https://code.claude.com/docs/en/plugins/manifest-reference#dependencies) · changelog 2.1.331（`optionalDependencies` はリファレンス未掲載）
 </div>
 
 <span id="ch31-scopes" />
@@ -459,16 +532,22 @@ manifest の `version`、エントリの `version` の順に使います。ど�
 | managed  | managed settings              | 更新はできるが、インストール先にはできない   |
 
 - 同じプラグインでは local、project、user の順に優先します。
-- ターミナル、Desktop のローカルセッション、VS Code は同じ設定ファイルを読みます。クラウドセッションは、手元でインストールしたプラグインも project の `enabledPlugins` も読みません。
-- project で有効なプラグインのアンインストールでは、**y** で自分の `settings.local.json` に `false` を書き、**u** で共有設定から消します。
+- ターミナル、Desktop のローカルセッション、VS Code は同じ設定ファイルを読みます。クラウドセッションは、手元で user・local スコープに入れたプラグインを読みません。[claude.ai/customize/plugins](https://claude.ai/customize/plugins) でアカウントに追加するか、リポジトリの `.claude/skills/` に置きます（後者は 2.1.335 以降）。
+- project で有効なプラグインのアンインストールでは、**Disable for me**（自分の `settings.local.json` に `false` を書く）か **Uninstall for everyone**（共有設定から消す）を選びます。
 
 * `/plugins` と `/marketplace` は別名です。対話ターミナルでだけ動き、`-p` では `/plugin isn't available in this environment.` と返ります。インストール済みのプラグインは `-p` でも読み込まれます。
-* タブは **Discover**、**Installed**、**Marketplaces**、**Errors** と、`/skill-doctor` がある環境の **Stats** です。Installed では Space で有効・無効を切り替え、<kbd>f</kbd> でお気に入りにします。
-* `/plugin install <plugin>@<marketplace>` はすぐにはインストールせず、詳細（**Will install** など）を開きます。スコープを選ぶと、結果は `Plugin is now active.`、`Run /reload-plugins to apply.`、`The plugin couldn't be loaded` のどれかです。
-* セッション用のサブコマンドは `help`・`list`・`install`・`manage`・`stats`・`enable`・`disable`・`uninstall`・`configure`・`validate`・`tag`・`marketplace` です。`init`・`update`・`details`・`prune`・`eval`・`test` にはセッション版がありません。
+* タブは **Discover**、**Installed**、**Built-in**（v2.1.333 以降）、**Marketplaces**、**Errors** と、`/skill-doctor` がある環境の **Stats** です。Installed では Space で有効・無効を切り替え、<kbd>f</kbd> でお気に入りにします。
+* セッション用のサブコマンドは `help`・`list`・`errors`・`install`・`manage`・`stats`・`enable`・`disable`・`uninstall`・`configure`・`validate`・`tag`・`marketplace` です。`init`・`update`・`details`・`restore-set-aside`・`prune`・`eval`・`test` にはセッション版がありません。
+
+| `/plugin install` の引数            | 動作                                                                           |
+| ----------------------------------- | ------------------------------------------------------------------------------ |
+| `<plugin>`                          | **Discover** タブで詳細（**Will install** など）を開き、スコープを選ぶ         |
+| `<plugin>@<marketplace>`            | 入力すると、user スコープにすぐインストールする（v2.1.339 以降）               |
+| `<git address>`                     | リポジトリのプラグインを user スコープにインストールする（v2.1.337 以降）      |
+| `<plugin> --marketplace <source>`   | マーケットプレイスを追加してからインストールか詳細表示へ進む（v2.1.275 以降） |
 
 <div class="src">
-  出典: [plugins/install#choose-an-install-scope](https://code.claude.com/docs/en/plugins/install#choose-an-install-scope) · [#manage-installed-plugins](https://code.claude.com/docs/en/plugins/install#manage-installed-plugins) · [plugins/cli-reference#plugin-in-a-session](https://code.claude.com/docs/en/plugins/cli-reference#plugin-in-a-session)
+  出典: [plugins/install#install-a-plugin](https://code.claude.com/docs/en/plugins/install#install-a-plugin) · [#choose-an-install-scope](https://code.claude.com/docs/en/plugins/install#choose-an-install-scope) · [#uninstall-a-plugin-the-project-enables](https://code.claude.com/docs/en/plugins/install#uninstall-a-plugin-the-project-enables) · [plugins/cli-reference#plugin-in-a-session](https://code.claude.com/docs/en/plugins/cli-reference#plugin-in-a-session) · changelog 2.1.335
 </div>
 
 <span id="ch31-cli" />
@@ -479,18 +558,19 @@ manifest の `version`、エントリの `version` の順に使います。ど�
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `install`（`i`）              | `-s`（既定 user）、`--config <key=value>`、`-y`、`--accept-command <sha256>`、`--json`、`--marketplace <source>` | userConfig は尋ねない。`command` ソースと `headersHelper` は `Run this command now? [y/N]`    |
 | `uninstall`（`remove`・`rm`） | `-s`（既定 user）、`--keep-data`、`--prune`、`-y`、`--json`                                                      | 最後のスコープで、オプション・秘密・データも消す                                              |
-| `enable`・`disable`           | `-s`（local→project→user で自動判定）、`--json`、disable は `-a`                                                 | 目的の状態なら exit 1（`already_in_goal_state`）                                              |
+| `enable`・`disable`           | `-s`（local→project→user で自動判定）、`--json`、disable は `-a`                                                 | 目的の状態なら exit 1（`already_in_goal_state`）。`-a` は既定で有効な内蔵プラグインを止めない |
 | `update`                      | `-s`（managed も可、自動判定）、`-y`、`--accept-command`、`--json`                                               | 反映は再起動か `/reload-plugins`                                                              |
 | `configure`                   | `--values-stdin`、`--json`                                                                                       | `name@marketplace` だけ受け付ける                                                             |
 | `prune`（`autoremove`）       | `--dry-run`、`-s`、`-y`                                                                                          | 非 TTY で `-y` が無ければ一覧だけ                                                             |
-| `restore-set-aside`           | `--discard`                                                                                                      | changelog 2.1.321 のみ（[マーケットプレイス](/claude-code-deep-dive/ja/extensions/marketplaces/#ch32-org)） |
+| `restore-set-aside`           | `--discard`                                                                                                      | `name@marketplace` だけ受け付ける（[マーケットプレイス](/claude-code-deep-dive/ja/extensions/marketplaces/#ch32-org)） |
 | `marketplace`                 | `add`・`list`・`update`・`remove`（`rm`）                                                                        | [マーケットプレイス](/claude-code-deep-dive/ja/extensions/marketplaces/#ch32-marketplace-sources)           |
 
 - stdin か stdout が TTY でなく、`-y` も `--accept-command` も無いと、コマンドを表示するだけで exit 1 になります。Claude の Bash ツールやフックから実行した場合、`-y` は無視されます。
-- <span class="undocumented">`install --registry <url>` は `<package>@npm` の取得元の npm レジストリを指定します。`--help` にだけあり、docs にはありません。 <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" /></span>
+- `uninstall` は、展開した MCP バンドルのファイルも消します。同じバンドルを使う別のプラグインがあれば残します。
+- `command` ソースの `install --json` は、コマンドが stderr に書いたか（`commandPrinted`）と失敗したか（`commandFailed`）も返します（2.1.330 以降）。
 
 <div class="src">
-  出典: [plugins/cli-reference#claude-plugin-commands](https://code.claude.com/docs/en/plugins/cli-reference#claude-plugin-commands) · changelog 2.1.321（`restore-set-aside` はリファレンス未掲載）· 実機確認 2.1.321（`--help`）
+  出典: [plugins/cli-reference#claude-plugin-commands](https://code.claude.com/docs/en/plugins/cli-reference#claude-plugin-commands) · [#plugin-restore-set-aside](https://code.claude.com/docs/en/plugins/cli-reference#plugin-restore-set-aside) · changelog 2.1.326, 2.1.330, 2.1.353 · 実機確認 2.1.354（`--help`）
 </div>
 
 <span id="ch31-cli-2" />
@@ -499,10 +579,10 @@ manifest の `version`、エントリの `version` の順に使います。ど�
 
 | サブコマンド        | 主なフラグと動作                                                                                                                      |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `init`（`new`）     | `--with`、`--description`、`--author`、`-f`                                                                                           |
-| `validate`          | `--strict`（警告もエラー）、`--json`。exit 0・1・2                                                                                    |
+| `init`（`new`）     | `--with`（`skills`・`agents`・`hooks`・`mcp`・`lsp`・`output-style`・`channel`）、`--description`、`--author`、`--author-email`、`-f` |
+| `validate`          | `--strict`（警告もエラー）、`--profile directory`、`--json`。exit 0・1・2                                                             |
 | `tag`               | `--push`、`--remote`、`--dry-run`、`-f`、`-m`                                                                                         |
-| `list`              | `--json`。`--available`・`--data-size` は `--json` が必要                                                                             |
+| `list`              | `--json`（`errorDetails`、`requiredByOrganization` など）。`--available`・`--data-size` は `--json` が必要                            |
 | `details`           | 読み込み済みのプラグインだけ。フラグなし                                                                                              |
 | `test`              | Mod のテスト（[Mods](/claude-code-deep-dive/ja/extensions/mods/)）                                                                    |
 | `eval`・`eval init` | exit 2・130・143 を追加（[Plugin evals: 実行・CI・隔離](/claude-code-deep-dive/ja/extensions/plugins/#ch31-evals-run)）。init は `--bare`・`-i`・`--eval-dir` |
@@ -510,10 +590,16 @@ manifest の `version`、エントリの `version` の順に使います。ど�
 - `claude plugins` は別名です。終了コードは成功 0、失敗 1 です。
 - `install`・`uninstall`・`update`・`enable`・`disable` と marketplace の add・remove・update の `--json` は、stdout の最終行に `command`・`outcome`・`message` を持つ 1 オブジェクトを出します。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude plugin validate ./lab-plugin --profile directory
 Validating plugin manifest: …/lab-plugin/.claude-plugin/plugin.json
-
+…
+Provides:
+  ❯ mcpServers: cc stdio true []
+  ❯ skills: lab-plugin:greet
+  ❯ commands: lab-plugin:ping
+  ❯ agents: lab-plugin:helper
+…
 Plugin directory checks for …/lab-plugin. …
 
 ✘ Found 2 problems the plugin directory refuses a submission for:
@@ -527,17 +613,19 @@ Plugin directory checks for …/lab-plugin. …
 would refuse a submission of this plugin)          → exit 1
 ```
 
-<span class="undocumented">`--profile directory` と「Plugin directory checks」は docs にありません。フラグなしでもこの検査結果は表示されますが、判定は `Validation passed`（exit 0）のままです。 <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" /></span>
+- **ディレクトリの検査**: `Plugin directory checks` は、Anthropic のディレクトリが申請時に行う検査の一部です。フラグなしでも結果を表示しますが、判定と終了コードを変えるのは `--profile directory`（v2.1.305 以降）だけです。
+- **提供物の一覧**: `Provides` はプラグインが加える部品、`Runs` はプラグインのファイルが指定するコマンドとサーバーです。
+- **Mod の型検査**: TypeScript のフックモジュールは型も検査し、誤りを警告にします（2.1.323 以降）。
 
 <div class="src">
-  出典: [plugins/cli-reference#plugin-validate](https://code.claude.com/docs/en/plugins/cli-reference#plugin-validate) · [#plugin-json-result](https://code.claude.com/docs/en/plugins/cli-reference#plugin-json-result) · 実機確認 2.1.321
+  出典: [plugins/cli-reference#plugin-validate](https://code.claude.com/docs/en/plugins/cli-reference#plugin-validate) · [#check-a-plugin-against-anthropics-directory](https://code.claude.com/docs/en/plugins/cli-reference#check-a-plugin-against-anthropics-directory) · [#plugin-json-result](https://code.claude.com/docs/en/plugins/cli-reference#plugin-json-result) · changelog 2.1.323, 2.1.333 · 実機確認 2.1.354
 </div>
 
 <span id="ch31-cost" />
 
 ## コストを測る: `claude plugin details` と使用状況
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude --plugin-dir ./lab-plugin plugin details lab-plugin
 lab-plugin 0.0.1
   Description: Throwaway research plugin
@@ -551,24 +639,25 @@ Component inventory
   LSP servers (0)
 
 Projected token cost
-  Always-on:   ~64 tok   added to every session
+  Always-on:   ~36 tok   added to every session
 
 Per-component (rounded)
   component  always-on  on-invoke
-  greet            ~30        ~30
-  helper           ~20       < 20
+  greet           < 20       < 20
+  helper          < 20       < 20
   ping            < 20       < 20
 …
 ```
 
 - **Always-on** は、Skill・エージェント・コマンドの名前と `description`・`when_to_use` の合計です。有効なセッションは常にこの分を払います。
 - **on-invoke** は本文で、呼ばれるたびに払います。コマンド（上の `ping`）は Skills に数えます。フックと MCP は見積もりません。MCP の分は `/context` で見ます。
+- v2.1.349 以降は、プラグインが使う権限の `Permissions` も表示します。feature flag を取得しない環境では出ません。
 - 公式マーケットプレイスのプラグインは、導入前に **Context cost**（`Every turn:`・`When invoked:`）を表示します。2,000 トークン以上なら強調されます。
-- 使用状況: `/plugin` の **Not used recently**（14 日かつ 10 セッション未使用）、`/skill-doctor`、`/doctor`、`/usage`。
-- 組織全体は OTel の `claude_code.plugin_loaded` などと Analytics API で測ります。公式以外のプラグイン名は既定で伏せられるか省かれます（`plugin_loaded` では `third-party`）（[監視・コスト・分析](/claude-code-deep-dive/ja/enterprise/monitoring-costs/)）。
+- 使用状況: `/plugin` の **Not used recently**（14 日かつ 10 セッション未使用。`strictKnownMarketplaces` があると出ない）、`/skill-doctor`、`/doctor`、`/usage`。
+- 組織全体は OTel の `claude_code.plugin_loaded` などと Analytics API で測ります。公式以外のプラグイン名は既定で伏せられるか省かれます（`plugin_loaded` では `third-party`）。`OTEL_LOG_TOOL_DETAILS=1` で実名になります（[監視・コスト・分析](/claude-code-deep-dive/ja/enterprise/monitoring-costs/)）。
 
 <div class="src">
-  出典: [plugins/measure](https://code.claude.com/docs/en/plugins/measure) · [plugins/cli-reference#plugin-details](https://code.claude.com/docs/en/plugins/cli-reference#plugin-details) · 実機確認 2.1.321
+  出典: [plugins/measure](https://code.claude.com/docs/en/plugins/measure) · [plugins/cli-reference#plugin-details](https://code.claude.com/docs/en/plugins/cli-reference#plugin-details) · 実機確認 2.1.354
 </div>
 
 <span id="ch31-hints" />
@@ -581,7 +670,7 @@ Per-component (rounded)
 
 - **CLI ヒント**: 自作 CLI が `CLAUDECODE` か `CLAUDE_CODE_CHILD_SESSION`（v2.1.172 以降）を見て、上のタグを stderr の独立した 1 行に出します。Bash・PowerShell の出力からは常に除かれます。
 - 対象は公式マーケットプレイス名の marketplace にある未インストールのプラグインだけです。
-- 確認が出るのは、対話ターミナルで analytics が有効なときだけです。1 セッション 1 回、プラグインごとに 1 回きり、1 台で 100 件までです。
+- 確認が出るのは、手元の対話ターミナルで analytics が有効なときだけです。`-p`、サブエージェントの実行、フックの出力では出ません。1 セッション 1 回、プラグインごとに 1 回きり、1 台で 100 件までです。
 - **Yes, install** は user スコープに入れます。30 秒応答が無ければ No です。
 
 ```json
@@ -596,7 +685,7 @@ Per-component (rounded)
 
 - **relevance**: marketplace のエントリに書きます。signals は `cwd`・`cli`・`hosts`・`filesRead`・`manifestDeps` で、照合は手元だけで行います。
 - `cli` は先頭のコマンド名だけを見ます。`cd infra && terraform plan` は `cd` です。
-- スピナーの tip と起動時の通知（合わせて 3 セッションに 1 回まで）、Discover の先頭固定（初回のみ）で出ます。ターミナルでは managed の `pluginSuggestionMarketplaces` に名前が必要です。
+- スピナーの tip と起動時の通知（合わせて 3 セッションに 1 回まで）、Discover の先頭固定（初回のみ）で出ます。ターミナルでは managed の `pluginSuggestionMarketplaces` に名前が必要です。`spinnerTipsEnabled: false` で tip と通知が止まります。
 
 <div class="src">
   出典: [plugins/cli-hints](https://code.claude.com/docs/en/plugins/cli-hints) · [plugins/relevance](https://code.claude.com/docs/en/plugins/relevance)
@@ -633,11 +722,11 @@ Per-component (rounded)
 * `prompt.md` の frontmatter: `runs`（3、1〜50）、`max_turns`（10、200 まで）、`timeout_seconds`（300、3600 まで）、`allowed_tools`、`model`、`env`（キーは `EVAL_[A-Z0-9_]*` のみ）など。未知のキーはエラーです。
 * grader は 6 種類です。`regex`・`tool_used`・`tool_order`・`file_exists` は無料で、`llm`（3 票中 2 票で PASS）と `baseline` は判定モデルを呼びます。コードで書く grader はありません。
 * 2 アームの実行では、`tool: Skill` の `tool_used`、プラグイン自身のサーバーへの `mock_calls`、`arm: with-only` の grader を採点から外します。`arm: both` で採点に戻せます。
-* 呼び出し回数の目安は、ケース × 回数 × 2 アームと、`llm`・`baseline` 1 つにつき 1 回あたり 3 回の判定です。すべて課金対象です。
+* 呼び出し回数の目安は、ケース × 回数 × 2 アームと、`llm`・`baseline` 1 つにつき 1 回あたり 3 回の判定です。どれもプランの使用量か API の請求に計上されます。
 * 判定モデルの既定値は、docs では「バックグラウンドタスク用のモデル」、`--help` では `haiku` です。
 
 <div class="src">
-  出典: [plugin-evals#how-an-eval-run-works](https://code.claude.com/docs/en/plugin-evals#how-an-eval-run-works) · [#eval-suite-reference](https://code.claude.com/docs/en/plugin-evals#eval-suite-reference) · [#score-against-the-no-plugin-baseline](https://code.claude.com/docs/en/plugin-evals#score-against-the-no-plugin-baseline) · 実機確認 2.1.321（`--help`）
+  出典: [plugin-evals#how-an-eval-run-works](https://code.claude.com/docs/en/plugin-evals#how-an-eval-run-works) · [#eval-suite-reference](https://code.claude.com/docs/en/plugin-evals#eval-suite-reference) · [#score-against-the-no-plugin-baseline](https://code.claude.com/docs/en/plugin-evals#score-against-the-no-plugin-baseline) · 実機確認 2.1.354（`--help`）
 </div>
 
 <span id="ch31-evals-run" />
@@ -662,14 +751,15 @@ claude plugin eval . \
 | 2        | 途中終了（`--max-cost-usd` 到達、認証拒否）                                  |
 | 130・143 | 中断・終了シグナル                                                           |
 
-- target は `--tag`・`--allow-tools`・`--json` より前に書きます。後ろに書くと、それらの値として読まれます。
-- 実行中は確認を出しません。`allowed_tools` に書いた読み取り専用ツールだけが使えます。`Bash`・`Write`・`Edit`・`WebFetch` は `--allow-tools` で与え、Bash は OS サンドボックスの中で動きます。
+- target はプラグインのディレクトリ、`prompt.md`・`case.yaml` の 1 ファイル、インストール済みの名前、`name@skills-dir`、`name@inline`（v2.1.349 以降）です。`--tag`・`--allow-tools`・`--disallow-tools`・`--json` より前に書きます。後ろに書くと、それらの値として読まれます。
+- `-j`（`--concurrency`）で同時に動かすセッションを 1〜8 で決めます（既定 1）。レート制限は共有です。
+- 実行中は確認を出しません。`allowed_tools` に書いた読み取り専用ツールと、モックした MCP ツールは事前に許可されます。`Bash`・`Write`・`Edit`・`WebFetch`・`WebSearch` は `--allow-tools` で与え、Bash は OS サンドボックスの中で動きます。
 - 既定の `--mocks record` では、実際の MCP サーバーを起動せず、`evals/mocks/<server>/<tool>.md` が答えます。
 - 実行ごとに一時的な home・作業ディレクトリ・設定を使います。個人とプロジェクトの設定は読まず、managed のポリシーは効きます。
 - 初回は `Trust this plugin directory?` と尋ねます。CI では `--trust-plugin` を付けます。合格しても、安全性の審査にはなりません。
-- 結果は `results/<timestamp>/` の `aggregate-result.json`（`schemaVersion: 1`）と `report.html` です。
-- `--disallow-tools` とケースの `disallowed_tools` は changelog 2.1.299 でだけ説明されています。
+- 結果は `results/<timestamp>/` の `aggregate-result.json`（`schemaVersion: 1`）と `report.html` です。claude.ai のサブスクリプションでサインインしていると、レポートを自分だけが見られる Artifact にもします。`--no-publish` で手元だけに残します。Claude Code のセッションから始めた実行は既定で手元だけに残り、`--publish-report` で Artifact にします。
+- 使わせないツールは、`--disallow-tools` かケースの `disallowed_tools` に書きます（v2.1.299 以降）。`allowed_tools` から `Agent` を省くだけでは、呼び出しは止まりません。
 
 <div class="src">
-  出典: [plugin-evals#run-evals-in-ci](https://code.claude.com/docs/en/plugin-evals#run-evals-in-ci) · [#grant-tools](https://code.claude.com/docs/en/plugin-evals#grant-tools) · [#what-a-run-can-access](https://code.claude.com/docs/en/plugin-evals#what-a-run-can-access) · changelog 2.1.299（`--disallow-tools` はリファレンス未掲載）
+  出典: [plugin-evals#run-evals-in-ci](https://code.claude.com/docs/en/plugin-evals#run-evals-in-ci) · [#grant-tools](https://code.claude.com/docs/en/plugin-evals#grant-tools) · [#disallow-tools](https://code.claude.com/docs/en/plugin-evals#disallow-tools) · [#what-a-run-can-access](https://code.claude.com/docs/en/plugin-evals#what-a-run-can-access) · [plugins/cli-reference#plugin-eval](https://code.claude.com/docs/en/plugins/cli-reference#plugin-eval)
 </div>

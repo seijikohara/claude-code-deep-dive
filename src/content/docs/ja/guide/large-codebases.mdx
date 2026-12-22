@@ -2,7 +2,7 @@
 title: "大規模リポジトリ"
 description: "モノレポや大きな単一ツリーのリポジトリで、Claude が作業中のコードに集中できるように、公式ドキュメントが勧める設定と進め方をまとめます。読み込む範囲の絞り方、ディレクトリごとの CLAUDE.md と Skill、規約の一元化、複数パッケージにまたがる変更を扱います。"
 sidebar:
-  order: 8
+  order: 9
 ---
 
 モノレポや大きな単一ツリーのリポジトリで、Claude が作業中のコードに集中できるように、公式ドキュメントが勧める設定と進め方をまとめます。読み込む範囲の絞り方、ディレクトリごとの CLAUDE.md と Skill、規約の一元化、複数パッケージにまたがる変更を扱います。
@@ -11,25 +11,27 @@ sidebar:
 
 ## 大規模リポジトリとモノレポで読み込む範囲を絞る
 
-公式ドキュメントの large-codebases ページは、コードベースが大きくなると、小さなプロジェクト向けの既定のままではタスクと関係のない指示やファイル読み取りでコンテキストが埋まることがあるとしています。そのうえで、起動場所の違いと、目的ごとの設定を次のように整理しています。
+公式ドキュメントは、設定より先に Claude を起動する場所を決めるよう勧めています。起動場所で、触れるファイル、起動時に読む CLAUDE.md、使われるプロジェクト設定が決まるためです。
 
-| 起動場所         | ファイルアクセス                     | 起動時に読む CLAUDE.md                   |
-| ---------------- | ------------------------------------ | ---------------------------------------- |
-| ルート           | 全ファイル                           | ルートのみ。サブディレクトリの分は必要時 |
-| サブディレクトリ | そのサブツリーのみ（許可を足すまで） | そのディレクトリと全祖先の分             |
+| 起動場所         | ファイルアクセス                     | 起動時に読む CLAUDE.md                   | 向く作業                                       |
+| ---------------- | ------------------------------------ | ---------------------------------------- | ---------------------------------------------- |
+| ルート           | 全ファイル                           | ルートのみ。サブディレクトリの分は必要時 | 複数のパッケージやサブシステムにまたがる作業   |
+| サブディレクトリ | そのサブツリーのみ（許可を足すまで） | そのディレクトリと全祖先の分             | 1 つのパッケージやサブシステムに収まる作業     |
 
-| 目的                                  | 手段                                                                                                                                  |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| 触るコードの規約だけを読ませる        | ディレクトリごとの CLAUDE.md                                                                                                          |
+次の設定は互いに独立しています。リポジトリに合うものだけを足します。
+
+| 目的                                  | 手段                                                                                                                            |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 触るコードの規約だけを読ませる        | ディレクトリごとの CLAUDE.md                                                                                                    |
 | 触らないパッケージの CLAUDE.md を外す | `claudeMdExcludes`（[`--add-dir` と `claudeMdExcludes`](/claude-code-deep-dive/ja/fundamentals/memory/#ch09-add-dir-excludes)） |
-| 生成コード・vendor を開かせない       | `permissions.deny` の `Read`                                                                                                          |
-| 定義と参照を走査なしで引く            | code intelligence プラグイン                                                                                                          |
-| worktree に必要な分だけ置く           | `worktree.sparsePaths`                                                                                                                |
-| 隣のパッケージも編集する              | `--add-dir`、`additionalDirectories`                                                                                                  |
-| その領域だけで使う手順                | ディレクトリごとの Skill                                                                                                              |
-| 規約を一元管理する                    | 社内マーケットプレイスのプラグイン                                                                                                    |
+| 生成コード・vendor を開かせない       | `permissions.deny` の `Read`                                                                                                    |
+| 定義と参照を走査なしで引く            | code intelligence プラグイン                                                                                                    |
+| worktree に必要な分だけ置く           | `worktree.sparsePaths`                                                                                                          |
+| 隣のパッケージも編集する              | `--add-dir`、`additionalDirectories`                                                                                            |
+| その領域だけで使う手順                | ディレクトリごとの Skill                                                                                                        |
+| 規約を一元管理する                    | 社内マーケットプレイスのプラグイン                                                                                              |
 
-`packages/api/.claude/settings.json`（docs の「Put it together」）
+公式ドキュメントは、`packages/api/` から起動する人のために、次のファイルをコミットする例を挙げています。
 
 ```json title="packages/api/.claude/settings.json"
 {
@@ -44,12 +46,28 @@ sidebar:
 }
 ```
 
-- `.claude/settings.json` は CLAUDE.md と違い、親から継承されません。ディレクトリごとに単独で完結させます。
-- worktree 内の作業ディレクトリは worktree のルートです。このファイルは読まれないため、deny ルールはルートの `.claude/settings.json` にも置きます。
-- deny を `/**` でなく `/**/*` で終えると、`ls dist` や `cd build` はできます。
+- **継承されない**: `.claude/settings.json` は CLAUDE.md と違い、親ディレクトリから継承されません。ディレクトリごとに単独で完結させます。
+- **worktree では別のファイルが要る**: worktree 内の作業ディレクトリは worktree のルートです。`packages/api/` の設定ファイルは読まれないため、deny ルールはルートの `.claude/settings.json` にも置きます。
+- **`sparsePaths` に `.claude` を入れる**: ルート直下のファイルは常に置かれますが、ディレクトリは一覧に書いたものだけです。`.claude` がないと、ルートの設定と `.claude/rules/` が worktree に入りません。
+- **自分だけの deny ルール**: ルートの `.claude/settings.local.json` に置きます。Windows では、サブディレクトリから起動するとルートのファイルは読まれません。サブディレクトリから起動するなら、`Read(//absolute/path/to/repo/**/vendor/**/*)` のように `//` で始まる絶対パスで書きます。相対パターンは、起動したディレクトリを基準に解釈されるためです。
+- **パターンの終わり方**: deny を `/**` でなく `/**/*` で終えると、`ls dist` や `cd build` はできます。
+- **CLAUDE.md の除外**: `claudeMdExcludes` は絶対パスと照合されるため、パターンを `**/` から始めます（例: `**/packages/web/**`）。日ごとに触るパッケージが変わるなら、除外を書き換えず、対象のディレクトリから起動します。
+
+:::caution[注意]
+`Read` の deny ルールは、Bash の検索結果までは止めません。`cat` や `head` に deny 対象のパスを渡すコマンドは止められますが、deny 対象を含むディレクトリへの `grep -r` や `find` の出力には、対象のファイルも含まれます。
+:::
+
+code intelligence プラグインは、各開発者のマシンに言語サーバーのバイナリが必要です。リポジトリの `enabledPlugins` に書いても、インストールは各自が行います。
+
+隣のディレクトリを足したときに何が読み込まれるかは、足し方で変わります。
+
+| 足し方                         | CLAUDE.md と rules                                                | Skill                                                          |
+| ------------------------------ | ----------------------------------------------------------------- | -------------------------------------------------------------- |
+| `additionalDirectories`        | 読まない                                                          | `.claude/settings.local.json` に書いたときだけ読む（v2.1.349 以降） |
+| `--add-dir`、`/add-dir`        | `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` のときだけ読む   | 読む                                                           |
 
 <div class="src">
-  出典: [large-codebases#settings-on-this-page](https://code.claude.com/docs/en/large-codebases#settings-on-this-page) · [#choose-where-to-start-claude](https://code.claude.com/docs/en/large-codebases#choose-where-to-start-claude) · [#block-reads-of-generated-and-vendored-code](https://code.claude.com/docs/en/large-codebases#block-reads-of-generated-and-vendored-code) · [#put-it-together](https://code.claude.com/docs/en/large-codebases#put-it-together)
+  出典: [large-codebases#choose-where-to-start-claude](https://code.claude.com/docs/en/large-codebases#choose-where-to-start-claude) · [#settings-on-this-page](https://code.claude.com/docs/en/large-codebases#settings-on-this-page) · [#exclude-irrelevant-claude-md-files](https://code.claude.com/docs/en/large-codebases#exclude-irrelevant-claude-md-files) · [#block-reads-of-generated-and-vendored-code](https://code.claude.com/docs/en/large-codebases#block-reads-of-generated-and-vendored-code) · [#reduce-file-reads-with-code-intelligence](https://code.claude.com/docs/en/large-codebases#reduce-file-reads-with-code-intelligence) · [#check-out-only-the-directories-you-need](https://code.claude.com/docs/en/large-codebases#check-out-only-the-directories-you-need) · [#grant-access-across-packages-or-repositories](https://code.claude.com/docs/en/large-codebases#grant-access-across-packages-or-repositories) · [#put-it-together](https://code.claude.com/docs/en/large-codebases#put-it-together) · [settings#where-claude-code-keeps-the-local-file-in-a-git-repository](https://code.claude.com/docs/en/settings#where-claude-code-keeps-the-local-file-in-a-git-repository)
 </div>
 
 <span id="gd8-claude-md" />
@@ -58,8 +76,8 @@ sidebar:
 
 公式ドキュメントは、大きなコードベースでルートの CLAUDE.md 1 つに頼ると、全サブシステムの規約で膨らむか、汎用的すぎて役に立たないかのどちらかになりやすいとしています。そのうえで、次の分け方と保守のしかたを勧めています。
 
-- よくある分け方は 2 段です。ルートの `CLAUDE.md` には、どこでも当てはまる指示（コーディング標準やコミットの規約など）を書きます。サブディレクトリの `CLAUDE.md` には、その領域のスタックに固有の規約を書きます。モノレポならパッケージごと、単一ツリーなら `src/db/` のようなサブシステムごとです。
-- これらのファイルはリポジトリにコミットし、チームが引き継げるようにします。各ディレクトリの持ち主が自分のファイルを保守するのが一般的です。
+- よくある分け方は 2 段です。ルートの `CLAUDE.md` には、どこでも当てはまる指示（コーディング標準やコミットの規約など）を書きます。サブディレクトリの `CLAUDE.md` には、領域のスタックに固有の規約を書きます。モノレポならパッケージごと、単一ツリーなら `src/db/` のようなサブシステムごとです。
+- CLAUDE.md はリポジトリにコミットし、チームが引き継げるようにします。各ディレクトリの持ち主が自分のファイルを保守するのが一般的です。
 - `packages/api/` から起動すると、`packages/api/CLAUDE.md` とルートの `CLAUDE.md` が読まれ、`packages/web/` の指示は入りません。読み込まれたファイルは `/context all` の **Memory files** で確かめます。
 - コミット済みのファイルを削るときは、`/doctor` で削減案を出します。
 - 内容を新しく保つ方法として、公式ドキュメントは次の 3 つを挙げています。
@@ -72,7 +90,7 @@ sidebar:
 | 方式                              | 置き場所                         | 読み込まれるとき                           | 向く場面                                                     |
 | --------------------------------- | -------------------------------- | ------------------------------------------ | ------------------------------------------------------------ |
 | ディレクトリごとの `CLAUDE.md`    | そのディレクトリ。コードの隣     | そこから起動したとき、またはオンデマンド   | 持ち主が自分の規約を保守する。指示をコードと一緒に版管理する |
-| `.claude/rules/` のパス指定ルール | リポジトリルートの `.claude/`    | `paths:` の glob に一致するファイルを扱うとき | 規約を 1 か所にまとめる。同じ規則が散らばったパスに当てはまる |
+| `.claude/rules/` のパス指定ルール | リポジトリルートの `.claude/`    | `paths:` の glob に一致するファイルを扱うとき | 規約を 1 か所にまとめる。離れた複数のパスに同じ規則を当てる |
 
 詳細は [サブディレクトリのオンデマンド読み込みとサイズ上限](/claude-code-deep-dive/ja/fundamentals/memory/#ch09-on-demand) と [`.claude/rules/` と `paths`: 読み込み条件とパターン](/claude-code-deep-dive/ja/fundamentals/memory/#ch09-rules) にあります。
 
@@ -107,7 +125,7 @@ Each route file has a corresponding `.test.ts` file.
 ```
 
 - 置き場所ではなくファイルパターンで絞るなら、`paths` frontmatter を使います。例はルートの `.claude/skills/` に置き、`**/migrations/**` に限るマイグレーションの Skill です。
-- 読み込まれる Skill は起動場所で変わります。サブディレクトリから起動すると、そのディレクトリから上の Skill とユーザー・enterprise の Skill が対象です。ルートから起動すると、セッション中に触れたサブディレクトリの Skill が加わり、数百に達することもあります。`additionalDirectories` はファイルアクセスを与えるだけで、Skill は読み込みません。
+- 読み込まれる Skill は起動場所で変わります。サブディレクトリから起動すると、そのディレクトリから上の Skill とユーザー・enterprise の Skill が対象です。ルートから起動すると、セッション中に触れたサブディレクトリの Skill が加わり、数百に達することもあります。`--add-dir` で足したディレクトリの Skill も加わります。
 - Skill が多いと、一部の Skill の説明文が一覧から落ち、Claude が判断に使う語が消えることがあります。説明文は短くし、依頼に含まれそうな語（例: 「writing or modifying tests in `packages/api/`」）から書き始めます。
 - 多くのディレクトリで共有する Skill（PR の規約やデプロイのチェックリストなど）は、ルートの `.claude/skills/` に置きます。独自の版履歴が要る場合や、複数のリポジトリで使う場合はプラグインにします。プラグインの Skill は `plugin-name:skill-name` の名前空間を持つため、ディレクトリごとの Skill とぶつかりません。
 - 使われない Skill を見つけるには、OpenTelemetry のログエクスポーターを有効にし、`OTEL_LOG_TOOL_DETAILS=1` を設定します。`skill_activated` イベントの `skill.name` と `invocation_trigger` から、統合や廃止の候補が分かります。
@@ -122,12 +140,12 @@ Skill の説明文と本文の書き方は [拡張の作り方](/claude-code-dee
 
 ## ディレクトリごとの管理で回らなくなったら、規約をプラグインにまとめる
 
-- 公式ドキュメントは、コードベースが大きくなると、ディレクトリごとの CLAUDE.md は統制しにくくなるとしています。規約がずれ、ファイルが古くなり、ルートの持ち主がいなくなります。この問題の対処は、各開発者ではなく、リポジトリの Claude Code 設定を保守するチームが担うことが多いとしています。
+- 公式ドキュメントは、コードベースが大きくなると、ディレクトリごとの CLAUDE.md は統制しにくくなるとしています。規約がずれ、ファイルが古くなり、ルートの持ち主がいなくなります。立て直しは、各開発者ではなく、リポジトリの Claude Code 設定を保守するチームが担うことが多いとしています。
 - 公式ドキュメントは、常に読み込まれる CLAUDE.md から、必要なときに読み込まれる仕組みへ規約と参照資料を移すよう勧めています。
   - **Skill**: タスクに関係するときだけ読み込まれる参照資料に使います。
   - **プラグイン**: Skill・フック・コマンドを版管理してまとめます。プラットフォームチームが一元管理し、managed settings で全員に入れられます。
-  - **MCP サーバー**: 組織にコード検索や RAG のインデックスがすでにあれば、MCP ツールとして公開します。Claude はファイルを直接読む代わりに、そのツールに問い合わせます。
-- 規約をプラグインに移すと、見慣れない領域で起動した人には、その領域の持ち主がどのプラグインを保守しているか分かりません。公式ドキュメントは、`SessionStart` フックでこれを補う方法を挙げています。フックが標準出力に出した文は、最初のプロンプトの前に Claude の文脈に入ります。例は、起動ディレクトリをフックの入力から読み、リポジトリにコミットしたパスとプラグインの対応表を引いて、推奨を出すスクリプトです。
+  - **MCP サーバー**: 組織にコード検索や RAG のインデックスがすでにあれば、MCP ツールとして公開します。Claude はファイルを直接読む代わりに、MCP ツールに問い合わせます。
+- 規約をプラグインに移すと、見慣れない領域で起動した人には、その領域の持ち主がどのプラグインを保守しているか分かりません。公式ドキュメントは、`SessionStart` フックで補う方法を挙げています。フックが標準出力に出した文は、最初のプロンプトの前に Claude の文脈に入ります。例は、起動ディレクトリをフックの入力から読み、リポジトリにコミットしたパスとプラグインの対応表を引いて、推奨を出すスクリプトです。
 
 社内マーケットプレイスでの配り方は [社内で配る Skill とプラグインを審査し、版を固定する](/claude-code-deep-dive/ja/guide/team-rollout/#gd9-extensions) に、組織での強制有効化は [組織管理: 登録と強制有効化](/claude-code-deep-dive/ja/extensions/marketplaces/#ch32-org) にあります。
 

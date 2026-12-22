@@ -21,7 +21,7 @@ import { Badge } from "@astrojs/starlight/components";
 - 他の端末で開いている対話セッションは、背景へ送るまで出ません。サブエージェントとチームメイトは行になりません。
 - 未信頼のディレクトリでは先に信頼ダイアログが出ます。`/config defaultToAgentsView=true` にすると、引数なしの `claude` がこの画面を開きます。
 - 行の要約は Haiku クラスのモデルがターンの終わりと、長いターン中の数分ごとに書きます（課金あり）。15 秒ごとの更新はセッションの出力を使い、リクエストを送りません。
-- PR を開いたセッションには `#1234`（GitLab は `!1234`）が付きます。黄はチェック・レビュー待ちか失敗、緑は通過、紫はマージ済み、灰は draft か closed です。
+- PR を開いたセッションには `#1234`（GitLab は `!1234`）が付きます。黄はチェック・レビュー待ちか失敗、緑は通過、紫はマージ済み、灰は draft か closed です。複数の PR に紐付くと `3 PRs` のように件数を示し、peek パネルに全部が並びます。
 
 | 状態        | アイコン | 意味                                                                              |
 | ----------- | -------- | --------------------------------------------------------------------------------- |
@@ -32,7 +32,7 @@ import { Badge } from "@astrojs/starlight/components";
 | Failed      | 赤       | エラーで終わった                                                                  |
 | Stopped     | 灰       | <kbd>Ctrl</kbd>+<kbd>X</kbd>・`claude stop`・外部からの終了・サービス停止中の終了 |
 
-- 形: `✻`・動く `✽` はプロセスが動いている、`∙` はプロセスが終了済み（返信か attach で保存済みの会話から再起動）、`✢` は `/loop` の待機中（実行回数とカウントダウン）。
+- 形: `✻`・動く `✽` はプロセスが動いているか入力待ち、`∙` はプロセスが終了済み（返信か attach で保存済みの会話から再起動）、`✢` は `/loop` の待機中（実行回数とカウントダウン）。
 - グループは Pinned、Ready for review（要レビューか失敗チェックの PR がある）、Needs input、Working、Completed（失敗・停止を含む）です。<kbd>Ctrl</kbd>+<kbd>S</kbd> でディレクトリ別に切り替えます。
 
 <div class="src">
@@ -48,12 +48,13 @@ import { Badge } from "@astrojs/starlight/components";
 | `<agent-name> <prompt>` | 最初の語がカスタムサブエージェント名なら、それをメインエージェントにして起動する                                     |
 | `@<agent-name>`         | 文中のどこでも。同上                                                                                                 |
 | `@<repo>`               | そのリポジトリで起動する。1 階層下の git リポジトリ、ツリー内の登録済み worktree、セッションのあるディレクトリが候補 |
-| `/<command>`            | Skill やコマンドを最初のプロンプトとして送る                                                                         |
+| `/<command>`            | Skill やコマンドを最初のプロンプトとして送る |
 | `! <command>`           | Claude でなくシェルコマンドを背景ジョブとして動かす                                                                  |
 | `#<number>`・PR の URL  | それを扱うセッションがあれば、その行を選ぶ                                                                           |
 
 - 入力ごとに新しいセッションが始まり、4 文字未満は `Too short` で拒否されます。`@name` がサブエージェントとリポジトリの両方に当たると、サブエージェントが優先です。
 - 権限モード: `/bg`・<kbd>←</kbd> は元のモードを保ちます。<kbd>←</kbd> で開いた view からの dispatch は、対象の `permissions.defaultMode`（project 側で元より緩いモードは不可）、次に元のセッションのモードです。それ以外は新しい `claude` と同じ起動順です。
+- `defaultMode` の `auto` と `bypassPermissions` は、managed・`--settings`・`~/.claude/settings.json` に書いたときだけ効きます。
 
 * ビュー内で実行されるコマンド: `/exit`・`/quit`、`/logout`、`/login`、引数なしの `/resume`・`/continue`、次の dispatch 用の `/model`・`/effort`・`/fast`（後の 2 つは v2.1.299 以降）。`/init` のようにプロンプトへ展開する組み込みは最初のプロンプトとして送られ、それ以外の組み込みは `isn't available in agent view` です。
 * 起動時に既定値を渡せます。`--agent` の既定は `agent` 設定、なければ組み込みの `claude` です。
@@ -62,11 +63,22 @@ import { Badge } from "@astrojs/starlight/components";
 claude agents --permission-mode plan --model opus --effort high
 ```
 
-- dispatch 入力の `/effort` は `ultracode` を受け付けないので、このフラグで `--effort ultracode` を渡します。`--restricted`（v2.1.248 以降）と `--dangerously-skip-permissions` も使えます。
+- dispatch 入力の `/effort` は `ultracode` を受け付けないので、このフラグで `--effort ultracode` を渡します。`--restricted`（v2.1.248 以降）と `--dangerously-skip-permissions` も使えます。`--allow-dangerously-skip-permissions` は、<kbd>Shift</kbd>+<kbd>Tab</kbd> の切り替え先に `bypassPermissions` を加えるだけです。
 - セッション内からは `/background`（別名 `/bg [prompt]`）で会話ごと背景へ送り、空のプロンプトで <kbd>←</kbd> を押すと背景へ送って agent view を開きます（`leftArrowOpensAgents`）。`/fork [prompt]` は会話のコピーを新しい背景セッションにします（[セッション](/claude-code-deep-dive/ja/fundamentals/sessions/#ch07-branch)）。
+- `/ship`・`/steward` の監視中は、`/bg` を実行してもセッションは前面に残ります。背景セッションでは監視を始められません（v2.1.331 以降。[PR を出した後の作業](/claude-code-deep-dive/ja/guide/shipping/)）。
+
+### 設定・プラグイン・MCP のフラグ
+
+| `claude agents` のフラグ | 効く範囲 |
+| --- | --- |
+| `--settings`・`--setting-sources`・`--plugin-dir` | agent view 自身と、dispatch したセッション。`agents` の前にも後にも書ける |
+| `--add-dir`・`--mcp-config`・`--strict-mcp-config` | dispatch したセッション。`--add-dir` と `--mcp-config` は `agents` の後に書く |
+
+- `--add-dir`・`--plugin-dir`・`--mcp-config` は値ごとに繰り返します。`--add-dir a b c` の形は使えません。
+- `/bg` と <kbd>←</kbd> で送ったセッションは、元の起動時の設定・MCP・ディレクトリ・プラグインのフラグと `--fallback-model` を引き継ぎます。
 
 <div class="src">
-  出典: [agent-view#dispatch-an-agent-from-agent-view](https://code.claude.com/docs/en/agent-view#dispatch-an-agent-from-agent-view) · [#dispatch-defaults](https://code.claude.com/docs/en/agent-view#dispatch-defaults) · [#from-inside-a-session](https://code.claude.com/docs/en/agent-view#from-inside-a-session) · [#permission-mode-model-and-effort](https://code.claude.com/docs/en/agent-view#permission-mode-model-and-effort)
+  出典: [agent-view#dispatch-an-agent-from-agent-view](https://code.claude.com/docs/en/agent-view#dispatch-an-agent-from-agent-view) · [#dispatch-defaults](https://code.claude.com/docs/en/agent-view#dispatch-defaults) · [#from-inside-a-session](https://code.claude.com/docs/en/agent-view#from-inside-a-session) · [#permission-mode-model-and-effort](https://code.claude.com/docs/en/agent-view#permission-mode-model-and-effort) · [#settings-plugins-and-mcp-servers](https://code.claude.com/docs/en/agent-view#settings-plugins-and-mcp-servers) · [#what-carries-over-when-you-background](https://code.claude.com/docs/en/agent-view#what-carries-over-when-you-background)
 </div>
 
 <span id="ch38-keys" />
@@ -80,12 +92,18 @@ claude agents --permission-mode plan --model opus --effort high
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd>                           | dispatch してすぐ attach（対応端末のみ）                                      |
 | <kbd>Alt</kbd>+<kbd>1</kbd>〜<kbd>9</kbd>                  | 同じディレクトリの 1〜9 番目に attach                                         |
 | <kbd>Tab</kbd>                                             | 空の入力欄で全サブエージェントを一覧                                          |
-| <kbd>Ctrl</kbd>+<kbd>T</kbd>                               | 固定と解除。固定するとアイドルでもプロセスを止めない                          |
+| <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>                   | 前後のグループの見出しへ移動                                                  |
+| <kbd>Ctrl</kbd>+<kbd>S</kbd>                               | 状態別とディレクトリ別のグループを切り替え                                    |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd>・<kbd>Ctrl</kbd>+<kbd>J</kbd> | dispatch の入力で改行                                                    |
+| <kbd>Ctrl</kbd>+<kbd>Y</kbd>                               | 消した入力を戻す（v2.1.323 以降）                                             |
+| <kbd>Ctrl</kbd>+<kbd>T</kbd>                               | 固定と解除。固定するとアイドルでもプロセスを止めない（メモリ不足のときを除く）                          |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd>・<kbd>Ctrl</kbd>+<kbd>R</kbd> | 名前で検索・名前の変更                                                        |
 | <kbd>Ctrl</kbd>+<kbd>G</kbd>                               | dispatch の入力を `$VISUAL`・`$EDITOR` で編集                                 |
 | <kbd>Ctrl</kbd>+<kbd>X</kbd>                               | 停止。2 秒以内にもう一度で一覧から削除                                        |
 | <kbd>Shift</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>                 | 並べ替え                                                                      |
 | <kbd>?</kbd>                                               | その場のキー一覧                                                              |
+
+`Agents` コンテキストに割り当てのあるキーと <kbd>Ctrl</kbd>+<kbd>G</kbd> は、`keybindings.json` で変更できます。
 
 | フィルタ    | 表示するもの                                                                |
 | ----------- | --------------------------------------------------------------------------- |
@@ -97,9 +115,10 @@ claude agents --permission-mode plan --model opus --effort high
 - 空白区切りで組み合わせると AND です（例: `s:blocked a:reviewer`）。
 - peek から返信できます。`!` 始まりは Bash です。作業中のセッションでは `/model`・`/effort`・`/rename`・`/usage` がすぐ動き、他はキューに入ります。`/stop` だけの返信はセッションを止めます。権限ダイアログには attach して答えます。
 - attach 中は常にフルスクリーン表示です。空のプロンプトで <kbd>←</kbd> か `/exit` で一覧へ、<kbd>Ctrl</kbd>+<kbd>Z</kbd> で来た場所へ戻ります。どの方法で離れてもセッションは止まりません。
+- 空の会話で <kbd>←</kbd> を押してから、<kbd>Ctrl</kbd>+<kbd>C</kbd> 2 回・<kbd>Ctrl</kbd>+<kbd>D</kbd> 2 回・`/exit` で agent view を終えると、空の会話のセッションも終わります（v2.1.326 以降）。
 
 <div class="src">
-  出典: [agent-view#keyboard-shortcuts](https://code.claude.com/docs/en/agent-view#keyboard-shortcuts) · [#filter-sessions](https://code.claude.com/docs/en/agent-view#filter-sessions) · [#peek-and-reply](https://code.claude.com/docs/en/agent-view#peek-and-reply) · [#attach-to-a-session](https://code.claude.com/docs/en/agent-view#attach-to-a-session)
+  出典: [agent-view#keyboard-shortcuts](https://code.claude.com/docs/en/agent-view#keyboard-shortcuts) · [#filter-sessions](https://code.claude.com/docs/en/agent-view#filter-sessions) · [#peek-and-reply](https://code.claude.com/docs/en/agent-view#peek-and-reply) · [#attach-to-a-session](https://code.claude.com/docs/en/agent-view#attach-to-a-session) · changelog 2.1.326（リファレンス未掲載）
 </div>
 
 <span id="ch38-shell" />
@@ -118,24 +137,25 @@ backgrounded · 7c5dcf5d · flaky-test-fix
 
 - プロンプトは位置引数です。`--name`・`--agent` を併用できます。`-p` との併用は拒否されます。
 - `--bg` は `--` より前で、他のフラグの値でない位置でだけフラグと読みます。曖昧なら `Couldn't tell whether --bg is a flag or text here` で終了します（v2.1.299 以降）。
-- `--resume <session-id> --bg` は同じ ID で続けるか、`note:` を出してコピーを作ります（v2.1.257 以降）。`--continue` は常にコピーです。
-- `--bg --exec 'pytest -x'` はモデルを呼ばない PTY ジョブです（`--exec` は `--help` 非表示）。出力はメモリだけで、終了の約 5 分後に消えます。
+- 未信頼のディレクトリでは、先に信頼ダイアログが出ます。スクリプトのようにダイアログを出せない場合は `Workspace not trusted` で終了します。未信頼のフォルダを `--add-dir` に渡すと拒否します（v2.1.326 以降）。
+- `--resume <session-id> --bg` は同じ ID で続けるか、`note:` を出してコピーを作ります（v2.1.257 以降）。`--continue`、値のない `--resume`、名前かファイルパスの `--resume` は常にコピーです。`--fork-session` を付けると、意図したコピーとして `note:` なしで始まります。
+- `--bg --exec 'pytest -x'` はモデルを呼ばない PTY ジョブです。`--exec` は `claude --help` には載りません。出力はメモリだけで、終了の約 5 分後に消えます。
 
 | コマンド                                     | 動作                                                                                  |
 | -------------------------------------------- | ------------------------------------------------------------------------------------- |
 | `claude attach <id\|name>`                   | この端末で開く。名前の一部でもよい（v2.1.290 以降。名前は動作中だけ）                 |
-| `claude logs <id\|name>`                     | 最近の端末出力を表示する                                                              |
+| `claude logs <id\|name>`                     | 最近の端末出力を表示する。名前の一部でもよい（v2.1.290 以降）                         |
 | `claude stop\|kill <id>`                     | 停止。会話は残り、`claude attach <id>` で再び開ける                                   |
-| `claude respawn <id>\|--all`                 | 再起動して現在のバイナリに載せ替える                                                  |
-| `claude rm <id>`                             | セッションと、安全なら worktree を削除。終了済みにも使える                            |
-| `--discard-unpushed <commit>@<worktree-id>`  | `rm` 用。未 push のコミットも捨てる（v2.1.260 以降）                                  |
+| `claude respawn <id>\|--all`                 | 再起動して現在のバイナリに載せ替える。`<id>` は停止済みにも使え、`--all` は動作中のセッションが対象 |
+| `claude rm <id>`                             | 一覧から外し、安全なら worktree を削除。終了済みにも使える。会話は `claude --resume` で開ける |
+| `--discard-unpushed <commit>@<worktree-id>`  | `rm` 用。未 push のコミットと未コミットの変更も捨てる（v2.1.260 以降）                                  |
 | `--force-remove-worktree <worktree-id>`      | `rm` 用。git かフックが消せなかった worktree を消す。branch は残す（v2.1.268 以降）   |
-| `claude daemon status`・`logs`・`stop --any` | supervisor の状態・ログ・停止（`--help` 非表示）。`--keep-workers` でセッションを残す |
+| `claude daemon status`・`logs`・`stop --any` | supervisor の状態・ログの追跡・停止（`claude --help` には載らない）。`--keep-workers` でセッションを残す |
 
-ID は `~/.claude/jobs/` 配下のディレクトリ名です。`--agent` の名前が見つからないと、セッションは `--agent '<name>' not found` で即終了します。
+ID は `~/.claude/jobs/` 配下のディレクトリ名です。セッションの種類は、`/status` の `Session kind` 行で確認できます。`--agent` の名前が見つからないと、セッションは `--agent '<name>' not found` で即終了します。
 
 <div class="src">
-  出典: [agent-view#from-your-shell](https://code.claude.com/docs/en/agent-view#from-your-shell) · [#manage-sessions-from-the-shell](https://code.claude.com/docs/en/agent-view#manage-sessions-from-the-shell) · [cli-reference](https://code.claude.com/docs/en/cli-reference) · 実機確認 2.1.321（`--help`）
+  出典: [agent-view#from-your-shell](https://code.claude.com/docs/en/agent-view#from-your-shell) · [#manage-sessions-from-the-shell](https://code.claude.com/docs/en/agent-view#manage-sessions-from-the-shell) · [cli-reference](https://code.claude.com/docs/en/cli-reference) · changelog 2.1.326（`--add-dir` の拒否。リファレンス未掲載） · 実機確認 2.1.354（`--help`）
 </div>
 
 <span id="ch38-hosting" />
@@ -144,22 +164,22 @@ ID は `~/.claude/jobs/` 配下のディレクトリ名です。`--agent` の名
 
 | 状況                                                  | プロセスの扱い                                                                                                                                                                    |
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 作業中・ダイアログ待ち・attach 中                     | 動き続ける。実行中のサブエージェント・workflow・monitor と、保留中の `/loop` の wakeup も作業中に数える                                                                           |
-| 終了済みか次のメッセージ待ちで、約 1 時間 attach なし | supervisor が止める。会話はディスクに残り、attach か返信で再開する。<kbd>Ctrl</kbd>+<kbd>T</kbd> で固定すると止めない                                                             |
-| supervisor 稼働中の予期しない終了                     | 再起動する。<kbd>←</kbd>・`/background` で送ったセッションを外から終了させた場合は stopped                                                                                        |
-| 自動更新                                              | supervisor が新しい版で再起動し、アイドルのセッションを移す。作業中・入力待ち・attach 中は中断しない                                                                              |
+| 作業中・ダイアログ待ち・attach 中                     | 動き続ける。実行中のサブエージェント・workflow・monitor・MCP タスクと、`/loop` などの保留中のスケジュールも作業中に数える                                                                           |
+| 終了済みか次のメッセージ待ちで、1 時間以上 attach なし | supervisor が止めることがある。agent view を開いている間は、多くの場合 4 時間まで残る（v2.1.341 以降）。会話はディスクに残り、attach か返信で再開する。<kbd>Ctrl</kbd>+<kbd>T</kbd> で固定すると止めない（メモリ不足のときは止めることがある）                                                             |
+| supervisor 稼働中の予期しない終了                     | 再起動することがある。<kbd>←</kbd>・`/background` で送ったセッションを外から終了させた場合は stopped                                                                                        |
+| 自動更新                                              | supervisor が新しい版で再起動し、アイドルのセッションを移す                                                                              |
 | supervisor 自体の停止                                 | macOS・Linux では、約 1 分以内に新しい supervisor が接続しないとセッションが止まる。`claude agents` で起動する                                                                    |
-| マシンの停止                                          | スリープでは止まらない。シャットダウンで止まり、最後の進捗から 48 時間以内なら failed、超えると stopped（`ended while the background service was off`）。返信か attach で再開する |
+| マシンの停止                                          | スリープでは止まらない。シャットダウンで止まり、入力待ちだったものは Needs input のまま。他は最後の進捗から 48 時間以内なら failed、超えると stopped（`ended while the background service was off`）。返信か attach で再開する |
 
-- 背景のシェルコマンドと背景サブエージェントは次のプロセスへ引き継がれます。workflow は Claude が再起動したときだけ続きます。monitor は止まります。`CLAUDE_CODE_DISABLE_BG_EXIT_HANDOFF=1` で引き継ぎを止めます。
+- 背景のシェルコマンドと背景サブエージェントは次のプロセスへ引き継がれます。workflow は Claude が再起動したときだけ続きます。monitor と、サブエージェントが始めたシェルコマンドは止まります。`CLAUDE_CODE_DISABLE_BG_EXIT_HANDOFF=1` でシェルコマンドの引き継ぎを止めます。
 - 状態は `~/.claude/daemon.log`、`~/.claude/daemon/roster.json`、`~/.claude/jobs/<id>/state.json` にあります。`~/.claude/jobs/<id>/tmp/`（`$CLAUDE_JOB_DIR/tmp`）への Write・Edit は確認なしです。
 
 * `CLAUDE_CONFIG_DIR` を変えると、別の supervisor が別のセッション群を持ちます。
 * 各セッションが利用枠を個別に使います。10 本動かせば約 10 倍の速さで減ります。
-* 無効化は `disableAgentView: true` か `CLAUDE_CODE_DISABLE_AGENT_VIEW` です（managed で強制可）。<span class="undocumented">環境変数つきの `-p` の init では `claude` エージェントが消えます <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" /></span>
+* 無効化は `disableAgentView: true` か `CLAUDE_CODE_DISABLE_AGENT_VIEW` です（managed で強制可）。<span class="undocumented">環境変数を付けた `-p` の init では `claude` エージェントが消えます <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" /></span>
 
 <div class="src">
-  出典: [agent-view#the-supervisor-process](https://code.claude.com/docs/en/agent-view#the-supervisor-process) · [#where-state-is-stored](https://code.claude.com/docs/en/agent-view#where-state-is-stored) · [#turn-off-agent-view](https://code.claude.com/docs/en/agent-view#turn-off-agent-view) · [#limitations](https://code.claude.com/docs/en/agent-view#limitations) · 実機確認 2.1.321
+  出典: [agent-view#the-supervisor-process](https://code.claude.com/docs/en/agent-view#the-supervisor-process) · [#where-state-is-stored](https://code.claude.com/docs/en/agent-view#where-state-is-stored) · [#turn-off-agent-view](https://code.claude.com/docs/en/agent-view#turn-off-agent-view) · [#limitations](https://code.claude.com/docs/en/agent-view#limitations) · changelog 2.1.341（リファレンス未掲載） · 実機確認 2.1.354
 </div>
 
 <span id="ch38-worktree" />
@@ -168,9 +188,10 @@ ID は `~/.claude/jobs/` 配下のディレクトリ名です。`--agent` の名
 
 - dispatch と `claude --bg` のセッションは、編集の前に `.claude/worktrees/` の worktree へ移ります。子のサブエージェントも同じ worktree に書きます。
 - 移らない場合: <kbd>←</kbd>・`/background` で送ったセッション、既に linked worktree の中、編集先が linked worktree の中、`WorktreeCreate` フックのない非 git ディレクトリ、作業ディレクトリ外への書き込み。隔離自体を止めるには `{"worktree": {"bgIsolation": "none"}}` を書きます。
-- worktree では確認なしでコミットし、remote があれば push し、必要なら draft PR を開きます。`main`・`master` への push、force push、マージはしません。CLAUDE.md などの git の指示が優先です。
+- worktree では確認なしでコミットし、remote があれば自分の分離ブランチを push し、タスクが求めれば draft PR を開きます。`main`・`master` には push しません。CLAUDE.md・メモリ・タスクに書いた git の指示が優先です。
 - agent view の削除（<kbd>Ctrl</kbd>+<kbd>X</kbd> 2 回）は未コミットの変更ごと worktree を消します。`claude rm` は未コミットがあれば行と worktree を残します。
 - 未 push のコミットがあると branch と件数を示して拒否します。もう一度削除するか `--discard-unpushed` で捨てます。remote にあるコミットは妨げません。
+- 自分で作った worktree と、別のセッションも使っている worktree は残ります。
 
 | フィールド                 | 出る条件と値                                                                                                          |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -185,5 +206,5 @@ ID は `~/.claude/jobs/` 配下のディレクトリ名です。`--agent` の名
 - スクリプトからは `claude agents --json --all` を読みます。`~/.claude/jobs/` のファイルは安定したインターフェースではありません。
 
 <div class="src">
-  出典: [agent-view#how-file-edits-are-isolated](https://code.claude.com/docs/en/agent-view#how-file-edits-are-isolated) · [#what-deleting-a-session-removes](https://code.claude.com/docs/en/agent-view#what-deleting-a-session-removes) · [#list-sessions-as-json](https://code.claude.com/docs/en/agent-view#list-sessions-as-json) · [#read-session-state-from-a-script](https://code.claude.com/docs/en/agent-view#read-session-state-from-a-script) · 実機確認 2.1.321（`--help`）
+  出典: [agent-view#how-file-edits-are-isolated](https://code.claude.com/docs/en/agent-view#how-file-edits-are-isolated) · [#what-deleting-a-session-removes](https://code.claude.com/docs/en/agent-view#what-deleting-a-session-removes) · [#list-sessions-as-json](https://code.claude.com/docs/en/agent-view#list-sessions-as-json) · [#read-session-state-from-a-script](https://code.claude.com/docs/en/agent-view#read-session-state-from-a-script) · 実機確認 2.1.354（`--help`）
 </div>

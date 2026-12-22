@@ -1,31 +1,32 @@
 ---
 title: "設定キー早見表"
-description: "設定キーの中から、日常の調整でよく触るものを分野別に抜き出しました。1 キー 1 行で、既定値と要点だけを示します。全キーの一覧は「設定キー全件」、ファイルの優先順位とマージは「設定ファイル」を参照してください。スコープの列が無い行は Any file（4 種のファイルすべてに書ける）です。"
+description: "設定キーの中から、日常の調整でよく触るものを分野別に抜き出しました。1 キー 1 行で、既定値と要点だけを示します。全キーの一覧は「設定キー全件」、ファイルの優先順位とマージは「設定ファイル」を参照してください。スコープを書いていない行は Any file（4 種のファイルすべてに書ける）です。"
 sidebar:
   order: 19
 ---
 
 import { Badge } from "@astrojs/starlight/components";
 
-設定キーの中から、日常の調整でよく触るものを分野別に抜き出しました。1 キー 1 行で、既定値と要点だけを示します。全キーの一覧は [設定キー全件](/claude-code-deep-dive/ja/appendix/settings/)、ファイルの優先順位とマージは [設定ファイル](/claude-code-deep-dive/ja/settings/settings-files/) を参照してください。スコープの列が無い行は Any file（4 種のファイルすべてに書ける）です。
+設定キーの中から、日常の調整でよく触るものを分野別に抜き出しました。1 キー 1 行で、既定値と要点だけを示します。全キーの一覧は [設定キー全件](/claude-code-deep-dive/ja/appendix/settings/)、ファイルの優先順位とマージは [設定ファイル](/claude-code-deep-dive/ja/settings/settings-files/) を参照してください。スコープを書いていない行は Any file（4 種のファイルすべてに書ける）です。
 
 <span id="ch19-model" />
 
 ## モデルと応答
 
-| キー                    | 既定                             | 要点                                                                                                                            |
-| ----------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `model`                 | アカウントの既定モデル           | 新規セッションの開始モデル。途中の `/model` は妨げない                                                                          |
-| `fallbackModel`         | 未設定（別モデルで再試行しない） | 過負荷・利用不可のときに順に試すモデルの配列。`"default"` は既定モデル                                                          |
-| `availableModels`       | 未設定（全モデル）               | メイン・サブエージェント・Skill・advisor で選べるモデルを制限                                                                   |
-| `modelOverrides`        | 未設定                           | Anthropic のモデル ID を、Bedrock の ARN などプロバイダ固有の ID に対応付け                                                     |
-| `modelSettings`         | 未設定                           | モデルごとに effort を保存（2.1.251 以降）                                                                                      |
-| `effortLevel`           | 未設定                           | `"low"`・`"medium"`・`"high"`・`"xhigh"`。保存の無いモデルの既定                                                                |
-| `maxEffortLevel`        | 未設定（上限なし）               | effort の上限。全スコープで最も低い上限が効く                                                                                   |
-| `alwaysThinkingEnabled` | 未設定（対応モデルで思考オン）   | `false` で拡張思考をオフ。`true` は何も変えない                                                                                 |
-| `advisorModel`          | 未設定（advisor オフ）           | advisor のモデル <Badge text="Experimental" variant="caution" size="small" class="badge experimental" />（[Advisor](/claude-code-deep-dive/ja/fundamentals/advisor/)） |
-| `promptCacheTtl`        | 未設定                           | メイン会話のキャッシュ TTL。`"5m"` か `"1h"`                                                                                    |
-| `language`              | 未設定                           | 既定の応答言語。固定の一覧は無く、値をそのまま Claude に渡す                                                                    |
+| キー                     | 既定                             | 要点                                                                                                    |
+| ------------------------ | -------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `model`                  | アカウントの既定モデル           | 新規セッションの開始モデル。途中の `/model` は妨げない                                                  |
+| `fallbackModel`          | 未設定（別モデルで再試行しない） | 過負荷・利用不可のときに順に試すモデルの配列。`"default"` は既定モデル                                  |
+| `availableModels`        | 未設定（全モデル）               | メイン・サブエージェント・Skill・advisor で選べるモデルを制限                                           |
+| `modelOverrides`         | 未設定                           | Anthropic のモデル ID を、Bedrock の ARN などプロバイダ固有の ID に対応付け                             |
+| `modelSettings`          | 未設定                           | モデルごとに effort を保存（2.1.251 以降）                                                              |
+| `effortLevel`            | 未設定                           | `"low"`・`"medium"`・`"high"`・`"xhigh"`。保存の無いモデルの既定。user 設定の値は、Opus 5.5・Sonnet 5.5・Haiku 5.5・Fable 5.2 とそれより新しいモデルでは無視                                      |
+| `maxEffortLevel`         | 未設定（上限なし）               | effort の上限。全スコープで最も低い上限が効く                                                           |
+| `alwaysThinkingEnabled`  | 未設定（対応モデルで思考オン）   | `false` で拡張思考をオフ。常に思考するモデル（Opus 5.5・Sonnet 5.5・Haiku 5.5・Fable など）では効かない |
+| `advisorModel`           | 未設定（advisor オフ）           | advisor のモデル <Badge text="Deprecated" variant="danger" size="small" class="badge deprecated" /> 2027 年 1 月に終了（[Advisor](/claude-code-deep-dive/ja/fundamentals/advisor/)） |
+| `promptCacheTtl`         | 未設定                           | メイン会話のキャッシュ TTL。`"5m"` か `"1h"`（2.1.242 以降） |
+| `subagentPromptCacheTtl` | 未設定                           | サブエージェント、workflow、圧縮などメイン会話以外のキャッシュ TTL。`"5m"` か `"1h"`（2.1.242 以降）    |
+| `language`               | 未設定                           | 既定の応答言語。音声入力とセッション名にも使う。固定の一覧は無く、値をそのまま Claude に渡す            |
 
 <div class="src">
   出典: [settings-reference#model-and-responses](https://code.claude.com/docs/en/settings-reference#model-and-responses) · 全キーは [設定キー全件](/claude-code-deep-dive/ja/appendix/settings/)
@@ -35,19 +36,19 @@ import { Badge } from "@astrojs/starlight/components";
 
 ## 権限
 
-| キー                                               | スコープ・既定                  | 要点                                                                                                                   |
-| -------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| キー                                               | スコープ・既定                  | 要点                                                                                                                         |
+| -------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `permissions.allow` / `ask` / `deny`               | 未設定                          | `Tool(specifier)` ルールの配列。全ファイルの要素を結合（[権限ルール](/claude-code-deep-dive/ja/settings/permission-rules/)） |
-| `permissions.defaultMode`                          | 未設定                          | 新規セッションのモード。`auto`・`bypassPermissions` は project・local では無視                                         |
-| `permissions.additionalDirectories`                | 未設定                          | 追加の作業ディレクトリ。共有ファイルでは trust 待ち                                                                    |
-| `permissions.blockReadsOutsideWorkingDirectories`  | 未設定                          | 作業ディレクトリ外の読み取りを全モードで拒否。`true` はどこからでも効く                                                |
-| `permissions.blockWritesOutsideWorkingDirectories` | 未設定                          | `Write`・`Edit`・`NotebookEdit` の外部書き込みを全モードで拒否                                                         |
-| `permissions.denyInsteadOfPrompting`               | User or managed                 | 承認待ちになる呼び出しを拒否して、セッションを止めない                                                                 |
-| `permissions.disableBypassPermissionsMode`         | 未設定                          | `"disable"` で `bypassPermissions` を禁止                                                                              |
-| `disableAutoMode`                                  | 未設定                          | `"disable"` で auto mode を <kbd>Shift</kbd>+<kbd>Tab</kbd> の巡回から外す                                             |
-| `autoMode`                                         | User or managed                 | auto mode の分類器に独自のルールを追加（[Auto mode](/claude-code-deep-dive/ja/settings/auto-mode/)）                        |
-| `useAutoModeDuringPlan`                            | User, local, or managed・`true` | plan mode でも分類器がシェルコマンドを審査                                                                             |
-| `allowManagedPermissionRulesOnly`                  | Managed                         | user・project・local・`--settings` の権限ルールと `--allowedTools` を無視                                              |
+| `permissions.defaultMode`                          | 未設定                          | 新規セッションのモード。`auto`・`bypassPermissions` は project・local では無視                                               |
+| `permissions.additionalDirectories`                | 未設定                          | 追加の作業ディレクトリ。共有ファイルでは trust 待ち                                                                          |
+| `permissions.blockReadsOutsideWorkingDirectories`  | 未設定                          | `Read`・`Grep`・`Glob`・`LSP` による作業ディレクトリ外の読み取りを全モードで拒否。`true` はどこからでも効く                                                      |
+| `permissions.blockWritesOutsideWorkingDirectories` | 未設定                          | `Write`・`Edit`・`NotebookEdit` の外部書き込みを全モードで拒否                                                               |
+| `permissions.denyInsteadOfPrompting`               | User or managed                 | 承認待ちになる呼び出しを拒否して、セッションを止めない（2.1.319 以降）                                                       |
+| `permissions.disableBypassPermissionsMode`         | 未設定                          | `"disable"` で `bypassPermissions` を禁止                                                                                    |
+| `disableAutoMode`                                  | 未設定                          | `"disable"` で auto mode を <kbd>Shift</kbd>+<kbd>Tab</kbd> の巡回から外し、`default` で開始する                             |
+| `autoMode`                                         | User or managed                 | auto mode の分類器に独自のルールを追加（[Auto mode](/claude-code-deep-dive/ja/settings/auto-mode/)）                         |
+| `useAutoModeDuringPlan`                            | User, local, or managed・`true` | plan mode でも分類器がシェルコマンドを審査                                                                                   |
+| `allowManagedPermissionRulesOnly`                  | Managed                         | user・project・local・`--settings` の権限ルールと `--allowedTools` を無視。サンドボックスでは `Edit`・`WebFetch(domain:...)` の allow が残る                                                    |
 
 <div class="src">
   出典: [settings-reference#permission-settings](https://code.claude.com/docs/en/settings-reference#permission-settings) · 全キーは [設定キー全件](/claude-code-deep-dive/ja/appendix/settings/)
@@ -57,20 +58,20 @@ import { Badge } from "@astrojs/starlight/components";
 
 ## フック・MCP・プラグイン・Skill
 
-| キー                                               | 既定                         | 要点                                                                                                |
-| -------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------- |
-| `hooks`                                            | 未設定                       | イベントごとのフック定義。全ファイルでマージ（[Hooks](/claude-code-deep-dive/ja/extensions/hooks/)） |
-| `disableAllHooks`                                  | 未設定                       | フック、カスタムステータスライン、ファイル候補コマンドを止める                                      |
-| `allowedHttpHookUrls`                              | 未設定（全 URL）             | HTTP フックの送信先を制限                                                                           |
-| `enableAllProjectMcpServers`                       | 未設定（サーバーごとに確認） | project の `.mcp.json` の全サーバーを承認                                                           |
-| `enabledMcpjsonServers` / `disabledMcpjsonServers` | 未設定                       | `.mcp.json` のサーバーを個別に承認・拒否                                                            |
-| `allowedMcpServers` / `deniedMcpServers`           | 未設定                       | 追加できる MCP サーバーの許可・拒否リスト（[MCP](/claude-code-deep-dive/ja/extensions/mcp/)）      |
-| `disableClaudeAiConnectors`                        | `false`                      | claude.ai コネクタを取得しない。`true` はどこからでも効く                                           |
-| `enabledPlugins`                                   | 未設定                       | `"plugin@marketplace": true` の形でプラグインをオン・オフ                                           |
-| `extraKnownMarketplaces`                           | 未設定                       | マーケットプレイスを追加登録。共有ファイルでは trust 待ち                                           |
-| `skillOverrides`                                   | 全 Skill が `"on"`           | `"on"`・`"name-only"`・`"user-invocable-only"`・`"off"`                                             |
-| `disableBundledSkills`                             | 未設定                       | バンドル Skill と workflow を外す                                                                   |
-| `disableSkillShellExecution`                       | 未設定                       | Skill とカスタムコマンドのインラインシェル実行を止める                                              |
+| キー                                               | 既定                         | 要点                                                                                                                        |
+| -------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `hooks`                                            | 未設定                       | イベントごとのフック定義。全ファイルでマージ（[Hooks](/claude-code-deep-dive/ja/extensions/hooks/)）                        |
+| `disableAllHooks`                                  | 未設定                       | フック、カスタムステータスライン、ファイル候補コマンドを止める。managed のフックを止められるのは managed の値だけ。user の `true` は project の `false` に勝つ（2.1.353 以降） |
+| `allowedHttpHookUrls`                              | 未設定（全 URL）             | HTTP フックの送信先を制限                                                                                                   |
+| `enableAllProjectMcpServers`                       | 未設定（サーバーごとに確認） | project の `.mcp.json` の全サーバーを承認                                                                                   |
+| `enabledMcpjsonServers` / `disabledMcpjsonServers` | 未設定                       | `.mcp.json` のサーバーを個別に承認・拒否                                                                                    |
+| `allowedMcpServers` / `deniedMcpServers`           | 未設定                       | 追加できる MCP サーバーの許可・拒否リスト（[MCP](/claude-code-deep-dive/ja/extensions/mcp/)）                               |
+| `disableClaudeAiConnectors`                        | `false`                      | claude.ai コネクタを取得しない。`true` はどこからでも効く                                                                   |
+| `enabledPlugins`                                   | 未設定                       | `"plugin@marketplace": true` の形でプラグインをオン・オフ                                                                   |
+| `extraKnownMarketplaces`                           | 未設定                       | マーケットプレイスを追加登録。共有ファイルでは trust 待ち                                                                   |
+| `skillOverrides`                                   | 全 Skill が `"on"`           | `"on"`・`"name-only"`・`"user-invocable-only"`・`"off"`                                                                     |
+| `disableBundledSkills`                             | 未設定                       | バンドル Skill と workflow を外す                                                                                           |
+| `disableSkillShellExecution`                       | 未設定                       | Skill とカスタムコマンドのインラインシェル実行を止める                                                                      |
 
 <div class="src">
   出典: [settings-reference#hooks-and-automation](https://code.claude.com/docs/en/settings-reference#hooks-and-automation) · [#mcp](https://code.claude.com/docs/en/settings-reference#mcp) · [#plugins-and-skills](https://code.claude.com/docs/en/settings-reference#plugins-and-skills) · 全キーは [設定キー全件](/claude-code-deep-dive/ja/appendix/settings/)
@@ -80,44 +81,54 @@ import { Badge } from "@astrojs/starlight/components";
 
 ## 表示・セッション・コンテキスト
 
-| キー                       | 既定               | 要点                                                                                      |
-| -------------------------- | ------------------ | ----------------------------------------------------------------------------------------- |
-| `theme`                    | `"dark"`           | `"auto"`・`"light"`・`*-daltonized`・`*-ansi`・`"custom:<slug>"`                          |
-| `tui`                      | 未設定（自動選択） | `"default"`（従来の描画）か `"fullscreen"` <Badge text="Preview" variant="tip" size="small" class="badge preview" />     |
-| `viewMode`                 | 未設定             | `"default"`・`"verbose"`・`"focus"`。`--verbose` が優先                                   |
-| `editorMode`               | `"normal"`         | `"vim"` で入力欄を Vim キーバインドに                                                     |
-| `statusLine`               | 未設定             | ステータスラインを描くコマンド（[ステータスライン](/claude-code-deep-dive/ja/operation/statusline/)） |
-| `cleanupPeriodDays`        | `30`               | トランスクリプトなどの保持日数。最小 `1`                                                  |
-| `autoCompactEnabled`       | `true`             | 自動圧縮のオン・オフ（[コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/)）            |
-| `autoCompactWindow`        | 未設定（モデル別） | 自動圧縮の基準。`100000`〜`1000000` トークン                                              |
-| `autoMemoryEnabled`        | `true`             | auto memory の読み書き（[メモリ](/claude-code-deep-dive/ja/fundamentals/memory/)）           |
-| `claudeMdExcludes`         | 未設定             | 読まない CLAUDE.md の glob。絶対パスと照合                                                |
-| `bashOutputMaxChars`       | 未設定（30,000）   | Bash 出力のインライン上限。`4000`〜`128000` に丸める                                      |
-| `fileCheckpointingEnabled` | `true`             | 編集前のスナップショット（`/rewind` 用）                                                  |
+| キー                          | スコープ・既定                      | 要点                                                                                                         |
+| ----------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `theme`                       | `"dark"`（初回設定の前は `"auto"`） | `"auto"`・`"light"`・`*-daltonized`・`*-ansi`・`"custom:<slug>"`                                             |
+| `tui`                         | 未設定（自動選択）                  | `"default"`（従来の描画）か `"fullscreen"` <Badge text="Preview" variant="tip" size="small" class="badge preview" /> |
+| `viewMode`                    | 未設定                              | `"default"`・`"verbose"`・`"focus"`。`--verbose` が優先                                                      |
+| `editorMode`                  | `"normal"`                          | `"vim"` で入力欄を Vim キーバインドに                                                                        |
+| `askUserQuestionTimeout`      | User or managed                     | 答えのない質問を自動で続行するまでの時間。`"60s"`・`"5m"`・`"10m"`、既定は `"never"`（続行しない）           |
+| `showNotificationPreviews`    | Global config・`true`               | デスクトップ通知にセッション名と本文の冒頭を出す。段階的に展開中（2.1.348 以降）                             |
+| `statusLine`                  | 未設定                              | ステータスラインを描くコマンド（[ステータスライン](/claude-code-deep-dive/ja/operation/statusline/)）        |
+| `cleanupPeriodDays`           | `30`                                | トランスクリプトなどの保持日数。最小 `1`                                                                     |
+| `autoCompactEnabled`          | `true`                              | 自動圧縮のオン・オフ（[コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/)）                  |
+| `autoCompactWindow`           | 未設定（モデル別）                  | 自動圧縮の基準。`100000` トークン以上。モデルのウィンドウが上限                                              |
+| `precomputeCompactionEnabled` | 未設定                              | `false` で、自動圧縮の要約を背景で先に作る動作を止める。Pro・Max・Ultra・Team の動作で、要約は使用量に数える |
+| `autoMemoryEnabled`           | `true`                              | auto memory の読み書き（[メモリ](/claude-code-deep-dive/ja/fundamentals/memory/)）                           |
+| `claudeMdExcludes`            | 未設定                              | 読まない CLAUDE.md の glob。絶対パスと照合                                                                   |
+| `bashOutputMaxChars`          | 未設定（30,000）                    | Bash 出力のインライン上限。`4000`〜`128000` に丸める                                                         |
+| `fileCheckpointingEnabled`    | `true`                              | 編集前のスナップショット（`/rewind` 用）                                                                     |
 
 <div class="src">
-  出典: [settings-reference#interface-and-terminal](https://code.claude.com/docs/en/settings-reference#interface-and-terminal) · [#memory-and-context](https://code.claude.com/docs/en/settings-reference#memory-and-context) · 全キーは [設定キー全件](/claude-code-deep-dive/ja/appendix/settings/)
+  出典: [settings-reference#interface-and-terminal](https://code.claude.com/docs/en/settings-reference#interface-and-terminal) · [#memory-and-context](https://code.claude.com/docs/en/settings-reference#memory-and-context) · [#global-config-settings](https://code.claude.com/docs/en/settings-reference#global-config-settings) · 全キーは [設定キー全件](/claude-code-deep-dive/ja/appendix/settings/)
 </div>
 
 <span id="ch19-env-auth" />
 
 ## サンドボックス・エージェント・Git・認証・更新
 
-| キー                                         | 既定           | 要点                                                                                                 |
-| -------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------- |
-| `sandbox.enabled`                            | `false`        | Bash コマンドのサンドボックス（[サンドボックス](/claude-code-deep-dive/ja/settings/sandbox/)）                 |
-| `sandbox.filesystem.allowWrite` / `denyRead` | 未設定         | サンドボックス内の書き込み先を追加、読み取りを禁止                                                   |
-| `sandbox.network.allowedDomains`             | 未設定         | 通信先を事前に許可。`*.example.com` はサブドメインに一致                                             |
-| `agent`                                      | 未設定         | メインスレッドを名前付きサブエージェントとして動かす。`--agent` が優先                               |
-| `worktree.baseRef`                           | `"fresh"`      | `"fresh"` は `origin/<default-branch>`、`"head"` はローカルの `HEAD` から分岐                        |
-| `teammateMode`                               | `"in-process"` | `"auto"`・`"tmux"`・`"iterm2"` で分割ペイン表示 <Badge text="Experimental" variant="caution" size="small" class="badge experimental" /> |
-| `attribution`                                | 未設定         | commit・PR の帰属表記。`false` ですべて非表示（2.1.281 以降）                                        |
-| `includeGitInstructions`                     | `true`         | git の手順と git status のスナップショットを Claude に渡す                                           |
-| `apiKeyHelper`                               | 未設定         | 認証情報を出力するコマンド。`/bin/sh`（Windows は `cmd`）で実行                                      |
-| `forceLoginMethod`                           | 未設定         | `"claudeai"`・`"console"`・`"gateway"` に限定                                                        |
-| `autoUpdatesChannel`                         | `"latest"`     | `"stable"` は通常 1 週間ほど前の版                                                                   |
-| `env`                                        | 未設定         | セッションとサブプロセスの環境変数（[環境変数](/claude-code-deep-dive/ja/settings/env-vars/)）           |
+| キー                                         | スコープ・既定                | 要点                                                                                           |
+| -------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------- |
+| `sandbox.enabled`                            | `false`                       | Bash コマンドのサンドボックス（[サンドボックス](/claude-code-deep-dive/ja/settings/sandbox/)） |
+| `sandbox.autoAllowBashIfSandboxed`           | `false`                       | `true` でサンドボックス内のコマンドを確認なしで実行。auto mode では承認に使わない（2.1.345 以降）。2.1.324 より前の既定は `true`             |
+| `sandbox.filesystem.allowWrite` / `denyRead` | 未設定                        | サンドボックス内の書き込み先を追加、読み取りを禁止                                             |
+| `sandbox.filesystem.ask`                     | 未設定                        | サンドボックス内のコマンドが使う前に承認するパス（2.1.354 以降）                               |
+| `sandbox.credentials.preset`                 | User or managed・`"standard"` | `~/.ssh` や `~/.aws` などの認証情報の場所を隠す。`"none"` で読める（2.1.341 以降）             |
+| `sandbox.network.allowedDomains`             | 未設定                        | 通信先を事前に許可。`*.example.com` はサブドメインに一致                                       |
+| `sandbox.allowNewRepositories`               | User or managed・`false`      | macOS で、作業ディレクトリ内の新しいフォルダへの `git clone` を許す（2.1.346 以降）            |
+| `agent`                                      | 未設定                        | メインスレッドを名前付きサブエージェントとして動かす。`--agent` が優先                         |
+| `worktree.baseRef`                           | `"fresh"`                     | `"fresh"` は `origin/<default-branch>`、`"head"` はローカルの `HEAD` から分岐                  |
+| `teammateMode`                               | `"in-process"`                | `"auto"`・`"tmux"`・`"iterm2"` で分割ペイン表示 <Badge text="Experimental" variant="caution" size="small" class="badge experimental" /> |
+| `attribution`                                | 未設定                        | commit・PR の帰属表記。`false` ですべて非表示（2.1.281 以降）                                  |
+| `attributionProject`                         | 未設定                        | 使用量レポートで集計する claude.ai の Project。Enterprise プラン向け（2.1.305 以降）           |
+| `includeGitInstructions`                     | `true`                        | git の手順と git status のスナップショットを Claude に渡す                                     |
+| `apiKeyHelper`                               | 未設定                        | 認証情報を出力するコマンド。`/bin/sh`（Windows は `cmd`）で実行                                |
+| `customHeadersHelper`                        | User or managed               | モデルへのリクエストに加える HTTP ヘッダーを JSON で出力するコマンド（2.1.341 以降）           |
+| `forceLoginMethod`                           | 未設定                        | `"claudeai"`・`"console"`・`"gateway"` に限定。`"gateway"` は project・local では無視                                                  |
+| `disableRemoteControl`                       | `false`                       | Remote Control を止める。`true` はどこからでも効く（2.1.339 以降）                             |
+| `autoUpdatesChannel`                         | `"latest"`                    | `"stable"` は通常 1 週間ほど前の版                                                             |
+| `env`                                        | 未設定                        | セッションとサブプロセスの環境変数（[環境変数](/claude-code-deep-dive/ja/settings/env-vars/)） |
 
 <div class="src">
-  出典: [settings-reference#sandbox-settings](https://code.claude.com/docs/en/settings-reference#sandbox-settings) · [#agents-sessions-and-worktrees](https://code.claude.com/docs/en/settings-reference#agents-sessions-and-worktrees) · [#git-and-attribution](https://code.claude.com/docs/en/settings-reference#git-and-attribution) · [#authentication-and-providers](https://code.claude.com/docs/en/settings-reference#authentication-and-providers) · [#updates-and-versioning](https://code.claude.com/docs/en/settings-reference#updates-and-versioning) · 全キーは [設定キー全件](/claude-code-deep-dive/ja/appendix/settings/)
+  出典: [settings-reference#sandbox-settings](https://code.claude.com/docs/en/settings-reference#sandbox-settings) · [#agents-sessions-and-worktrees](https://code.claude.com/docs/en/settings-reference#agents-sessions-and-worktrees) · [#git-and-attribution](https://code.claude.com/docs/en/settings-reference#git-and-attribution) · [#authentication-and-providers](https://code.claude.com/docs/en/settings-reference#authentication-and-providers) · [#remote-desktop-and-notifications](https://code.claude.com/docs/en/settings-reference#remote-desktop-and-notifications) · [#updates-and-versioning](https://code.claude.com/docs/en/settings-reference#updates-and-versioning) · 全キーは [設定キー全件](/claude-code-deep-dive/ja/appendix/settings/)
 </div>

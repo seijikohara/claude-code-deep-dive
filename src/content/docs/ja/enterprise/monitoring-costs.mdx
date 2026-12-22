@@ -1,13 +1,13 @@
 ---
 title: "監視・コスト・分析"
-description: "組織が Claude Code の利用を測る手段を扱います。OpenTelemetry のメトリクス・イベント・トレース（Beta）とプライバシー制御、Anthropic 向けテレメトリの止め方、/usage と modelPricing、組織の支出管理、analytics ダッシュボード、HIPAA 構成の要点を説明します。"
+description: "組織が Claude Code の利用を測る手段を扱います。OpenTelemetry のメトリクス・イベント・トレース（Beta）とプライバシー制御、Anthropic 向けテレメトリの止め方、/usage と modelPricing、組織の支出管理、Project とタグによる利用の集計、analytics ダッシュボード、ZDR と HIPAA 構成の要点を説明します。"
 sidebar:
   order: 61
 ---
 
 import { Badge } from "@astrojs/starlight/components";
 
-組織が Claude Code の利用を測る手段を扱います。OpenTelemetry のメトリクス・イベント・トレース（Beta）とプライバシー制御、Anthropic 向けテレメトリの止め方、`/usage` と `modelPricing`、組織の支出管理、analytics ダッシュボード、HIPAA 構成の要点を説明します。
+組織が Claude Code の利用を測る手段を扱います。OpenTelemetry のメトリクス・イベント・トレース（Beta）とプライバシー制御、Anthropic 向けテレメトリの止め方、`/usage` と `modelPricing`、組織の支出管理、Project とタグによる利用の集計、analytics ダッシュボード、ZDR と HIPAA 構成の要点を説明します。
 
 <span id="ch61-otel-setup" />
 
@@ -25,14 +25,17 @@ export OTEL_LOGS_EXPORT_INTERVAL=5000
 ```
 
 - 送信先は自社のバックエンドで、Anthropic の運用テレメトリとは別物です。全プロバイダで使えます。exporter はメトリクスが `otlp`・`prometheus`・`console`・`none`、ログが `otlp`・`console`・`none`、間隔の既定は 60000 ms と 5000 ms です。
-- `OTEL_EXPORTER_OTLP_PROTOCOL`（`grpc`・`http/json`・`http/protobuf`）には既定値がありません。`otlp` を選んだシグナルごとに必ず設定します。
+- `OTEL_EXPORTER_OTLP_PROTOCOL`（`grpc`・`http/json`・`http/protobuf`）の既定は、エンドポイントが有効な `http(s)` の URL なら `http/protobuf` です（v2.1.323 以降）。gRPC の `:4317` に送るなら `grpc` を明示します。
+- `OTEL_RESOURCE_INCLUDE_HOST=1` で `host.name` と `host.id` を付けます（v2.1.326 以降）。project・local 設定では無視します。
 
 * 組織で配るなら managed の `env` に書きます。リポジトリの `.claude/settings.json`・`settings.local.json` では有効化・送信先・内容取得の変数を無視します（`none` で止めるのは可）。
-* **managed の固定**（v2.1.217 以降）: managed が `OTEL_EXPORTER_OTLP_ENDPOINT` を設定すると、開発者のシグナル別エンドポイントを起動時に外します。`..._PROTOCOL` も同様です。`..._HEADERS` やクライアント証明書を設定すると、開発者のエンドポイントもすべて外します。
+* **managed の固定**（v2.1.217 以降）: managed が `OTEL_EXPORTER_OTLP_ENDPOINT` を設定すると、開発者のシグナル別エンドポイントを起動時に外します。`..._PROTOCOL` も同様です。`..._HEADERS` やクライアント証明書を設定すると、開発者のエンドポイントもすべて外します。開発者の `BETA_TRACING_ENDPOINT` も外します（v2.1.251 以降。メトリクスだけの設定では外しません）。Desktop の Code タブと self-hosted 環境の起動元が渡す値も同じ扱いです。
 * exporter の選択は通常の優先順位なので開発者が `none` にできます。固定するなら managed にも書きます。
 * `OTEL_*` は Bash ツール・フック・MCP サーバーなどの子プロセスに渡しません。
 * 確認は `claude_code.session.count` か `claude_code.user_prompt` の到着です。届かなければ `--debug-file` のログで `[3P telemetry]` を探します。
+* Enterprise Admin Console で **OTLP endpoint** を設定した場合、そこに送るターミナルのセッションは、managed の `OTEL_EXPORTER_OTLP_ENDPOINT` があっても、コンソールの collector に送ります。`/status` の **Telemetry** 行（v2.1.331 以降）は、この場合だけ送信先を表示します。
 * `otelHeadersHelper` は JSON のヘッダーを出すスクリプトで、起動時と 29 分ごとに実行します（`http/*` のみ）。
+* mTLS の証明書は、`http/*` では `CLAUDE_CODE_CLIENT_CERT`・`CLAUDE_CODE_CLIENT_KEY`、`grpc` では `OTEL_EXPORTER_OTLP_CLIENT_*` を使います。
 
 <div class="src">
   出典: [monitoring-usage#quick-start](https://code.claude.com/docs/en/monitoring-usage#quick-start) · [#administrator-configuration](https://code.claude.com/docs/en/monitoring-usage#administrator-configuration) · [#how-managed-settings-lock-the-otlp-destination](https://code.claude.com/docs/en/monitoring-usage#how-managed-settings-lock-the-otlp-destination) · [#common-configuration-variables](https://code.claude.com/docs/en/monitoring-usage#common-configuration-variables) · [#dynamic-headers](https://code.claude.com/docs/en/monitoring-usage#dynamic-headers) · [costs#manage-costs-for-your-organization](https://code.claude.com/docs/en/costs#manage-costs-for-your-organization)
@@ -52,13 +55,16 @@ export OTEL_LOGS_EXPORT_INTERVAL=5000
 | `claude_code.code_edit_tool.decision`            | `tool_name`、`decision`、`source`、`language`                                                                 |
 | `claude_code.active_time.total`（s）             | `type`: `user`・`cli`                                                                                         |
 
-実機（console exporter、haiku で 1 プロンプト）では `session.count`・`cost.usage`（`USD`）・`token.usage`（`tokens`）・`active_time.total`（`s`）が出て、resource の `service.name` は `claude-code`、meter は `com.anthropic.claude_code` でした。
+2.1.321 の実機（console exporter、haiku で 1 プロンプト）では `session.count`・`cost.usage`（`USD`）・`token.usage`（`tokens`）・`active_time.total`（`s`）が出て、resource の `service.name` は `claude-code`、meter は `com.anthropic.claude_code` でした。
 
-- 名前の伏せ字: 公式マーケットプレイス以外のプラグインとそのスキルは `"third-party"`、利用者定義のエージェントや MCP サーバーは `"custom"` になります。`OTEL_LOG_TOOL_DETAILS=1` で実名にします。
-- 標準属性: `session.id`、`app.version`、`organization.id`、`user.account_uuid`、`user.id`（`~/.claude.json` の乱数）、`user.email` など。gateway セッションは IdP の主体と `user.groups` を付けます。
+- 名前の伏せ字: 利用者定義のエージェントや MCP サーバーは `"custom"` になります。`OTEL_LOG_TOOL_DETAILS=1` で実名にします。公式マーケットプレイス以外のプラグインとスキルの名前は、変数が未設定だとそのまま出ることがあります（v2.1.348 以降）。隠すには `OTEL_LOG_TOOL_DETAILS=0` を設定します。
+- `query_source` は `main`・`subagent`・`auxiliary` と、プラグインが呼ぶ `plugin_model_complete`・`plugin_model_classify`（v2.1.324 以降）です。
+- 標準属性: `session.id`、`app.version`、`organization.id`、`user.account_uuid`、`user.id`（`~/.claude.json` の乱数）、`user.email`、`user.account_id`、`terminal.type`、`client.platform`（self-hosted 環境のセッションだけ、v2.1.345 以降）など。gateway セッションは IdP の主体と `user.groups` を付けます。
 - カーディナリティ: `OTEL_METRICS_INCLUDE_SESSION_ID`（既定 true）、`_VERSION`（false）、`_ACCOUNT_UUID`（true）、`_ENTRYPOINT`（false）、`_RESOURCE_ATTRIBUTES`（true）、`_REPOSITORY`（false、v2.1.269 以降で `vcs.*`）。
 - チーム別集計は `OTEL_RESOURCE_ATTRIBUTES="department=engineering,team.id=platform"` のように付けます。
 - `prometheus` だけなら単位を外します。一時性は既定 `delta` です。
+- Desktop のローカルの Code タブは `service.name` が `claude-code-desktop` です。`claude-code` で絞るダッシュボードには両方を入れます。
+- 更新で合計が増えることがあります。auto mode の分類器のリクエスト（API キー、クラウドのアカウント、Enterprise のサインインで v2.1.326 以降）と、中断・失敗・バックグラウンドのリクエスト（v2.1.349 以降）を数えるためです。
 
 <div class="src">
   出典: [monitoring-usage#metrics](https://code.claude.com/docs/en/monitoring-usage#metrics) · [#cost-counter](https://code.claude.com/docs/en/monitoring-usage#cost-counter) · [#standard-attributes](https://code.claude.com/docs/en/monitoring-usage#standard-attributes) · [#metrics-cardinality-control](https://code.claude.com/docs/en/monitoring-usage#metrics-cardinality-control) · 実機確認 2.1.321
@@ -72,62 +78,65 @@ OTel のログとして送り、`prompt.id` で束ねます。
 
 `user_prompt` `assistant_response` `tool_result` `tool_decision` `api_request` `api_error` `api_refusal` `api_request_body` `api_response_body` `api_retries_exhausted` `permission_mode_changed` `auth` `mcp_server_connection` `internal_error` `plugin_installed` `plugin_loaded` `skill_activated` `at_mention` `hook_registered` `hook_execution_start` `hook_execution_complete` `hook_plugin_metrics` `compaction` `subagent_completed` `feedback_survey` `retention_sweep` `managed_settings_resolved`（いずれも接頭辞 `claude_code.`）
 
-:::danger[食い違い]
-`claude_code.safety_event` <Badge text="Removed" variant="danger" size="small" class="badge removed" />: docs は v2.1.307 以降のイベントとして記載したまま。changelog 2.1.312 で送信を停止し、実機の deny ルール実行でも出なかった。
-:::
+- `claude_code.safety_event` <Badge text="Removed" variant="danger" size="small" class="badge removed" /> は v2.1.312 以降では送らず、有効にする設定もありません。権限の判定は `tool_decision` で見ます。
+- `tool_decision` は、auto mode の判定 `classifier_verdict` と `permission_mode` を持ちます（v2.1.301 以降）。
+- `system_prompt` は、詳細トレースと `OTEL_LOG_USER_PROMPTS=1` の両方を有効にしたときだけ送ります。
+- 2.1.333 からは、mod が独自の記録を `claude_code.plugin_event` として送れます。2.1.352 からは、`OTEL_LOG_TOOL_NAMES` で入力を含めずに MCP・スキル・プラグインの名前だけを送れます。どちらもリファレンス未掲載です。
 
 ### トレース <Badge text="Beta" variant="note" size="small" class="badge beta" />
 
 - `CLAUDE_CODE_ENABLE_TELEMETRY=1`、`CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1`、`OTEL_TRACES_EXPORTER` を設定します。間隔の既定は 5000 ms です。
-- スパン: プロンプトごとの `claude_code.interaction` の下に `claude_code.llm_request`、`claude_code.tool`（その下に `claude_code.tool.blocked_on_user` と `claude_code.tool.execution`）、詳細トレース時の `claude_code.hook`。
-- Bash・PowerShell の子プロセスは `TRACEPARENT` を継ぎます。API 直結では `traceparent` ヘッダーも送り、独自 base URL では `CLAUDE_CODE_PROPAGATE_TRACEPARENT=1` が要ります。
+- スパン: プロンプトごとの `claude_code.interaction` の下に `claude_code.llm_request`、`claude_code.tool`（その下に `claude_code.tool.blocked_on_user` と `claude_code.tool.execution`）、詳細トレース時（`ENABLE_BETA_TRACING_DETAILED=1` と `BETA_TRACING_ENDPOINT`）の `claude_code.hook`。対話セッションの詳細トレースは、許可された組織だけで使えます。
+- Bash・PowerShell、フック、ステータスラインの子プロセスは `TRACEPARENT` を継ぎます。API 直結と Claude Platform on AWS では `traceparent` ヘッダーも送ります。独自の `ANTHROPIC_BASE_URL` では両方に、他のプロバイダではヘッダーに `CLAUDE_CODE_PROPAGATE_TRACEPARENT=1` が要ります。
 - `-p` と SDK は呼び出し側の `TRACEPARENT` を読み、その子としてスパンを作ります。
 
 <div class="src">
-  出典: [monitoring-usage#events](https://code.claude.com/docs/en/monitoring-usage#events) · [#safety-event](https://code.claude.com/docs/en/monitoring-usage#safety-event) · [#traces-beta](https://code.claude.com/docs/en/monitoring-usage#traces-beta) · changelog 2.1.307, 2.1.312 · 実機確認 2.1.321
+  出典: [monitoring-usage#events](https://code.claude.com/docs/en/monitoring-usage#events) · [#safety-event](https://code.claude.com/docs/en/monitoring-usage#safety-event) · [#traces-beta](https://code.claude.com/docs/en/monitoring-usage#traces-beta) · changelog 2.1.333, 2.1.352（リファレンス未掲載）
 </div>
 
 <span id="ch61-anthropic-telemetry" />
 
 ## プライバシー制御と、Anthropic 向けテレメトリの停止
 
-| 変数（既定は無効）               | 追加で送るもの                                                       |
-| -------------------------------- | -------------------------------------------------------------------- |
-| `OTEL_LOG_USER_PROMPTS=1`        | `user_prompt` の `prompt`・`prompt_text`、`interaction` スパン       |
-| `OTEL_LOG_ASSISTANT_RESPONSES=1` | 応答本文。未設定なら上の値に従う                                     |
-| `OTEL_LOG_TOOL_DETAILS=1`        | Bash コマンドやパスなどの入力、実名の属性                            |
-| `OTEL_LOG_TOOL_CONTENT=1`        | ツール出力（トレースが必要、既定 60 KB で切る）                      |
-| `OTEL_LOG_RAW_API_BODIES`        | `1` で API の要求・応答 JSON 全体、`file:<dir>` で切らずにファイルへ |
-| `OTEL_LOG_MANAGED_SETTINGS=1`    | 伏せ字にした managed 設定と SHA-256（v2.1.274 以降）                 |
+| 変数（既定は無効）               | 追加で送るもの                                                                                                                                  |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OTEL_LOG_USER_PROMPTS=1`        | `user_prompt` の `prompt`・`prompt_text`、`interaction` スパン                                                                                  |
+| `OTEL_LOG_ASSISTANT_RESPONSES=1` | 応答本文。未設定なら上の値に従い、`0` なら伏せたまま                                                                                            |
+| `OTEL_LOG_TOOL_DETAILS=1`        | Bash コマンドやパスなどの入力、実名の属性                                                                                                       |
+| `OTEL_LOG_TOOL_CONTENT=1`        | ツール出力（トレースが必要）。上限は `CLAUDE_CODE_OTEL_CONTENT_MAX_LENGTH`（既定 61440）。Edit・Write の出力は `OTEL_LOG_TOOL_DETAILS=1` も必要 |
+| `OTEL_LOG_RAW_API_BODIES`        | `1` で API の要求・応答 JSON（既定は 60 KB で切る）、`file:<dir>` で切らずにファイルへ                                                                            |
+| `OTEL_LOG_MANAGED_SETTINGS=1`    | 伏せ字にした managed 設定と SHA-256（v2.1.274 以降）                                                                                            |
 
-- OTel とは別に、Anthropic へ運用メトリクスとエラー報告を送ります。4 つのクラウドプロバイダでは既定で無効です。
-- `DISABLE_TELEMETRY`: メトリクスを止め、feature flag の取得も止めます。`0`・`false` でも止まり、戻すには unset します。`DO_NOT_TRACK=1` も同じ効果です（こちらは `0` で有効のまま）。
+- OTel とは別に、Anthropic へ運用メトリクスとエラー報告を送ります。Bedrock、Agent Platform、Foundry、Claude Platform on AWS では既定で無効です。エラー報告が動くのは、Pro・Max・Ultra のサインインで Claude API に直結し、組織に ZDR や HIPAA の契約が無い場合だけです。
+- gateway のセッションは、利用分析、エラー報告、アンケートの評価を Anthropic に送りません。
+- `DISABLE_TELEMETRY`: メトリクスを止め、feature flag の取得も止めます。`0`・`false` でも止まり、戻すには unset します。`DO_NOT_TRACK=1` も同じ効果です（こちらは `0` で有効のまま）。`DISABLE_TELEMETRY` を設定した開発者の利用は、組織の analytics ダッシュボードにも載りません。
 - `DISABLE_ERROR_REPORTING`: エラー報告を止めます（`0`・`false` でも止まる）。
-- `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`: 自動更新、テレメトリ、エラー報告、`/feedback` などをまとめて止めます。feature flag が止まると Remote Control なども使えません（[環境変数](/claude-code-deep-dive/ja/settings/env-vars/#ch20-feature-flags)）。
+- `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`: 自動更新、テレメトリ、エラー報告、`/feedback` などをまとめて止めます（`0`・`false` でも止まる）。feature flag が止まると Remote Control なども使えません（[環境変数](/claude-code-deep-dive/ja/settings/env-vars/#ch20-feature-flags)）。
 
 :::danger[食い違い]
-エラー報告を止める変数が食い違います。data-usage は `DISABLE_ERROR_REPORTING` だけ、network-config は `DISABLE_ERROR_REPORTING` か `DISABLE_TELEMETRY` と書きます。確実に止めるには、両ページが認める `DISABLE_ERROR_REPORTING` か `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` を使います。
+エラー報告を止める変数が食い違います。data-usage は `DISABLE_ERROR_REPORTING` と `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` を挙げ、`DISABLE_TELEMETRY` をメトリクス用と書きます。network-config は `DISABLE_ERROR_REPORTING` か `DISABLE_TELEMETRY` と書きます。確実に止めるには、両ページが認める `DISABLE_ERROR_REPORTING` か `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` を使います。
 :::
 
 <div class="src">
-  出典: [monitoring-usage#security-and-privacy](https://code.claude.com/docs/en/monitoring-usage#security-and-privacy) · [#common-configuration-variables](https://code.claude.com/docs/en/monitoring-usage#common-configuration-variables) · [data-usage#telemetry-services](https://code.claude.com/docs/en/data-usage#telemetry-services) · [network-config#network-access-requirements](https://code.claude.com/docs/en/network-config#network-access-requirements) · [env-vars](https://code.claude.com/docs/en/env-vars)
+  出典: [monitoring-usage#security-and-privacy](https://code.claude.com/docs/en/monitoring-usage#security-and-privacy) · [#common-configuration-variables](https://code.claude.com/docs/en/monitoring-usage#common-configuration-variables) · [data-usage#telemetry-services](https://code.claude.com/docs/en/data-usage#telemetry-services) · [#default-behaviors-by-api-provider](https://code.claude.com/docs/en/data-usage#default-behaviors-by-api-provider) · [managed-settings#turn-telemetry-off-for-your-organization](https://code.claude.com/docs/en/managed-settings#turn-telemetry-off-for-your-organization) · [network-config#network-access-requirements](https://code.claude.com/docs/en/network-config#network-access-requirements) · [env-vars](https://code.claude.com/docs/en/env-vars)
 </div>
 
 <span id="ch61-costs" />
 
 ## コスト: `/usage`・`modelPricing`・組織の支出管理
 
-- `/usage` はセッションのコスト、プラン上限、利用統計を表示します。`/cost` は別名、`/stats` は Stats タブで開く別名です。プランの内訳とおすすめ、gateway 経由の支出も出ます。
+- `/usage` はセッションのコスト、プラン上限、利用統計を表示します。`/cost` は別名、`/stats` は Stats タブで開く別名です。プランの内訳とおすすめ、gateway 経由の支出も出ます。`Prompt cache (main)` 行（v2.1.251 以降）はキャッシュの効き具合を示します。内訳は `d` と `w` で日と週を切り替えます。
 - 金額はトークン数から定価で手元計算した推定です。`/clear` で $0 に戻ります（v2.1.211 以降）。
-- managed の `modelPricing`（`multiplier` と `overrides`、`multiplier` は 10 まで、1 超は v2.1.271 以降）で契約単価にすると、`Total cost` に `at your organization's configured rates` が付きます。ステータスライン、SDK の `total_cost_usd`、`--max-budget-usd` にも効きます。
-- `/usage-credits`（旧 `/extra-usage`）は usage credits の設定、Team・Enterprise の課金権限の無いメンバーは管理者への依頼です。`/rate-limit-options` は上限到達時の選択肢、`/insights` は直近セッションの HTML レポートです。
+- managed の `modelPricing`（v2.1.242 以降。`multiplier` と `overrides`、`multiplier` は 10 まで、1 超は v2.1.271 以降）で契約単価にすると、`Estimated cost:` 行に `at your organization's configured rates` が付きます。`overrides` の各行には `input`・`output`・`cacheRead`・`cacheWrite5m`・`cacheWrite1h` を書きます（v2.1.334 以降。旧 `cacheWrite` も有効）。ステータスライン、SDK の `total_cost_usd`、`--max-budget-usd` にも効きます。
+- `/usage-credits`（旧 `/extra-usage`）は usage credits の設定、Team・Enterprise の課金権限の無いメンバーは管理者への依頼です。API キーのセッションでは使えません。`/rate-limit-options` は上限到達時の選択肢です。
+- `/insights` は直近のセッション（最大 200）を分析し、HTML レポートを `~/.claude/usage-data/report.html` に書きます。
 - 目安: 平均は 1 人 1 稼働日あたり約 $13、月 $150〜250。90% の利用者は 1 稼働日あたり $30 未満です。
 
-| 形態               | 支出の確認と上限                                                                                                                                                                 |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Teams・Enterprise  | シートごとの枠（5 時間と週の 2 つの窓、chat・Cowork と共有）。usage credits を有効にすると組織・グループ・個人の上限。Enterprise は Enterprise Analytics API（`read:analytics`） |
-| Console            | Cost ページ、ワークスペースの支出上限。初回認証で作られる "Claude Code" ワークスペースで集計。Claude Code Analytics API                                                          |
-| クラウドプロバイダ | 各クラウドの請求と予算。利用者別は OTel、Claude apps gateway、LLM ゲートウェイ                                                                                                   |
+| 形態               | 支出の確認と上限                                                                                                                                                                                                                             |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Teams・Enterprise  | Teams とシート制の Enterprise はシートごとの枠（5 時間と週の 2 つの窓）。usage credits を有効にすると組織・グループ・個人の上限。利用者別は支出レポートの CSV。Enterprise は Enterprise Analytics API（Primary Owner が `read:analytics` のキーを作る） |
+| Console            | Cost・Usage ページ（**Group by User** で利用者別）、組織とワークスペースの支出上限。初回認証で作られる "Claude Code" ワークスペースで集計。Claude Code Analytics API                                                                         |
+| クラウドプロバイダ | 各クラウドの請求と予算。利用者別は OTel、Claude apps gateway、LLM ゲートウェイ                                                                                                                                                               |
 
 | 人数   | 1-5       | 5-20      | 20-50     | 50-100    | 100-500   | 500+      |
 | ------ | --------- | --------- | --------- | --------- | --------- | --------- |
@@ -140,31 +149,64 @@ Console の推奨レート（組織全体の上限として設定）。
   出典: [costs#using-the-/usage-command](https://code.claude.com/docs/en/costs#using-the-/usage-command) · [#manage-costs-for-your-organization](https://code.claude.com/docs/en/costs#manage-costs-for-your-organization) · [#rate-limit-recommendations](https://code.claude.com/docs/en/costs#rate-limit-recommendations) · [settings-reference#modelpricing](https://code.claude.com/docs/en/settings-reference#modelpricing) · [commands](https://code.claude.com/docs/en/commands)
 </div>
 
+<span id="monitoring-usage-attribution" />
+
+## 利用を claude.ai の Project とタグで集計する
+
+Enterprise の利用レポートで、Claude Code の利用を claude.ai の Project や管理者のタグに割り当てます。使えるかどうかは、組織のデータとコンプライアンスの構成で変わります。
+
+| 手段                                     | 使い方                                                                                                         | 版            |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------- |
+| `/project [id\|address\|clear] [--save]` | セッションの Project を設定する。引数なしで現在の値を表示し、`--save` で同じフォルダの以後のセッションにも使う | v2.1.345 以降 |
+| `/tags [tag=value ...\|clear]`           | 管理者が定義したタグを 5 つまで選ぶ。引数なしで一覧から選ぶ                                                    | v2.1.345 以降 |
+| `attributionProject`                     | 設定ファイルで Project の UUID を指定する。`chan_` で始まる ID は v2.1.318 以降                                | v2.1.305 以降 |
+| `attributionProjectPolicy`               | managed 専用。`{"default": "<ID>"}` で組織の既定を決める                                                       | v2.1.305 以降 |
+| `CLAUDE_CODE_ATTRIBUTION_PROJECT`        | 起動前に環境変数で渡す。`claude -p` や分割ペインのチームメイト向け                                             | v2.1.305 以降 |
+
+複数あるときは、環境変数、`/project`、設定ファイルの `attributionProject`、`attributionProjectPolicy` の順で最初の有効な値を使います。managed の `attributionProject` は `/project` より優先します。クラウドセッションと、Project のスレッドを動かす Remote Control では、Anthropic のサーバーが割り当てた Project を使います。
+
+- 対話セッションの起動時に `This session names claude.ai Project … for usage reports` と、値の出所を表示します。`-p` と SDK では表示しません。
+- 送るのは、claude.ai アカウントでサインインし、Anthropic API に直結したセッションだけです。クラウドプロバイダ、gateway、独自の `ANTHROPIC_BASE_URL`、`CLAUDE_CODE_ATTRIBUTION_HEADER=0` では送りません。
+- `/project` と `/tags` は feature flag の取得が必要です。`/tags` はクラウドセッションでは使えません。
+- リポジトリの設定に書いた `attributionProject` は、フォルダを信頼した後に効きます。
+- 集計は自己申告です。利用者は環境変数で別の Project を指定でき、Anthropic は作業の内容と照合しません。
+- Claude apps gateway では、同じ `attributionProject` を支出のグループ分けに使います（[ネットワークとゲートウェイ](/claude-code-deep-dive/ja/enterprise/network-gateways/#gateways-spend-limits)）。
+
+<div class="src">
+  出典: [settings-reference#attributionproject](https://code.claude.com/docs/en/settings-reference#attributionproject) · [#which-source-sets-the-project](https://code.claude.com/docs/en/settings-reference#which-source-sets-the-project) · [#attributionprojectpolicy](https://code.claude.com/docs/en/settings-reference#attributionprojectpolicy) · [commands](https://code.claude.com/docs/en/commands)
+</div>
+
 <span id="ch61-analytics-hipaa" />
 
 ## analytics ダッシュボードと HIPAA 構成
 
 - Teams・Enterprise は `claude.ai/analytics/claude-code`（Admin と Owner）で、受け入れ行数・受け入れ率・アクティブ利用者・リーダーボード・CSV 出力があります。
-- Console は `platform.claude.com/claude-code`（UsageView 権限）で、支出と利用者別の表があります。
+- Console は `platform.claude.com/claude-code`（Developer・Billing・Admin・Owner・Primary Owner のロール）で、支出と利用者別の表があります。プログラムからは、Enterprise は Enterprise Analytics API、Console は Claude Code Analytics API を使います。
 - クラウドプロバイダの利用と、`DISABLE_TELEMETRY` を設定した開発者のデータは含みません。
 
 ### contribution metrics <Badge text="Beta" variant="note" size="small" class="badge beta" />
 
 - claude.ai 組織の利用だけを数えます。Owner が **GitHub analytics** を有効にし、GitHub 管理者が Claude GitHub app を入れます。約 24 時間後から日次更新です。
-- マージされた PR の追加行を、21 日前から 2 日後までのセッションと照合し、`claude-code-assisted` ラベルを付けます。ZDR の組織と GHES では使えません。
+- マージされた PR の追加行を、21 日前から 2 日後までのセッションと照合します。開発者が 20% を超えて書き換えたコード、ロックファイル、生成コードは数えません。ZDR の組織と GitHub Enterprise Server では使えません。
 
 ### ZDR
 
-- 資格のある Enterprise 向けで、標準プランに含まれず、管理画面からは有効にできません（[セキュリティ](/claude-code-deep-dive/ja/settings/security/#ch26-data)）。
+- 資格のある Enterprise 向けで、標準プランに含まれず、管理画面からは有効にできません。組織ごとに Anthropic が有効にします（[セキュリティ](/claude-code-deep-dive/ja/settings/security/#ch26-data)）。
+- クラウドセッション、Claude Code の Artifacts、`/feedback`、Remote Control、Claude Tag は使えなくなります。
+- Fable の各版と Opus 5.6 は Covered Model で、既定でデータ保持が必要です。`your organization or workspace must have data retention enabled` で拒否されたら、`/model claude-opus-5-5` に切り替えます。
+- 個人アカウントや別組織の API キーのセッションは対象外です。`forceLoginMethod` と `forceLoginOrgUUID` でログイン先を絞ります。
 
-### HIPAA 構成（local mode）
+### HIPAA 構成
 
-- BAA を結んだ Enterprise の組織設定で、Primary Owner が適用します。対象はターミナル、Code タブ、Cowork で、IDE 拡張は BAA の対象外です。
-- 効くのは Enterprise アカウントで Claude API に直接つないだセッションだけで、クラウドプロバイダ・gateway・独自 `ANTHROPIC_BASE_URL`・Console キーは対象外です。v2.1.285 以降が必要です。
+- BAA を結んだ Enterprise の組織設定で、Primary Owner が適用します。取り消せません。以前の local mode 用の構成に加えて、クラウドセッション、クラウドの定期タスク、Remote Control も含む統合構成があります。
+- ローカルの対象はターミナル、Code タブ、Cowork です。IDE 拡張は BAA の対象外です。
+- 統合構成を適用すると、Claude Code の ZDR は終わります。クラウド機能は、適用から 1 時間以上たってから Owner が個別に有効にします。適用前から有効だった機能は有効のまま残ることがあるので、適用後に各トグルを確かめます。
+- 適用後は、30 日（または `cleanupPeriodDays`）使っていないローカルのセッションを端末が完全に削除することがあります。先にバックアップを取ります。
+- 効くのは Enterprise アカウントで Claude API に直接つないだセッションだけで、クラウドプロバイダ・gateway・独自 `ANTHROPIC_BASE_URL`・Console キーは対象外です。Claude Code v2.1.285 以降と Claude Desktop v2.19675.0 以降が必要です。
 - 推奨 managed 設定: `forceLoginMethod: "claudeai"`、`forceLoginOrgUUID`、`allowedProviders: ["anthropic"]`、`cleanupPeriodDays`。
 - 確認: フッターの `HIPAA configured` と、`/status` の `Organization configuration` 行の `HIPAA`。
-- 変わること: WebFetch・`/feedback`・Artifact の公開・MCP tool search が無効、`--cloud`・`/teleport`・Remote Control を拒否、子プロセスから Anthropic の資格情報を除去。
+- 変わること: WebFetch・`/feedback`・Artifact の公開が無効、`--cloud`・`/teleport`・Remote Control を拒否（統合構成では Owner が有効にできる）、子プロセスから Anthropic の資格情報を除去。WebSearch は使えます。
 
 <div class="src">
-  出典: [analytics](https://code.claude.com/docs/en/analytics) · [analytics#enable-contribution-metrics](https://code.claude.com/docs/en/analytics#enable-contribution-metrics) · [#pr-attribution](https://code.claude.com/docs/en/analytics#pr-attribution) · [hipaa-setup](https://code.claude.com/docs/en/hipaa-setup) · [zero-data-retention](https://code.claude.com/docs/en/zero-data-retention) · [managed-settings#turn-telemetry-off-for-your-organization](https://code.claude.com/docs/en/managed-settings#turn-telemetry-off-for-your-organization) · [costs#cloud-providers](https://code.claude.com/docs/en/costs#cloud-providers)
+  出典: [analytics](https://code.claude.com/docs/en/analytics) · [#enable-contribution-metrics](https://code.claude.com/docs/en/analytics#enable-contribution-metrics) · [#pr-attribution](https://code.claude.com/docs/en/analytics#pr-attribution) · [zero-data-retention](https://code.claude.com/docs/en/zero-data-retention) · [#model-availability-under-zdr](https://code.claude.com/docs/en/zero-data-retention#model-availability-under-zdr) · [hipaa-setup](https://code.claude.com/docs/en/hipaa-setup) · [#what-applying-the-unified-configuration-changes](https://code.claude.com/docs/en/hipaa-setup#what-applying-the-unified-configuration-changes) · [legal-and-compliance#healthcare-compliance-baa](https://code.claude.com/docs/en/legal-and-compliance#healthcare-compliance-baa) · [managed-settings#turn-telemetry-off-for-your-organization](https://code.claude.com/docs/en/managed-settings#turn-telemetry-off-for-your-organization) · [costs#cloud-providers](https://code.claude.com/docs/en/costs#cloud-providers)
 </div>

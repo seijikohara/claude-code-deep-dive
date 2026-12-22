@@ -1,6 +1,6 @@
 ---
 title: "Agent SDK"
-description: "Claude Code をライブラリとして TypeScript と Python から使う SDK です。この章では、パッケージと認証、最小例、ループの上限とメッセージ型、CLI と既定値が違うオプション、セッションと SessionStore、権限・フック・カスタムツール・MCP、サブエージェントとシステムプロンプト、運用時のコストと分離を扱います。SDK のコード例は docs からの転記で、実行はしていません。"
+description: "Claude Code をライブラリとして TypeScript と Python から使う SDK です。この章では、パッケージと認証、最小例、ループの上限とメッセージ型、CLI と既定値が違うオプション、実行中の設定変更、セッションと SessionStore、権限・フック・カスタムツール・MCP、サブエージェントとシステムプロンプト、タスクの追跡、運用時のコストと分離、エラーの対処を扱います。SDK のコード例は docs からの転記で、実行はしていません。"
 sidebar:
   order: 45
 ---
@@ -10,11 +10,18 @@ import Diagram from "../../../../components/diagrams/Diagram.astro";
 import Flow from "../../../../components/diagrams/Flow.astro";
 
 
-Claude Code をライブラリとして TypeScript と Python から使う SDK です。この章では、パッケージと認証、最小例、ループの上限とメッセージ型、CLI と既定値が違うオプション、セッションと SessionStore、権限・フック・カスタムツール・MCP、サブエージェントとシステムプロンプト、運用時のコストと分離を扱います。SDK のコード例は docs からの転記で、実行はしていません。
+Claude Code をライブラリとして TypeScript と Python から使う SDK です。この章では、パッケージと認証、最小例、ループの上限とメッセージ型、CLI と既定値が違うオプション、実行中の設定変更、セッションと SessionStore、権限・フック・カスタムツール・MCP、サブエージェントとシステムプロンプト、タスクの追跡、運用時のコストと分離、エラーの対処を扱います。SDK のコード例は docs からの転記で、実行はしていません。
 
 <span id="ch45-packages" />
 
 ## パッケージ・要件・認証
+
+| やりたいこと                                                 | 使うもの                                       |
+| ------------------------------------------------------------ | ---------------------------------------------- |
+| 自分の Python・TypeScript のプロセスにエージェントを組み込む | Agent SDK                                      |
+| 端末での対話や、単発のタスク                                 | CLI（他の言語からは `claude -p` を呼ぶ）       |
+| Claude API を直接呼び、ツールのループを自分で書く            | Client SDK                                     |
+| エージェントの実行を Anthropic に任せる                      | Managed Agents                                 |
 
 |                            | TypeScript                                                                              | Python                                                                               |
 | -------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
@@ -24,7 +31,8 @@ Claude Code をライブラリとして TypeScript と Python から使う SDK �
 | バイナリが同梱されない場合 | `npm ci --omit=optional` など。ネイティブ版を入れて `pathToClaudeCodeExecutable` を指定 | sdist で入った場合（ARM64 Windows など）。ネイティブ版を入れると `PATH` から見つける |
 
 - SDK は `claude` CLI をサブプロセスとして起動し、stdio で通信します。1 セッションが 1 サブプロセスです。
-- 同梱バイナリは SDK のバージョンに固定され、SDK の更新が CLI の更新になります。SDK は semver に従います。例: TS v0.3.290・Python v0.2.164 から CLI v2.1.290 以降を同梱します。
+- 同梱バイナリは SDK のバージョンに固定され、SDK の更新が CLI の更新になります。TS SDK の版は CLI の版に対応します（例: v0.3.191 は CLI v2.1.191 を同梱）。パッチ版にも互換性のない変更が入るため、更新の前に changelog を確認します。
+- アプリケーションに SDK をバンドルする場合は、TS では `@anthropic-ai/claude-agent-sdk/core` から import します（v0.3.282 以降。型は TypeScript 5.0 以降）。
 - TS の V2 セッション API（`unstable_v2_createSession` など）は試験的な API で、TS SDK 0.3.142 で削除されました。
 
 ### 認証
@@ -63,7 +71,7 @@ async def main():
     async for message in query(
         prompt="Review utils.py for bugs that would cause crashes. Fix any issues you find.",
         options=ClaudeAgentOptions(
-            allowed_tools=["Read", "Edit", "Glob"],  # Auto-approve these tools
+            allowed_tools=["Read", "Glob"],  # Auto-approve these tools
             permission_mode="acceptEdits",  # Auto-approve file edits
         ),
     ):
@@ -91,7 +99,7 @@ import { query } from "@anthropic-ai/claude-agent-sdk";
 for await (const message of query({
   prompt: "Review utils.py for bugs that would cause crashes. Fix any issues you find.",
   options: {
-    allowedTools: ["Read", "Edit", "Glob"], // Auto-approve these tools
+    allowedTools: ["Read", "Glob"], // Auto-approve these tools
     permissionMode: "acceptEdits" // Auto-approve file edits
   }
 })) {
@@ -116,11 +124,12 @@ for await (const message of query({
 - `query()` は非同期イテレータを返し、作業の進行に合わせてメッセージを流します。
 - `allowedTools` は列挙したツールを確認なしで通します。使えるツールを絞る指定ではありません。
 - `permissionMode: "acceptEdits"` はファイル編集を自動で承認します。
+- サンプルは `claude-agent-sdk-demos` リポジトリ、Claude Cookbook の Agent SDK の連載、Claude for commerce の参考実装にあります。
 - 結果メッセージ（`type: "result"`）の後にも `prompt_suggestion` などが届くことがあります。結果で `break` せず、最後まで読み切ります。
 - Python 版は `isinstance` で型を判定します。
 
 <div class="src">
-  出典: [agent-sdk/quickstart#build-an-agent-that-finds-and-fixes-bugs](https://code.claude.com/docs/en/agent-sdk/quickstart#build-an-agent-that-finds-and-fixes-bugs)（docs のコードを転記。未実行） · [agent-sdk/agent-loop#message-types](https://code.claude.com/docs/en/agent-sdk/agent-loop#message-types) · [agent-sdk/typescript#options](https://code.claude.com/docs/en/agent-sdk/typescript#options)
+  出典: [agent-sdk/quickstart#build-an-agent-that-finds-and-fixes-bugs](https://code.claude.com/docs/en/agent-sdk/quickstart#build-an-agent-that-finds-and-fixes-bugs)（docs のコードを転記。未実行） · [agent-sdk/agent-loop#message-types](https://code.claude.com/docs/en/agent-sdk/agent-loop#message-types) · [agent-sdk/examples](https://code.claude.com/docs/en/agent-sdk/examples) · [agent-sdk/typescript#options](https://code.claude.com/docs/en/agent-sdk/typescript#options)
 </div>
 
 <span id="ch45-loop" />
@@ -135,18 +144,20 @@ for await (const message of query({
 
 - ターン数は「ツールを呼ぶターン + 最後の文章だけのターン 1」で数えます。足りないと最終応答なしで終わります。
 - 予算の判定は応答の到着後です。超過は最大で応答 1 回分と、実行中のサブエージェントの支出です。上限後のサブエージェント起動は `Budget limit reached` で失敗します（v2.1.217 以降）。
+- `maxTurns: 0` は無制限です。`maxBudgetUsd: 0` は起動時に拒否されます。
+- ストリーミング入力では、ターン数はメッセージごとに数え直し、予算は `/clear` まで累積します。
 - セッション全体のタイムアウトはありません。`maxTurns` で抑えます。
 
 ### 主なメッセージ型
 
-- `SystemMessage`: `init`・`compact_boundary`・`informational`・`worker_shutting_down`。TS では init 以外が別の型です。
+- `SystemMessage`: `init`・`compact_boundary`・`informational`・`worker_shutting_down`。TS では init 以外が別の型です。`informational` の `tag` は、`hook_callback_failed`・`settings_not_in_effect` などの種類を示します。
 - `AssistantMessage`: 内容ブロック 1 つにつき 1 件。同じ応答のものは同じメッセージ ID を共有します。
 - `UserMessage`・`StreamEvent`（部分メッセージ有効時）・`ResultMessage`
 
 ### 結果の扱い
 
-- `result` があるのは `success` だけです。全 subtype が `total_cost_usd`・`usage`・`num_turns`・`session_id` を持ちます。
-- 単発の `query()` はエラー結果を出した後に例外を投げます（意図した動作）。ストリーミング入力のセッションは、クラッシュ以外では続きます。
+- `result` があるのは `success` だけです。`success` でも `is_error` が true のことがあります。全 subtype が `total_cost_usd`・`usage`・`num_turns`・`session_id` を持ちます。
+- 単発の `query()` はエラー結果を出した後に例外を投げます（意図した動作）。ストリーミング入力のセッションは、上限に達しても続きます。TS では、最後の応答がエラー結果で終わるとループが例外を投げます。
 - 拒否は `stop_reason === "refusal"` で判定します。クラッシュ後は `stop_reason` が `null` で、費用が 0 になることがあります。
 
 <div class="src">
@@ -177,11 +188,61 @@ for await (const message of query({
 - TS の `env` はサブプロセスの環境を**置き換えます**。`{ ...process.env, YOUR_VAR: 'value' }` と渡します。Python の `env` は継承した環境に重ねます。
 - `settingSources` の既定は CLI と同じ全ソースです。v0.1.0 で一時的に「なし」に変わり、戻されました。
 - Python で `skills` を指定し `setting_sources` を省くと、user と project だけを読みます。
-- `bypassPermissions` には TS で `allowDangerouslySkipPermissions: true` も必要です。
-- `taskBudget`（API 側のトークン予算）と `loadTimeoutMs`（既定 60000）は docs が _Alpha_ と記しています。
+- 別のモードで始めたセッションを `setPermissionMode()` で `bypassPermissions` に切り替えるには、TS で `allowDangerouslySkipPermissions: true` が必要です。
+- `temperature`・`top_p`・`max_tokens` に当たるオプションはありません。
+- TS では、`fallbackModel` に `model` と同じ値を渡すと起動時に例外になります。
+- `taskBudget`（API 側のトークン予算）、`loadTimeoutMs`（既定 60000）、`sessionStoreFlush` は docs が _Alpha_ と記しています。
+
+### 上の表にない主なオプション
+
+| オプション                          | 内容                                                                                                                  |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `askWhenAutoModeCannotCheck`        | auto mode の検査ができないとき、拒否せず `canUseTool` に回す（TS v0.3.339 以降。Python は `ask_when_auto_mode_cannot_check`） |
+| `verbatimPrompts`                   | プロンプトを書いたとおりに渡す。`@path` の展開と `/` のコマンドの実行をしない（TS v0.3.280 以降。Python は `verbatim_prompts`） |
+| `settingsDelivery`（TS）            | `settings` と `sandbox` を引数で渡すか（`argv`、既定）、stdin で渡すか（`initialize`）。v0.3.345 以降                   |
+| `projectConfigRoot`（TS）           | `cwd` が worktree のとき、プロジェクトの設定・`.mcp.json`・`.claude/` の skill やエージェントなどを読む元の checkout。CLAUDE.md と `.claude/rules/` は `cwd` から読む（v2.1.275 以降）                                           |
+| `managedSettings`（TS）             | ホストのプロセスが渡す managed 相当の設定。管理者の managed settings があると原則として無視される                     |
+| `planModeInstructions`（TS）        | plan mode の作業手順を置き換える文                                                                                    |
+| `toolAliases`（TS）                 | 組み込みツールの代わりに呼ぶ MCP ツール。例: `{ Bash: 'mcp__workspace__bash' }`                                       |
+| `resumeSessionAt`・`resumeDropsTurn` | 指定したメッセージまでを読み込んで再開する（Python は `resume_session_at`・`resume_drops_turn`）                      |
+
+### 遅い API 応答への対処
+
+`env` で渡す環境変数で調整します。
+
+| 環境変数                              | 既定     | 内容                                           |
+| ------------------------------------- | -------- | ---------------------------------------------- |
+| `API_TIMEOUT_MS`                      | `600000` | 1 回の試行が応答ヘッダーを待つ時間             |
+| `CLAUDE_CODE_MAX_RETRIES`             | `10`     | 再試行の回数（最大 15）                        |
+| `CLAUDE_STREAM_IDLE_TIMEOUT_MS`       | `300000` | 応答の本文が途絶えたときに中断するまでの時間   |
+| `CLAUDE_ASYNC_AGENT_STALL_TIMEOUT_MS` | `600000` | サブエージェントの停止を検出するまでの時間     |
 
 <div class="src">
-  出典: [agent-sdk/typescript#options](https://code.claude.com/docs/en/agent-sdk/typescript#options) · [agent-sdk/python#claudeagentoptions](https://code.claude.com/docs/en/agent-sdk/python#claudeagentoptions) · [agent-sdk/modifying-system-prompts](https://code.claude.com/docs/en/agent-sdk/modifying-system-prompts) · [agent-sdk/migration-guide](https://code.claude.com/docs/en/agent-sdk/migration-guide)
+  出典: [agent-sdk/typescript#options](https://code.claude.com/docs/en/agent-sdk/typescript#options) · [#handle-slow-or-stalled-api-responses](https://code.claude.com/docs/en/agent-sdk/typescript#handle-slow-or-stalled-api-responses) · [agent-sdk/python#claudeagentoptions](https://code.claude.com/docs/en/agent-sdk/python#claudeagentoptions) · [agent-sdk/configuration](https://code.claude.com/docs/en/agent-sdk/configuration) · [agent-sdk/modifying-system-prompts](https://code.claude.com/docs/en/agent-sdk/modifying-system-prompts) · [agent-sdk/migration-guide](https://code.claude.com/docs/en/agent-sdk/migration-guide)
+</div>
+
+<span id="ch45-midsession" />
+
+## 実行中の設定変更と事前起動
+
+ストリーミング入力のセッションでは、実行中にモデルと権限モードを変えられます。TS は `query()` が返すオブジェクト、Python は `ClaudeSDKClient` のメソッドを呼びます。
+
+| TS                                          | Python                  | 動作                                                                                                                       |
+| ------------------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `setModel()`                                | `set_model()`           | モデルを切り替える。引数なしは Claude Code の既定モデル。auto mode に対応しないモデルでは `default` モードに変わる         |
+| `setPermissionMode()`                       | `set_permission_mode()` | 権限モードを切り替える                                                                                                     |
+| `applyFlagSettings({ effortLevel: "high" })` | なし                    | 設定ファイルのキーを、実行中のセッションに適用する                                                                         |
+| `updateSettings()`                          | なし                    | 設定ファイルに書き込む。`"localSettings"` は `outputStyle`、`"userSettings"` は `effortLevel` を受け付ける                 |
+
+モデルごとにプロンプトキャッシュが分かれるため、切り替えた直後のリクエストは会話全体をキャッシュなしで計算します。
+
+### 事前起動（TS）
+
+- `startup()` は、CLI のプロセスを起動して初期化まで済ませます。返された `WarmQuery` の `query()` にプロンプトを渡すと、起動の待ちなしで始まります。
+- `prewarm()`（Alpha、v0.3.282 以降）は、セッションの作業ディレクトリが決まる前に予備のプロセスを起動します。`SpareProcess` の `claim()` で 1 回だけセッションに割り当てます。
+
+<div class="src">
+  出典: [agent-sdk/configuration#change-configuration-mid-session](https://code.claude.com/docs/en/agent-sdk/configuration#change-configuration-mid-session) · [agent-sdk/typescript#startup](https://code.claude.com/docs/en/agent-sdk/typescript#startup) · [#prewarm](https://code.claude.com/docs/en/agent-sdk/typescript#prewarm)
 </div>
 
 <span id="ch45-setting-sources" />
@@ -194,7 +255,7 @@ for await (const message of query({
 | `"user"`    | ユーザーの `settings.json`、CLAUDE.md と `~/.claude/rules/*.md`、skill・コマンド・サブエージェント            | `~/.claude/` と、その `skills/`・`commands/`・`agents/`                                                                                   |
 | `"local"`   | CLAUDE.local.md、`.claude/settings.local.json`                                                                | `settings.local.json` は `<cwd>/.claude/`（git 内ならリポジトリのルートからも）。CLAUDE.local.md は `<cwd>` と親ディレクトリすべて        |
 
-- 省略は `["user", "project", "local"]` と同じです。`[]` で 3 つとも読みません。
+- 省略は `["user", "project", "local"]` と同じです。`[]` で 3 つとも読みません（Python SDK 0.1.59 以前は空の一覧を省略と同じに扱いました）。
 - 2.1.281 以降、`settingSources` と `--setting-sources` はチームメイトや `/bg` など、起動したセッションにも引き継がれます。
 - `additionalDirectories` の各ディレクトリは `--add-dir` として渡され、`project` ソースがあればその skill・コマンド・サブエージェントも読み込みます。
 
@@ -231,9 +292,9 @@ for await (const message of query({
 - 必須は `append(key, entries)` と `load(key)`。任意で `listSessions`・`listSessionSummaries`・`delete`・`listSubkeys`。キーは `{ projectKey, sessionId, subpath? }` です。
 - `projectKey` は作業ディレクトリから作るので、同じ `cwd` から再開します。
 - サブプロセスがまずローカルに書き、SDK がストアへ複製します。ストアから再開した実行は終了時にローカルの写しを消すため、ストアが唯一の写しになります。
-- `append` の失敗は計 3 回まで試し、だめなら `mirror_error` を出してそのバッチを捨てます。`entry.uuid` で重複を除きます。
+- `append` の失敗は計 3 回まで試し、だめなら `mirror_error` を出してそのバッチを捨てます。タイムアウトした呼び出しは再試行しません。`entry.uuid` で重複を除き、`uuid` のない項目はすべて残します。
 - `persistSession: false` やファイルチェックポイントとの併用は、起動時に例外です。SDK はストアから削除しません。
-- 開発用に `InMemorySessionStore` があり、S3・Redis・Postgres の参考実装が各 SDK リポジトリにあります。
+- 開発用に `InMemorySessionStore` があり、S3・Redis・Postgres の参考実装が各 SDK リポジトリにあります。自作のアダプタは、TS の `runSessionStoreConformance`（v0.3.345 以降）と Python の `run_session_store_conformance` で検査します。
 
 <div class="src">
   出典: [agent-sdk/sessions](https://code.claude.com/docs/en/agent-sdk/sessions) · [agent-sdk/session-storage](https://code.claude.com/docs/en/agent-sdk/session-storage) · [agent-sdk/file-checkpointing](https://code.claude.com/docs/en/agent-sdk/file-checkpointing)
@@ -244,40 +305,48 @@ for await (const message of query({
 ## ストリーミング入力と単発入力
 
 ```typescript
+import { readFile } from "node:fs/promises";
 import { query, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
-import { readFile } from "fs/promises";
 
-async function* generateMessages(): AsyncGenerator<SDKUserMessage> {
-  // First message
+let firstResponseDone!: () => void;
+const firstResponseFinished = new Promise<void>((resolve) => {
+  firstResponseDone = resolve;
+});
+
+async function* messages(): AsyncGenerator<SDKUserMessage> {
   yield {
     type: "user",
     message: {
       role: "user",
-      content: "Analyze this codebase for security issues"
+      content: "Explain in two sentences what a message queue does.",
     },
-    parent_tool_use_id: null
+    parent_tool_use_id: null,
   };
+
+  await firstResponseFinished;
 ```
 
-docs の例の冒頭部分です。この後、2 秒待って画像付きの 2 通目を `yield` します。
+docs の例の冒頭部分です。1 通目の結果を待ってから、画像付きの 2 通目を `yield` します。
 
 - CLI では `--input-format stream-json` で、1 行 1 メッセージの JSON を流します。改行なしで 268,435,456 文字を超えると終了コード 1 です。
 
-### ストリーミング入力（推奨）
+### ストリーミング入力
 
-- `prompt` に `AsyncIterable` を渡します。
-- 画像の添付、メッセージのキュー、途中の割り込み、権限の確認、自然な複数ターンを扱えます。
+- 会話を続けるアプリケーションに向きます。TS は `prompt` に非同期ジェネレータを渡し、Python は `ClaudeSDKClient` の `query()` にメッセージを渡します。
+- 画像の添付、応答への割り込み、実行中のモデルと権限モードの切り替えを扱えます。
+- メッセージごとに別の応答を受けるには、前の結果メッセージを待ってから次を送ります。ツールの実行中に送ったメッセージは、前のメッセージと合わせて 1 つの応答になります。
+- 利用者以外が書いた文章を中継するメッセージには、`isSynthetic: true` を付けます（v2.1.332 以降）。
 
 ### 単発入力
 
-- `prompt` に文字列を渡します。単発の応答や、Lambda のような状態を持たない環境向けです。
-- 画像の直接添付、動的なキュー、リアルタイムの割り込み、自然な複数ターンは使えません。
+- `prompt` に文字列を渡します。サーバーレス関数のような単発のタスクに向きます。
+- 続きを頼むには、セッションを再開する呼び出しを新しく始めます。
 - エラー結果のあと例外を投げます。
 
-画像ブロックの `source` が欠けてもエラーにはならず、代わりの文字列が Claude に渡されます。
+画像ブロックに `source` がなくてもエラーにはならず、代わりの文字列が Claude に渡されます。
 
 <div class="src">
-  出典: [agent-sdk/streaming-vs-single-mode](https://code.claude.com/docs/en/agent-sdk/streaming-vs-single-mode)（コードは転記。未実行） · [errors](https://code.claude.com/docs/en/errors#stream-json-input-carried-over-256m-characters-with-no-newline)
+  出典: [agent-sdk/streaming-vs-single-mode](https://code.claude.com/docs/en/agent-sdk/streaming-vs-single-mode)（コードは転記。未実行） · [agent-sdk/troubleshooting#image-could-not-be-processed](https://code.claude.com/docs/en/agent-sdk/troubleshooting#image-could-not-be-processed) · changelog 2.1.332 · [errors](https://code.claude.com/docs/en/errors#stream-json-input-carried-over-256m-characters-with-no-newline)
 </div>
 
 <span id="ch45-permissions" />
@@ -291,15 +360,15 @@ docs の例の冒頭部分です。この後、2 秒待って画像付きの 2 �
 
 1. **フック**: 拒否するか次へ渡す。`allow` を返しても deny・ask ルールは評価される
 2. **deny ルール**（`disallowedTools`・設定）: `bypassPermissions` でも拒否
-3. **ask ルール**: `canUseTool` へ回す。`AskUserQuestion` と `requiresUserInteraction` の MCP ツールもここで止まる
-4. **モード**: `bypassPermissions` は承認、`acceptEdits` はファイル操作を承認、`default`・`dontAsk` は次へ
+3. **ask ルール**: `canUseTool` へ回す。`AskUserQuestion`、`requiresUserInteraction` の MCP ツール、組織が `ask` にしたコネクタ、TS の `always_ask` もここで止まる
+4. **モード**: `bypassPermissions` は、重要パスの `rm` などの例外を除いて承認、`acceptEdits` はファイル操作を承認、`default`・`dontAsk` は次へ
 5. **allow ルール**（`allowedTools`・設定）と、作業ディレクトリ内の読み取りなど自己承認する呼び出し
 6. **`canUseTool`**: `dontAsk` では呼ばれず拒否。`permissionPrompts: 'none'` でも呼ばれない
 
 </Flow>
 </Diagram>
 
-モード未指定の SDK は v2.1.302 以降 `default` で始まり、コールバックがなければ承認待ちは拒否です（[パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/)）。`bypassPermissions` などでは、TS が `CLAUDE_SDK_CAN_USE_TOOL_SHADOWED` 警告を出します。
+モードを指定せず、設定の `permissions.defaultMode` もない SDK は、v2.1.302 以降 `default` で始まり、コールバックがなければ承認待ちは拒否です（[パーミッションモード](/claude-code-deep-dive/ja/settings/permission-modes/)）。`bypassPermissions` や、`allowedTools` に書いたツール名だけの項目で `canUseTool` が呼ばれなくなる場合は、TS が `CLAUDE_SDK_CAN_USE_TOOL_SHADOWED` 警告を出します。
 
 Python の docs の例は、ストリーミングの `prompt` と、`{"continue_": True}` を返すダミーの `PreToolUse` フックを「必須の回避策」として併用しています。
 
@@ -316,6 +385,7 @@ Python の docs の例は、ストリーミングの `prompt` と、`{"continue_
 
 - 1 回に質問 1〜4 個、各 2〜4 択。`header` は 12 文字まで、`multiSelect` で複数選択です。
 - 回答は `answers: { "<質問文>": "<label>" }` で返します。サブエージェントでは使えません。`tools` を指定する場合は `AskUserQuestion` を含めます。
+- TS は `toolConfig.askUserQuestion.previewFormat` で、選択肢にプレビューを付けられます。
 
 <div class="src">
   出典: [agent-sdk/permissions#how-permissions-are-evaluated](https://code.claude.com/docs/en/agent-sdk/permissions#how-permissions-are-evaluated) · [agent-sdk/user-input](https://code.claude.com/docs/en/agent-sdk/user-input) · [permission-modes](https://code.claude.com/docs/en/permission-modes#tool-calls-denied-in-claude--p-and-agent-sdk-runs)
@@ -372,12 +442,15 @@ async with ClaudeSDKClient(options=options) as client:
 ### イベントの対応
 
 - Python で使えるイベントは次の 10 個です: `PreToolUse`・`PostToolUse`・`PostToolUseFailure`・`UserPromptSubmit`・`Stop`・`SubagentStart`・`SubagentStop`・`PreCompact`・`PermissionRequest`・`Notification`。
-- 残る 23 個（`SessionStart`・`SessionEnd`・`PostToolBatch`・`Setup` など）は TS だけです。Python では `SessionStart`・`SessionEnd` を設定ファイルのシェルフックとしてだけ使えます。
+- `SessionStart`・`SessionEnd`・`PostToolBatch`・`Setup`・`Interrupt`（割り込みでターンが終わったとき）などは TS だけです。Python では `SessionStart`・`SessionEnd` を設定ファイルのシェルフックとしてだけ使えます。
 
 ### コールバックの失敗
 
-- 既定では、例外や検証に通らない出力があっても処理は進み、`SDKInformationalMessage` の警告が届きます。
+- 既定では、ほとんどのイベントで、例外や検証に通らない出力があっても処理は進み、`SDKInformationalMessage` の警告が届きます。
 - `onFailure: "block"`（Python は `on_failure="block"`）で、失敗時に処理を止めます。TS SDK v0.3.317・Python SDK v0.2.177 以降、CLI 2.1.317 以降です。
+- 何も返さない経路も失敗に数えます。意見がないときは `{}` を返します。
+- `Stop`・`SubagentStop`・`TaskCompleted`・`TeammateIdle` は `onFailure` を無視します。`PostToolUse` ではツールが実行済みのため、失敗を Claude に伝えるだけです。
+- `onFailure` に対応しない CLI では、`does not honor` を含むエラーで起動に失敗します。実行中のセッションにフックを登録できない場合は、`did not register your hooks` を含むエラーになります。
 - 止めたときのツール結果には `failed; blocking because onFailure is "block"` が入り、元のエラー文は Claude に見せません。
 
 <div class="src">
@@ -392,7 +465,8 @@ async with ClaudeSDKClient(options=options) as client:
 - ツール名は `mcp__{server_name}__{tool_name}` です。`{server_name}` は `mcpServers` のキーで、`.` や空白は `_` に置き換えます。
 - ハンドラーは `content`（`text`・`image`・`audio`・`resource`・`resource_link`）と任意の `isError` を返します。
 - 捕まえない例外は生のメッセージのままエラー結果になり、ループは続きます。文面を決めるなら `isError: true` を返します。
-- TS だけ、`createSdkMcpServer()` の戻り値の `tools` 配列に `permission_policy` を書けます。`always_ask` は `allowedTools` の承認を無効にして `canUseTool` へ回し（`destructiveHint: true` を明示）、`always_deny` は deny ルールの段階で拒否します。
+- TS だけ、`createSdkMcpServer()` の戻り値の `tools` 配列に `permission_policy` を書けます（v0.3.301 以降）。`always_ask` は `allowedTools` の承認を無効にして `canUseTool` へ回します（`auto`・`plan` モードでは `destructiveHint: true` も明示）。`always_deny` は、すべての権限モードでツールを Claude のコンテキストから外します（v2.1.324 以降）。
+- TS は `structuredContent` で構造化した結果も返せます。Python が渡すのは `content` と `is_error` だけです。
 - 注釈はメタデータで、強制ではありません。
 
 | 注釈              | 既定  | 意味                                 |
@@ -431,9 +505,20 @@ for await (const message of query({
 
 - `mcpServers` に stdio・HTTP/SSE・SDK（同一プロセス）のサーバーを渡します。HTTP は `"type": "http"` です。
 - init の `status` は `connected`・`failed`・`needs-auth`・`pending`・`disabled` のどれかです。
-- 最初のターンの待ち: stdio とキャッシュのない HTTP/SSE、SDK サーバーは `MCP_TIMEOUT`（既定 30 秒）まで待ちます。キャッシュ済みのリモートは待ちません。
-- 設定ファイル・プラグインのサーバーは、tool search が有効なら、`alwaysLoad: true` か名前を挙げたサーバー（`allowedTools` に `mcp__github__*` など）だけを最大 2 秒待ちます。`CLAUDE_CODE_MCP_STARTUP_WAIT_MS` で変えられます（v2.1.274 以降）。
 - SDK はブラウザでの OAuth を行いません。トークンがなければ `needs-auth` になり、トークンを `headers` で渡します。
+
+最初のターンがサーバーの接続を待つ時間は、次のとおりです。
+
+| サーバー                                                                                                                              | 待つ時間                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| ツール一覧をキャッシュ済みの HTTP・SSE                                                                                                | 待たない                                                                         |
+| `mcpServers` に渡した stdio・HTTP・SSE・SDK サーバー、`permissionPromptToolName` のサーバー                                           | 接続か失敗まで。上限は `MCP_TIMEOUT`（既定 30 秒）                               |
+| プラグイン・設定ファイルのサーバー（`mcpServers` に stdio・HTTP・SSE もある場合）                                                     | `MCP_TIMEOUT` まで                                                               |
+| プラグイン・設定ファイルのサーバー（tool search が無効か非対応、またはゲートウェイ越しで `ENABLE_TOOL_SEARCH` が未設定の場合）         | 2 秒まで                                                                         |
+| プラグイン・設定ファイルのサーバー（上記以外）                                                                                        | 名前を挙げたサーバーと `alwaysLoad: true` のサーバーは 2 秒まで。他は待たない    |
+
+- サーバーの名前は、`allowedTools` の `mcp__github__*` や、`settings` の allow ルールで挙げます（v2.1.284 以降）。
+- 待ち時間は `CLAUDE_CODE_MCP_STARTUP_WAIT_MS` で変えます（v2.1.274 以降）。SDK サーバーと `permissionPromptToolName` のサーバーには効きません。名前を挙げたサーバーは、2 秒より短くできません。
 
 ### tool search（既定で有効）
 
@@ -449,7 +534,7 @@ for await (const message of query({
 - `ANTHROPIC_BASE_URL` のゲートウェイ越しでも v2.1.304 以降は既定で有効です。`CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` があると無効のままです。
 
 <div class="src">
-  出典: [agent-sdk/mcp](https://code.claude.com/docs/en/agent-sdk/mcp) · [agent-sdk/tool-search](https://code.claude.com/docs/en/agent-sdk/tool-search) · [agent-sdk/typescript#mcpserverstatus](https://code.claude.com/docs/en/agent-sdk/typescript#mcpserverstatus)
+  出典: [agent-sdk/mcp](https://code.claude.com/docs/en/agent-sdk/mcp) · [#connection-timing](https://code.claude.com/docs/en/agent-sdk/mcp#connection-timing) · [agent-sdk/tool-search](https://code.claude.com/docs/en/agent-sdk/tool-search) · [agent-sdk/typescript#mcpserverstatus](https://code.claude.com/docs/en/agent-sdk/typescript#mcpserverstatus)
 </div>
 
 <span id="ch45-extend" />
@@ -458,20 +543,21 @@ for await (const message of query({
 
 ### サブエージェント
 
-- `agents` に `AgentDefinition` を渡します。必須は `description` と `prompt`、任意は `tools`・`model`・`skills`（先頭 32 個）・`maxTurns`・`effort` などです。既定でバックグラウンドで動きます（`status: "async_launched"`）。
+- `agents` に `AgentDefinition` を渡します。必須は `description` と `prompt`、任意は `tools`・`model`・`skills`（先頭 32 個）・`maxTurns`・`effort`・`omitClaudeMd`（TS v0.3.271 以降）・`autoCompactWindow`（TS v0.3.296 以降）などです。既定でバックグラウンドで動きます（`status: "async_launched"`）。
 - v2.1.302 以降、fork は設定なしで使えます。止めるには `disallowedTools: ["Agent(fork)"]` です。
 - 呼び出しは `tool_use` では `"Agent"`、init の `tools` では `"Task"` です。両方で照合します。
-- 上限: 深さ `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`（既定 3）、同時数 `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`（既定 20）。詳細は [サブエージェント](/claude-code-deep-dive/ja/parallel/subagents/) です。
+- 上限: 深さ `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`（既定 3）、同時数 `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`（既定 64。メモリが 4 GB 以下なら 32）。詳細は [サブエージェント](/claude-code-deep-dive/ja/parallel/subagents/) です。
 
 ### skills
 
-- skill はファイル（`SKILL.md`）だけで、登録 API はありません。`skills` に `"all"`・名前の配列・`[]` を渡すと、`Skill` が `allowedTools` に加わります。
+- skill はファイル（`SKILL.md`）だけで、登録 API はありません。`skills` に `"all"`・名前の配列・`[]` を渡すと、有効にした skill が `allowedTools` に加わります。`tools` も指定する場合は、`"Skill"` を一覧に含めます。
 
 ### システムプロンプト
 
 - 既定（指定なし）は最小のプロンプトです。Claude Code のものを使うには `{ type: "preset", preset: "claude_code" }` を渡し、`append` で追記します。
 - `excludeDynamicSections: true` は利用者固有の文脈を最初のユーザーメッセージへ移し、同じプロンプトのキャッシュを共有します。プリセット形だけで、TS v0.2.98・Python v0.1.58 以降です。
 - TS の独自プロンプトは文字列の配列にでき、`SYSTEM_PROMPT_DYNAMIC_BOUNDARY` で静的部と動的部を分けます。
+- プロンプトは会話の最初に記録し、圧縮するまで再開後も使い回します。毎回組み立て直すには `snapshot: false` を渡します（TS v0.3.257・Python v0.2.153 以降）。
 - CLAUDE.md や出力スタイル、フックの `additionalContext` などの system reminder は会話に入るため、独自プロンプトでも多くが届きます。
 
 ### plugins とコマンド
@@ -480,6 +566,22 @@ for await (const message of query({
 
 <div class="src">
   出典: [agent-sdk/subagents](https://code.claude.com/docs/en/agent-sdk/subagents) · [agent-sdk/modifying-system-prompts](https://code.claude.com/docs/en/agent-sdk/modifying-system-prompts) · [agent-sdk/skills](https://code.claude.com/docs/en/agent-sdk/skills) · [agent-sdk/plugins](https://code.claude.com/docs/en/agent-sdk/plugins)
+</div>
+
+<span id="ch45-todo" />
+
+## タスクの追跡（todo）
+
+- `TaskCreate`・`TaskGet`・`TaskUpdate`・`TaskList` は、Opus 4.7・Sonnet 4.6・Haiku 4.5 以前のモデルでだけ既定で使えます（v2.1.268 以降）。`CLAUDE_CODE_ENABLE_TASKS=0` では、代わりに `TodoWrite` になります。
+- 新しいモデルで有効にするには、次のどれかを使います。
+  - `allowedTools` にツール名を 1 つ書く
+  - `tools` の一覧に、使う組み込みツールと合わせて書く
+  - `env` に `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` を渡す
+- タスクは `pending`、`in_progress`、`completed` の順に進みます。不要になったタスクは、`TaskUpdate` の `status: "deleted"` で消えます。
+- 進捗は、`assistant` メッセージの `tool_use` ブロックから読み取ります。有効にしない限り、ブロックは届きません。
+
+<div class="src">
+  出典: [agent-sdk/todo-tracking](https://code.claude.com/docs/en/agent-sdk/todo-tracking) · [#model-availability](https://code.claude.com/docs/en/agent-sdk/todo-tracking#model-availability) · [tools-reference#task-tool-availability](https://code.claude.com/docs/en/tools-reference#task-tool-availability)
 </div>
 
 <span id="ch45-ops" />
@@ -493,6 +595,13 @@ for await (const message of query({
 - テレメトリは子プロセスの CLI が OTLP で送ります。traces は `CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1` が要る beta です。送信間隔は metrics 60 秒、traces・logs 5 秒です。stdout は SDK の通信路なので `console` exporter は使いません（[監視・コスト・分析](/claude-code-deep-dive/ja/enterprise/monitoring-costs/)）。
 
 ### ホスティング
+
+| セッションの型               | 使い方                                                         |
+| ---------------------------- | -------------------------------------------------------------- |
+| 短命（ephemeral）            | タスクごとにコンテナを作り、終われば捨てる                     |
+| 長時間（long-running）       | コンテナを保ち、エージェントを動かし続ける                     |
+| 混合（hybrid）               | 短命のコンテナで、保存したセッションを読み込んで続ける         |
+| 複数エージェントのコンテナ   | 1 つのコンテナで複数の SDK プロセスを動かす                    |
 
 - 出発点は 1 エージェントあたり RAM 1 GiB・ディスク 5 GiB・1 CPU です。コンテナは 1 時間約 $0.05 で、費用の大半はトークンです。
 - マルチテナントでは `settingSources: []`、`CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`、テナントごとの `CLAUDE_CONFIG_DIR` と `cwd` を使います。認証情報はサンドボックス外のプロキシで注入します。
@@ -517,7 +626,7 @@ docker run \
   --network none \
   --memory 2g \
   --cpus 2 \
-  --pids-limit 100 \
+  --pids-limit 600 \
   --user 1000:1000 \
   -v /path/to/code:/workspace:ro \
   -v /var/run/proxy.sock:/var/run/proxy.sock:ro \
@@ -526,4 +635,29 @@ docker run \
 
 <div class="src">
   出典: [agent-sdk/cost-tracking](https://code.claude.com/docs/en/agent-sdk/cost-tracking) · [agent-sdk/observability](https://code.claude.com/docs/en/agent-sdk/observability) · [agent-sdk/hosting](https://code.claude.com/docs/en/agent-sdk/hosting) · [agent-sdk/secure-deployment](https://code.claude.com/docs/en/agent-sdk/secure-deployment)（コードは転記）
+</div>
+
+<span id="ch45-troubleshooting" />
+
+## エラーと対処
+
+| エラー                                                                                     | 言語   | 原因と対処                                                                                                                             |
+| ------------------------------------------------------------------------------------------ | ------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLINotFoundError`（`Claude Code not found at: …`）                                        | Python | CLI が見つからない。インストールするか、`cli_path` と `PATH` を確かめる                                                                |
+| `Native CLI binary for <platform>-<arch> not found`                                        | TS     | optional dependencies を省いて入れた。入れ直すか、`pathToClaudeCodeExecutable` を指定する                                              |
+| `Refusing to execute batch script`                                                         | Python | Windows の `.bat`・`.cmd` を拒否した（0.2.124 以降）。`claude.exe` を指定する                                                          |
+| `Failed to start Claude Code`、`exists but failed to launch`                               | 両方   | 実行権限、アーキテクチャ、libc を確かめる。TS では `cwd` の存在も確かめる                                                                                 |
+| `Not connected. Call connect() first.`                                                     | Python | `ClaudeSDKClient` を `async with` で開く                                                                                               |
+| `ProcessError`                                                                             | Python | エラー結果を出さずに CLI が終了した。`stderr` コールバックで出力を読む                                                                 |
+| `ResultError`（`ProcessError` の派生。0.2.140 以降）                                       | Python | CLI がエラー結果を返した。`data` 属性に結果全体が入る                                                                                  |
+| `Claude Code process exited with code N`、`Claude Code returned an error result`           | TS     | 専用のクラスはない。`for await` を `try` で囲み、メッセージで区別する                                                                  |
+| `CLIJSONDecodeError`                                                                       | Python | 1 メッセージが `max_buffer_size`（既定 1,048,576 文字）を超えた。上限を上げ、`resume` で続ける                                         |
+| `Operation aborted`                                                                        | TS     | `abort()` を呼んだか、入力のジェネレータが例外を投げた                                                                                 |
+| `Prompt stream failed; closing stdin`                                                      | Python | 入力のジェネレータが例外を投げた。ループは例外なしで終わり、ログにだけ残る                                                             |
+| `success` なのに `structured_output` がない                                                | 両方   | Claude が断ったか、満たせないスキーマである。失敗として扱い、`stop_reason` を調べる                                                    |
+
+`CLIJSONDecodeError` の後も CLI は動き続け、変更を加えることがあります。`ClaudeSDKClient` では `disconnect()` を呼びます。
+
+<div class="src">
+  出典: [agent-sdk/troubleshooting](https://code.claude.com/docs/en/agent-sdk/troubleshooting) · [agent-sdk/python#resulterror](https://code.claude.com/docs/en/agent-sdk/python#resulterror)
 </div>

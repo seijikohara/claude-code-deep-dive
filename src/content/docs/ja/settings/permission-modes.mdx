@@ -13,20 +13,22 @@ import { Badge } from "@astrojs/starlight/components";
 
 ## 6 つのモードと Manual への改名
 
-| 設定値              | 確認なしで実行されるもの                                                 | ステータスバー             |
-| ------------------- | ------------------------------------------------------------------------ | -------------------------- |
-| `default`（Manual） | 読み取りのみ                                                             | `⏸ manual mode on`         |
-| `acceptEdits`       | 読み取り、ファイル編集、`mkdir`・`touch`・`mv`・`cp` などのファイル操作  | `⏵⏵ accept edits on`       |
-| `plan`              | 読み取り。auto mode が使えるときは分類器が承認したコマンドも             | `⏸ plan mode on`           |
-| `auto`              | すべて。バックグラウンドの安全確認つき                                   | `⏵⏵ auto mode on`          |
-| `dontAsk`           | 作業ディレクトリ内の読み取りと事前承認済みのツール。確認が要るものは拒否 | `⏵⏵ don't ask on`          |
-| `bypassPermissions` | すべて                                                                   | `⏵⏵ bypass permissions on` |
+| 設定値              | 確認なしで実行されるもの                                                       | ステータスバー             |
+| ------------------- | ------------------------------------------------------------------------------ | -------------------------- |
+| `default`（Manual） | 作業ディレクトリ内の読み取り、サブエージェントの起動など                       | `⏸ manual mode on`         |
+| `acceptEdits`       | 読み取り、ファイル編集、`mkdir`・`touch`・`cp` などのファイル操作             | `⏵⏵ accept edits on`       |
+| `plan`              | 読み取り。auto mode の分類器が審査して承認したコマンドも                       | `⏸ plan mode on`           |
+| `auto`              | すべて。バックグラウンドの安全確認つき                                         | `⏵⏵ auto mode on`          |
+| `dontAsk`           | 作業ディレクトリ内の読み取りと事前承認済みのツール。確認が要るものは拒否       | `⏵⏵ don't ask on`          |
+| `bypassPermissions` | すべて。例外は「[どのモードでも自動承認されないもの](#ch23-no-auto-approve)」 | `⏵⏵ bypass permissions on` |
 
 - 2.1.200 で、CLI・`--help`・VS Code・JetBrains の表示名が "default" から "Manual" に変わりました。設定値は `default` のままで、フックや SDK もこの値を使います。
 - `manual` は値を書く場所ならどこでも別名として使えます（`--permission-mode manual`、`"defaultMode": "manual"`）。`--help` は `default` の代わりに `manual` を載せていますが、両方とも受け付けます。
 - deny ルールは `bypassPermissions` を含む全モードで効きます。allow ルールは `bypassPermissions` では意味を持ちません。
+- 他に呼べるツールが残っている限り、deny・ask ルールは `EndConversation` には適用されません。
+- モードは「確認するかどうか」を決め、[サンドボックス](/claude-code-deep-dive/ja/settings/sandbox/)やコンテナは「実行した操作がどこまで届くか」を決めます。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p --permission-mode bogus hi
 error: option '--permission-mode <mode>' argument 'bogus' is
 invalid. Allowed choices are acceptEdits, auto,
@@ -35,34 +37,49 @@ bypassPermissions, manual, dontAsk, plan.      → exit 1
 
 空のディレクトリで `--no-session-persistence --setting-sources project` も付けて実行
 
+### 目的別の始め方
+
+| 目的                                     | 起動方法                                                                                | 必要な隔離                             |
+| ---------------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------- |
+| 自分で確認に答える                       | `claude --permission-mode default`                                                      | なし                                   |
+| 分類器を使わずに確認を減らす             | `claude --permission-mode default` のあと `/sandbox` で auto-allow を選ぶ               | 組み込みの Bash サンドボックス         |
+| 変更の前に調べる                         | `claude --permission-mode plan`                                                         | なし                                   |
+| 手を離して進める                         | `claude --permission-mode auto`                                                         | なし。サンドボックスは追加の防御になる |
+| CI で実行し、承認が要る呼び出しを拒否する | `claude -p "…" --permission-mode dontAsk --allowedTools "Bash(npm test)" "Read"`        | CI ランナーの隔離だけ                  |
+| コンテナ内で完全に無人で実行する         | `claude -p "…" --dangerously-skip-permissions`                                          | コンテナ・VM・sandbox runtime が必須   |
+
 <div class="src">
-  出典: [permission-modes#available-modes](https://code.claude.com/docs/en/permission-modes#available-modes) · [#switch-permission-modes](https://code.claude.com/docs/en/permission-modes#switch-permission-modes) · [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · changelog 2.1.200 · 実機確認 2.1.321
+  出典: [permission-modes#available-modes](https://code.claude.com/docs/en/permission-modes#available-modes) · [#common-setups](https://code.claude.com/docs/en/permission-modes#common-setups) · [#switch-permission-modes](https://code.claude.com/docs/en/permission-modes#switch-permission-modes) · [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · changelog 2.1.200 · 実機確認 2.1.354
 </div>
 
 <span id="ch23-starting-mode" />
 
 ## 開始モードの決まり方
 
-1. `--permission-mode` または `--dangerously-skip-permissions`
-2. 設定ファイルの `permissions.defaultMode`。`.claude/settings.json` と `.claude/settings.local.json` の `"auto"` は効かず、ユーザー設定ではなく組み込み既定に落ちます。同じ 2 ファイルの `"bypassPermissions"` も効かず、Manual で始まります（v2.1.257 以降）。
-3. 組み込み既定（この節の表。上から最初に当たる行）
+ターミナルで始めるセッションは、次の順で最初に当たるものを使います。
 
-- 選ばれた `auto` が使えない場合は Manual で始まります。
-- `-p` と SDK は v2.1.302 以降 `default` です。2.1.285〜2.1.301 は、サードパーティプロバイダかテレメトリ無効なら auto でした。
-- VS Code 拡張は `claudeCode.initialPermissionMode` を先に見て、プロジェクト設定は読みません。再開時は [セッション](/claude-code-deep-dive/ja/fundamentals/sessions/)。
+1. `--permission-mode` または `--dangerously-skip-permissions`
+2. 設定ファイルの `permissions.defaultMode`。`.claude/settings.json` と `.claude/settings.local.json` の `"auto"` と `"bypassPermissions"` は効きません。この 2 ファイルに `"bypassPermissions"` があり、ほかの設定ファイルが `defaultMode` を決めていなければ、Manual で始まります。
+3. 組み込み既定（次の表。上から最初に当たる行）
+
+| 実行方法                                                  | 組み込みの開始モード                                                                                                                                   |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| いずれかの設定ファイルが `disableAutoMode` を `"disable"` | `default`                                                                                                                                              |
+| `claude -p` または Agent SDK                              | `default`                                                                                                                                              |
+| HIPAA 構成が適用された組織の対象セッション                | v2.1.285〜2.1.325 だけ `default`。v2.1.326 以降は次の行と同じ                                                                                          |
+| ターミナルまたは VS Code 拡張                             | `auto`（全プラン・全プロバイダ。開始バージョンは下の食い違いを参照）。それより前は、Pro・Max・Ultra・Team で機能フラグを取得するセッションだけが `auto` |
+
+- 選ばれた `auto` が使えない場合は Manual で始まります。モデルが非対応のとき、設定で切られているとき、Anthropic がサーバー側で一時停止しているときが当たります。
+- 組み込み既定で初めて auto になったセッションは、通知を表示します。ターミナルでは 1 回だけ、VS Code では閉じるまで表示します。
+- user 設定の `defaultMode` が `auto` 以外で、ほかの設定ファイルが `defaultMode` を決めていなければ、そのモードで始まり続けます。Pro・Max・Ultra・Team と、機能フラグを取得しないセッションでは、auto への変更を 1 回だけ尋ねます。
+- `-p` と SDK は v2.1.302 以降、モード未指定なら常に `default` です。それより前は、サードパーティプロバイダや `DISABLE_TELEMETRY` などで機能フラグを取得しない場合に auto で始まることがありました。
+- 再開したセッションのモードは [セッション](/claude-code-deep-dive/ja/fundamentals/sessions/) を参照してください。
 
 user 設定を読まない `-p`（モード未指定）の init イベント:
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 "permissionMode":"default"
 ```
-
-| 実行方法                                                  | 組み込みの開始モード                                                                                                |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| いずれかの設定ファイルが `disableAutoMode` を `"disable"` | `default`                                                                                                           |
-| `claude -p` または Agent SDK                              | `default`                                                                                                           |
-| HIPAA 構成が適用された組織の対象セッション                | `default`（v2.1.285 以降）。auto への切り替えは可                                                                   |
-| ターミナルまたは VS Code 拡張                             | `auto`（2.1.284 以降の全プラン。下の食い違いを参照）。それより前は Pro・Max・Ultra・Team のフラグ取得セッションのみ |
 
 :::danger[食い違い]
 対話セッションがすべてのプラン・プロバイダで auto 開始になったバージョンが食い違っています。
@@ -71,32 +88,45 @@ user 設定を読まない `-p`（モード未指定）の init イベント:
 - **changelog**: 2.1.283 はサードパーティプロバイダとテレメトリ無効の対話セッションだけを変更。全プラン・全プロバイダは 2.1.284 で変更
   :::
 
+### VS Code 拡張の決め方
+
+VS Code 拡張が始める会話は別の順序に従い、プロジェクトの `.claude/settings.json` と `.claude/settings.local.json` を読みません。
+
+1. `claudeCode.initialPermissionMode`。`auto` は指定できません。
+2. モード表示で最後に選んだモード。Manual・Accept edits・Auto だけが対象です。Plan と Bypass permissions はその会話だけに効きます。
+3. managed settings か `~/.claude/settings.json` の `permissions.defaultMode`
+4. 組み込み既定
+
+`claudeCode.claudeProcessWrapper` を設定していると 3 と 4 は使われず、1 と 2 で決まらなければ Manual で始まります。
+
 <div class="src">
-  出典: [permission-modes#which-mode-a-session-starts-in](https://code.claude.com/docs/en/permission-modes#which-mode-a-session-starts-in) · [#which-mode-a-non-interactive-run-starts-in](https://code.claude.com/docs/en/permission-modes#which-mode-a-non-interactive-run-starts-in) · [settings-reference#permissions-defaultmode](https://code.claude.com/docs/en/settings-reference#permissions-defaultmode) · changelog 2.1.283, 2.1.284, 2.1.285, 2.1.302 · 実機確認 2.1.321
+  出典: [permission-modes#which-mode-a-session-starts-in](https://code.claude.com/docs/en/permission-modes#which-mode-a-session-starts-in) · [#hipaa-configuration](https://code.claude.com/docs/en/permission-modes#hipaa-configuration) · [#switch-permission-modes](https://code.claude.com/docs/en/permission-modes#switch-permission-modes) · [settings-reference#permissions-defaultmode](https://code.claude.com/docs/en/settings-reference#permissions-defaultmode) · changelog 2.1.283, 2.1.284, 2.1.326 · 実機確認 2.1.354
 </div>
 
 <span id="ch23-switch" />
 
 ## <kbd>Shift</kbd>+<kbd>Tab</kbd> と各サーフェスでの切り替え
 
-- CLI では `auto` から 1 回押すと `default` になり、以降 `default` → `acceptEdits` → `plan` と巡回します。
-- 任意のモードは `plan` の後に入ります。順序は `bypassPermissions` が先、`auto` が最後です。`auto` へは確認なしで切り替わります。
+- CLI では `auto` から 1 回押すと `default` になり、以降 `default` → `acceptEdits` → `plan` と巡回します。`/plan` がサイドバーを開くセッションでは `plan` を飛ばします。
+- 任意のモードは最後に入ります。順序は `bypassPermissions` が先、`auto` が後です。`auto` へは確認なしで切り替わります。
 - `bypassPermissions` が巡回に入るのは、`--permission-mode bypassPermissions`・`--dangerously-skip-permissions`・`--allow-dangerously-skip-permissions` で起動したときか、user・`--settings`・managed の `defaultMode` が `"bypassPermissions"` のときだけです。
 - `dontAsk` は巡回に入りません。フラグか `defaultMode` で指定します。
 - Manual と `acceptEdits` の Bash 確認には、auto mode が使えると **Yes, and switch to auto mode** が加わります（v2.1.247 以降）。ask ルールやフックが強制した確認と、PowerShell の確認には出ません。
 
-| サーフェス                                     | 選べるモードと既定の決め方                                                                                                                    |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| VS Code                                        | Manual / Edit automatically / Plan / Auto / Bypass permissions。Bypass は **Allow dangerously skip permissions** の有効化が必要               |
-| JetBrains <Badge text="Beta" variant="note" size="small" class="badge beta" /> | IDE のターミナルで CLI と同じ操作                                                                                                             |
-| Desktop                                        | モードセレクタ。Bypass は Pro・Max・Ultra では **Allow bypass permissions mode**、Team・Enterprise では組織ポリシー。選択はフォルダごとに記憶 |
-| クラウド                                       | Accept edits（`default` に相当）/ Plan / Auto。Bypass なし                                                                                    |
-| Remote Control                                 | Manual / Accept edits / Plan / Auto。アプリから Bypass は選べない                                                                             |
+| サーフェス                                     | 選べるモードと既定の決め方                                                                                                                                                                                  |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VS Code                                        | Manual / Accept edits / Plan / Auto / Bypass permissions。Bypass は **Allow dangerously skip permissions** の有効化が必要                                                                                   |
+| JetBrains <Badge text="Beta" variant="note" size="small" class="badge beta" /> | IDE のターミナルで CLI と同じ操作                                                                                                                                                                           |
+| Desktop                                        | Code タブのモードセレクタ。Bypass は Pro・Max・Ultra では **Allow bypass permissions mode**、Team・Enterprise では組織ポリシーで有効化。選択はフォルダごとに記憶され、Plan だけはそのセッションに限る         |
+| クラウド                                       | Accept edits / Plan / Auto。Bypass なし。Accept edits では、多くのセッションでシェルコマンドの大半も確認なしで動く。`defaultMode: "acceptEdits"` を尊重                                                       |
+| Remote Control                                 | Manual / Accept edits / Plan / Auto。アプリから Bypass は選べない                                                                                                                                           |
 
 ### サブエージェントの `permissionMode`
 
-- 親が `bypassPermissions`・`acceptEdits`・`auto` なら親のモードで動き、指定は無視されます。親が `plan` なら plan のままです。
+- 親が `bypassPermissions`・`acceptEdits`・`auto` なら親のモードで動き、指定は無視されます。
+- 親が `plan` なら plan のままです。`dontAsk` を指定すると、plan mode が確認する操作を拒否します。
 - 親が `default`・`dontAsk` なら指定に従います。ただし `bypassPermissions`（v2.1.267 以降）と使えない `auto` は親のモードになります。
+- プラグインのサブエージェントでは無視されます。
 
 <div class="src">
   出典: [permission-modes#switch-permission-modes](https://code.claude.com/docs/en/permission-modes#switch-permission-modes) · [sub-agents#permission-modes](https://code.claude.com/docs/en/sub-agents#permission-modes)
@@ -108,33 +138,86 @@ user 設定を読まない `-p`（モード未指定）の init イベント:
 
 ### `acceptEdits`
 
-- ファイル編集に加え、`mkdir`・`touch`・`rm`・`rmdir`・`mv`・`cp`・`sed` を自動承認します。対象は作業ディレクトリと `additionalDirectories` 内のパスだけです。
+- ファイル編集に加え、`mkdir`・`touch`・`rm`・`rmdir`・`cp`・`sed` を自動承認します。対象は作業ディレクトリと `additionalDirectories` 内のパスだけです。
+- `mv` は確認になります（v2.1.340 以降）。`-p` やバックグラウンドで使うには `Bash(mv *)` のような allow ルールが要ります。
 - `touch` 以外は、`LANG=C` のような安全な環境変数や `timeout`・`nice`・`nohup` を前に付けても承認されます。
-- 確認が残るもの: 範囲外のパス、保護パス、クリティカルパスの削除、オプション・glob・前置きつきの `touch`、読み取り専用以外の Bash。各パスは symlink の検査も通ります。
+- 確認が残るもの: 範囲外のパス、保護パス、クリティカルパスの削除、オプション・glob・前置きつきの `touch`、上記と読み取り専用のどちらでもない Bash。各パスは symlink の検査も通ります。
 - PowerShell <Badge text="Preview" variant="tip" size="small" class="badge preview" /> では `Set-Content`・`Add-Content`・`Clear-Content`・`Remove-Item` も対象です。引用符を含む位置引数は確認になるので `-Value` で渡します。
+
+:::danger[食い違い]
+`acceptEdits` での `mv` の扱いが食い違っています。
+
+- **permission-modes・permissions**: `mv` を自動承認するコマンドに挙げている
+- **changelog 2.1.340**: すべての `mv` を確認するように変わった
+
+2.1.354 の `-p` では、同じディレクトリの `cp c.txt d.txt` は実行され、`mv a.txt b.txt` は `This command requires approval` で拒否されました。
+:::
 
 ### `plan`
 
-計画中のシェルコマンドは、上から最初に当たる条件で扱いが決まります。
+Claude のファイルツールによる編集は、計画か編集を承認するまで原則として止まります。一方、計画中に動いたシェルコマンドはファイルを変更できます。シェルコマンドの扱いは、上から最初に当たる条件で決まります。
 
-1. bypass が使える対話ターミナル: 分類器も確認も適用されない
-2. auto mode が使え `useAutoModeDuringPlan`（既定 `true`、user・local・managed のみ）が有効: 分類器が審査（クリティカルパス削除を除く）
+1. bypass が使える対話ターミナル: 分類器も確認も適用されないことがある（ask ルールとクリティカルパス削除などは確認）
+2. auto mode が使え `useAutoModeDuringPlan`（既定 `true`、user・local・managed・`--settings` のみ）が有効: 分類器が審査（一部のクリティカルパス削除を除く）
 3. それ以外: 読み取り専用以外は確認。サンドボックスの auto-allow でも確認
 
-- 入り方: <kbd>Shift</kbd>+<kbd>Tab</kbd>、プロンプト先頭の `/plan`、`--permission-mode plan`。
-- 承認の選択肢: **Yes, and use auto mode**（auto が使えなければ **Yes, auto-accept edits**）/ **Yes, manually approve edits** / **No, keep planning**。<kbd>Ctrl</kbd>+<kbd>G</kbd> で計画をエディタで編集できます。
+- 入り方: <kbd>Shift</kbd>+<kbd>Tab</kbd>、プロンプト先頭の `/plan`、`--permission-mode plan`。[計画のサイドバー](#ch23-plan-sidebar)が開くセッションでは、`--permission-mode plan` だけです。
 - PreToolUse フックの `"allow"` は、読み取り専用以外の呼び出しを承認できません（`ExitPlanMode` を除く）。
+- 計画の承認画面で <kbd>Shift</kbd>+<kbd>Tab</kbd> を押すと、計画を承認します。承認せずにモードを抜けるときは、先に <kbd>Esc</kbd> を押します。
+- <kbd>Ctrl</kbd>+<kbd>G</kbd> で計画をエディタで編集できます。
+
+| 承認の選択肢                                                                  | 動作                                                              |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| **Yes, and use auto mode**                                                    | 承認して `auto` で開始                                            |
+| **Yes, auto-accept edits**                                                    | 上の代わりに、auto mode が使えないセッションで出る                |
+| **Yes, and switch to BYPASS PERMISSIONS (no further prompts) for this session** | 上の代わりに、bypass を有効にして始めたセッションで出る           |
+| **Yes, manually approve edits**                                               | 承認し、編集を 1 件ずつ確認                                       |
+| **No, keep planning**                                                         | plan mode に残り、修正点を伝える                                  |
+
+`showClearContextOnPlanAccept` を有効にすると、計画を承認して計画中のコンテキストを消す選択肢が先頭に加わります。
 
 <div class="src">
-  出典: [permission-modes#auto-approve-file-edits-with-acceptedits-mode](https://code.claude.com/docs/en/permission-modes#auto-approve-file-edits-with-acceptedits-mode) · [#analyze-before-you-edit-with-plan-mode](https://code.claude.com/docs/en/permission-modes#analyze-before-you-edit-with-plan-mode) · [settings-reference#useautomodeduringplan](https://code.claude.com/docs/en/settings-reference#useautomodeduringplan) · [permissions#hook-approvals-in-plan-mode](https://code.claude.com/docs/en/permissions#hook-approvals-in-plan-mode)
+  出典: [permission-modes#auto-approve-file-edits-with-acceptedits-mode](https://code.claude.com/docs/en/permission-modes#auto-approve-file-edits-with-acceptedits-mode) · [#analyze-before-you-edit-with-plan-mode](https://code.claude.com/docs/en/permission-modes#analyze-before-you-edit-with-plan-mode) · [#review-and-approve-a-plan](https://code.claude.com/docs/en/permission-modes#review-and-approve-a-plan) · [settings-reference#useautomodeduringplan](https://code.claude.com/docs/en/settings-reference#useautomodeduringplan) · [permissions#hook-approvals-in-plan-mode](https://code.claude.com/docs/en/permissions#hook-approvals-in-plan-mode) · changelog 2.1.340 · 実機確認 2.1.354
+</div>
+
+<span id="ch23-plan-sidebar" />
+
+## 計画のサイドバーと、2027 年 2 月 16 日からの確認
+
+### サイドバーでの計画（v2.1.346 以降）
+
+- 全画面モードで、幅が 110 桁以上のターミナルで始めたセッションでは、`/plan` が計画をサイドバーに開きます。
+- 計画ができたら、空の入力欄で <kbd>Enter</kbd> を押すと実行します。<kbd>→</kbd> を押すと、<kbd>↑</kbd>・<kbd>↓</kbd> で行を選んでコメントを付けられます。
+- 権限モードは切り替わりません。計画中も、現在のモードが許す操作は編集を含めて実行できます。
+- 編集を止める plan mode を使うには、`--permission-mode plan` で起動します。常にサイドバーを使わないときは、`/plugin` の **Built-in** タブで組み込み mod の `cc-plugin-plan` を無効にします。
+
+### 分類器の審査が確認に替わるセッション
+
+2027 年 2 月 16 日から、v2.1.348 以降の次のセッションでは、計画中のシェルコマンドが分類器の審査ではなく確認になることがあります。
+
+- クラウドプロバイダ（Amazon Bedrock など）か Claude apps gateway のセッション
+- リポジトリの設定ファイル以外で設定した環境変数により、機能フラグの取得を止めたセッション
+- VS Code のテレメトリ設定を切った VS Code 拡張のセッション
+
+読み取り専用のコマンドと allow ルールに一致するコマンドは、確認なしで動きます。次の場合は変更の対象外です。
+
+- auto mode から直接 plan mode に入ったとき
+- 確認に答える相手がいない `-p`・SDK の実行
+- 誰も参加していない Desktop のスケジュールタスクと、クラウドのスケジュールタスク
+
+`dontAsk` から plan mode に入った場合は例外なく対象になり、承認が要るコマンドを拒否します。
+
+<div class="src">
+  出典: [permission-modes#plan-in-a-sidebar](https://code.claude.com/docs/en/permission-modes#plan-in-a-sidebar) · [#permission-prompts-in-plan-mode](https://code.claude.com/docs/en/permission-modes#permission-prompts-in-plan-mode)
 </div>
 
 <span id="ch23-dontask-headless" />
 
 ## `dontAsk` と非対話実行での拒否
 
-- `dontAsk` は確認が必要な呼び出しを自動拒否します（mod は一部を承認可）。読み取り、読み取り専用の Bash、`permissions.allow` 一致、PreToolUse フックの承認は実行されます。
-- allow があっても拒否: 明示の ask 一致、`AskUserQuestion`、組織が `ask` にしたコネクタ、`requiresUserInteraction` の MCP ツール、クリティカルパス削除、ネットワークパスの読み取り。
+- `dontAsk` は確認が必要な呼び出しを自動拒否します（mod は一部を承認可）。Manual で承認が要らない操作、読み取り専用の Bash、`permissions.allow` に一致する呼び出し、PreToolUse フックが承認した呼び出しは実行されます。
+- 確認の代わりに拒否するもの: 明示の ask 一致、`AskUserQuestion`、組織が `ask` にしたコネクタ、`requiresUserInteraction` の MCP ツール。
+- allow ルールやフックでも承認できないもの: クリティカルパス削除、ネットワークパスの読み取り、コネクタへの初回のファイル転送（Google Drive・Gmail・Microsoft 365 を除く）、MCP イベントの購読。
 - フラグか `defaultMode` でだけ指定できます。クラウドセッションは設定の `"dontAsk"` を無視します。
 
 ```bash
@@ -142,25 +225,29 @@ claude -p "run the test suite" --permission-mode dontAsk \
   --allowedTools "Bash(npm test)" "Read"
 ```
 
-モード未指定の `-p` も、allow ルール・フック・`canUseTool`・`--permission-prompt-tool` がなければ拒否します。user 設定なしで `touch new.txt` を実行させた結果:
+モード未指定の `-p` も、allow ルール・フック・`canUseTool`・`--permission-prompt-tool` がなければ、承認が要る呼び出しを拒否します。user 設定なしの `-p` で `touch new.txt` を実行させた結果（抜粋）:
 
-`touch in '<dir>/new.txt' needs approval. The path is inside the working directories for this session …`
+```text title="実測 2.1.354" frame="terminal"
+touch in '<dir>/new.txt' needs approval. The path is inside the
+working directories for this session ('<dir>'), and Claude Code
+asks before a shell command creates, changes or removes files there.
+```
 
-| 手段                                                                               | 効果                                                                                                                                                     |
-| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--permission-prompts none`（v2.1.259 以降）                                       | 確認になるものを拒否（`PermissionRequest` フックの承認は有効）。Claude に再試行しないよう伝え、`AskUserQuestion` を外し、未応答の elicitation を取り消す |
-| `permissions.denyInsteadOfPrompting`（v2.1.319 以降。user・managed・`--settings`） | `-p` 以外（対話・VS Code・Desktop のローカル）でも同じ拒否。`EnterPlanMode`・`ExitPlanMode` も外し、`canUseTool` とプロンプトツールに問い合わせない      |
-| `--permission-prompt-tool`                                                         | MCP ツールが確認に答える。`--help` には載らない（[ヘッドレス実行](/claude-code-deep-dive/ja/automation/headless/)）                                                |
+| 手段                                                                               | 効果                                                                                                                                                                                       |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--permission-prompts none`（v2.1.259 以降）                                       | 1 回の `-p` 実行で、確認になるものを拒否（`PermissionRequest` フックの承認は有効）。`AskUserQuestion` など人の回答が要るツールを外し、未応答の elicitation を取り消す                      |
+| `permissions.denyInsteadOfPrompting`（v2.1.319 以降。user・managed・`--settings`） | `-p` に加え、対話ターミナル・VS Code・Desktop のローカルと SSH・サブエージェント・エージェントチームでも同じ拒否。詳細は [権限ルール](/claude-code-deep-dive/ja/settings/permission-rules/#ch22-deny-instead) |
+| `--permission-prompt-tool`                                                         | MCP ツールが確認に答える。`claude --help` には載らない（[ヘッドレス実行](/claude-code-deep-dive/ja/automation/headless/)）                                                                 |
 
 ```bash
 claude -p "Update the dependency pins and run the tests" \
   --permission-mode auto --permission-prompts none
 ```
 
-`denyInsteadOfPrompting` の拒否文は `Permission for this tool use was denied. It requires approval, and this session has no approval surface` で始まることがあります。拒否は stream-json の `permission_denied` と結果の `permission_denials` に出ます。
+拒否は stream-json の `permission_denied` と結果の `permission_denials` に出ます。
 
 <div class="src">
-  出典: [permission-modes#allow-only-pre-approved-tools-with-dontask-mode](https://code.claude.com/docs/en/permission-modes#allow-only-pre-approved-tools-with-dontask-mode) · [headless#turn-off-permission-prompts-in-unattended-runs](https://code.claude.com/docs/en/headless#turn-off-permission-prompts-in-unattended-runs) · [settings-reference#permissions-denyinsteadofprompting](https://code.claude.com/docs/en/settings-reference#permissions-denyinsteadofprompting) · [cli-reference](https://code.claude.com/docs/en/cli-reference#cli-flags) · 実機確認 2.1.321
+  出典: [permission-modes#allow-only-pre-approved-tools-with-dontask-mode](https://code.claude.com/docs/en/permission-modes#allow-only-pre-approved-tools-with-dontask-mode) · [#tool-calls-denied-in-claude-p-and-agent-sdk-runs](https://code.claude.com/docs/en/permission-modes#tool-calls-denied-in-claude-p-and-agent-sdk-runs) · [headless#turn-off-permission-prompts-in-unattended-runs](https://code.claude.com/docs/en/headless#turn-off-permission-prompts-in-unattended-runs) · [settings-reference#permissions-denyinsteadofprompting](https://code.claude.com/docs/en/settings-reference#permissions-denyinsteadofprompting) · 実機確認 2.1.354
 </div>
 
 <span id="ch23-bypass" />
@@ -172,27 +259,40 @@ claude -p "Update the dependency pins and run the tests" \
 | `--dangerously-skip-permissions`       | `--permission-mode bypassPermissions` と同等。bypass で開始                               |
 | `--allow-dangerously-skip-permissions` | 巡回に bypass を加えるだけで、開始はしない。`-p`・SDK・VS Code では後から選べるようにする |
 
-- 確認と安全確認を省き、保護パスへの書き込みも即実行します。それでも「どのモードでも自動承認されないもの」とセッション間メッセージングの保護は残ります。
+- 確認と安全確認の大半を省き、保護パスへの書き込みも即実行します。Claude in Chrome の操作と、Desktop の Browser ペインの操作（v2.1.345 以降）も、確認と安全確認を省けます。
+- 「[どのモードでも自動承認されないもの](#ch23-no-auto-approve)」は、既定では確認か拒否になります。PowerShell の `Remove-Item` の拒否も残ります。
+- セッション間メッセージングの保護も残ります。`isolatePeerMachines` の承認確認と、`crossSessionInbound` の指定がないときの受信メッセージの保留です。
 - bypass が使える対話ターミナルでは plan mode の制限が強制されません（ask ルールと危険な `rm` は確認）。`-p`・SDK・VS Code では plan の制限が残ります。
 - 有効にせず始めたセッションから bypass には入れません。
-- 初回の対話起動で警告ダイアログが出ます。承諾すると `~/.claude/settings.json` に `skipDangerousModePermissionPrompt: true` が書かれ、拒否すると終了します。`-p` では出ません。
 
-* Linux と macOS では root・`sudo` での起動を拒否します。認識されたサンドボックス内ではこの検査を省きます。
+### 警告への承諾
+
+- 初回の対話起動で警告ダイアログが出ます。承諾すると `~/.claude/settings.json` に `skipDangerousModePermissionPrompt: true` が書かれ、拒否すると終了します。`-p` では出ません。
+- `--setting-sources` から `user` を外すと、承諾済みでもダイアログが再び出ることがあります。
+- <Badge text="Preview" variant="tip" size="small" class="badge preview" /> バックグラウンドセッションは、user か managed の設定にある承諾だけを数えます。承諾の記録がなければ `claude --bg --permission-mode bypassPermissions` を拒否します。承諾が `.claude/settings.local.json` だけなら、bypass の要求を無視して次の通知を出します。
 
 ```text
---dangerously-skip-permissions cannot be used with root/sudo
-privileges for security reasons
+Bypass permissions was requested at launch and ignored · if that was you, ~/.claude/settings.json needs "skipDangerousModePermissionPrompt": true
 ```
 
-- <Badge text="Preview" variant="tip" size="small" class="badge preview" /> バックグラウンドセッションは承諾の記録がないと bypass 起動を拒否し、承諾が `.claude/settings.local.json` だけなら bypass 要求を無視して通知します。
-- `permissions.disableBypassPermissionsMode: "disable"` はどのスコープでも効き、フラグとエージェント定義の `permissionMode: bypassPermissions` を無効にします。`--restricted` も bypass を拒否します。クラウドセッションは設定の `"bypassPermissions"` を黙って無視します。
+### 起動を拒否する条件
+
+- Linux と macOS では、root・`sudo` での起動と許可を拒否します。コンテナでは非 root ユーザーで実行します。
+
+```text
+--dangerously-skip-permissions cannot be used with root/sudo privileges for security reasons
+```
+
+- `--restricted` のセッションは `Error: bypassPermissions not supported in restricted mode` で拒否します（v2.1.248 以降）。
+- `permissions.disableBypassPermissionsMode: "disable"` はどのスコープでも効き、フラグとエージェント定義の `permissionMode: bypassPermissions` を無効にします。
+- クラウドセッションは設定の `"bypassPermissions"` を黙って無視します。
 
 :::caution[注意]
-プロンプトインジェクションに対する保護はありません。インターネットに出られないコンテナや VM でだけ使います。
+大半のツール呼び出しが審査なしで動くため、プロンプトインジェクションや意図しない操作を止められません。インターネットに出られないコンテナや VM でだけ使います。
 :::
 
 <div class="src">
-  出典: [permission-modes#skip-all-checks-with-bypasspermissions-mode](https://code.claude.com/docs/en/permission-modes#skip-all-checks-with-bypasspermissions-mode) · [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · [settings-reference#permissions-disablebypasspermissionsmode](https://code.claude.com/docs/en/settings-reference#permissions-disablebypasspermissionsmode) · [#skipdangerousmodepermissionprompt](https://code.claude.com/docs/en/settings-reference#skipdangerousmodepermissionprompt)
+  出典: [permission-modes#skip-all-checks-with-bypasspermissions-mode](https://code.claude.com/docs/en/permission-modes#skip-all-checks-with-bypasspermissions-mode) · [#restricted-mode-refuses-bypasspermissions](https://code.claude.com/docs/en/permission-modes#restricted-mode-refuses-bypasspermissions) · [#bypass-permissions-ignored-in-a-background-session](https://code.claude.com/docs/en/permission-modes#bypass-permissions-ignored-in-a-background-session) · [settings-reference#permissions-disablebypasspermissionsmode](https://code.claude.com/docs/en/settings-reference#permissions-disablebypasspermissionsmode) · [#skipdangerousmodepermissionprompt](https://code.claude.com/docs/en/settings-reference#skipdangerousmodepermissionprompt)
 </div>
 
 <span id="ch23-no-auto-approve" />
@@ -202,26 +302,32 @@ privileges for security reasons
 1. 明示の ask ルールに一致したツール
 2. 組織が `ask` に設定したコネクタツール（その設定が届くセッション）
 3. `AskUserQuestion` と `requiresUserInteraction` の MCP ツール
-4. 認識された `rm`・`rmdir` のクリティカルパス削除と、`Dangerous rm operation not ruled out` と判定されたコマンド
-5. セッション間メッセージングの保護
-6. `permissions.blockReadsOutsideWorkingDirectories` が有効なときの作業ディレクトリ外の読み取り（v2.1.257 以降）。追跡できないコマンドも確認になる
-7. `permissions.blockWritesOutsideWorkingDirectories` が有効なときの外部への書き込み（v2.1.314 以降）。Write・Edit・NotebookEdit を拒否
+4. コネクタへの初回のファイル転送。Google Drive・Gmail・Microsoft 365 は対象外
+5. 認識された `rm`・`rmdir` のクリティカルパス削除と、`Dangerous rm operation not ruled out` と判定されたコマンド
+6. セッション間メッセージングの保護
+7. MCP イベントの購読
+8. `permissions.blockReadsOutsideWorkingDirectories` が有効なときの作業ディレクトリ外の読み取り（v2.1.257 以降）。追跡できないコマンドも確認になる
+9. `permissions.blockWritesOutsideWorkingDirectories` が有効なときの外部への書き込み（v2.1.314 以降）。Write・Edit・NotebookEdit を拒否する。シェルコマンド・MCP ツール・フックのプログラムは制限しない
+10. `could not fully check your permission rules` と判定された PowerShell コマンド
 
-4 の確認は bypass でだけ消せます（[危険な rm (2/2)](/claude-code-deep-dive/ja/settings/permission-modes/#ch23-critical-rm-2)）。
+- 5 には例外があります。auto mode では、分類器が判断する削除があります。サンドボックスの auto-allow は、インラインスクリプト内の一部の削除を承認できます。bypass では環境変数で確認を消せます（[危険な rm: モード別の扱いと無効化](#ch23-critical-rm-2)）。
+- 8 のうち、追跡できないコマンドの確認は、サンドボックスがブロックを強制していれば出ません。auto mode で Anthropic API に直接つなぎ、サーバー側の審査があるセッションでは、サンドボックス外での再試行を除き、分類器が代わりに審査できます。
 
 ### 保護パスへの書き込み
 
-| モード                   | 扱い                                                                                      |
-| ------------------------ | ----------------------------------------------------------------------------------------- |
-| `default`, `acceptEdits` | 確認                                                                                      |
-| `plan`                   | bypass が使える対話ターミナルでは許可。それ以外は auto が使えれば分類器、使えなければ確認 |
-| `auto`                   | 分類器へ                                                                                  |
-| `dontAsk`                | 拒否                                                                                      |
-| `bypassPermissions`      | 許可                                                                                      |
+| モード                   | 扱い                                                                                                 |
+| ------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `default`, `acceptEdits` | 確認                                                                                                 |
+| `plan`                   | bypass が使える対話ターミナルでは許可されうる。それ以外は、分類器が計画を審査するなら分類器、しないなら確認 |
+| `auto`                   | 分類器へ                                                                                             |
+| `dontAsk`                | 拒否                                                                                                 |
+| `bypassPermissions`      | 許可                                                                                                 |
 
-- 保護パスの安全確認は allow ルールより先に走るため、`Edit(.claude/**)` のような allow ルールは効きません。
-- 確認では、そのセッションに限り `.claude` フォルダの編集を許可する選択肢が出ることがあります。
+- 保護パスの安全確認は設定の allow ルールより先に走るため、`Edit(.claude/**)` のような allow ルールは効きません。
+- 確認では、そのセッションに限り、プロジェクトの `.claude` か `~/.claude` フォルダの編集を許可する選択肢が出ることがあります。
 - `--restricted` では分類器が保護パスの書き込みを承認できません。
+- `blockWritesOutsideWorkingDirectories` が有効な間、設定ファイルへの Write・Edit・NotebookEdit は全モードで拒否されます。
+- 分類器を使うモードでも、保護されていないパスが symlink の解決で保護パスに届く場合は、確認になります。
 
 <div class="src">
   出典: [permission-modes#actions-no-mode-auto-approves](https://code.claude.com/docs/en/permission-modes#actions-no-mode-auto-approves) · [#protected-paths](https://code.claude.com/docs/en/permission-modes#protected-paths)
@@ -234,16 +340,17 @@ privileges for security reasons
 ### ディレクトリ
 
 - `.git`、`.config/git`、`.vscode`、`.idea`、`.husky`、`.cargo`、`.devcontainer`、`.yarn`、`.mvn`
-- `.claude`。例外: `.claude/worktrees/`、現在のセッションの計画ファイル、バックグラウンドセッションの `~/.claude/jobs/<id>/tmp/`、auto memory とサブエージェントメモリの Markdown（`--restricted` なしのとき）
+- `.claude`。例外: `.claude/worktrees/`、現在のセッションの計画ファイル（`~/.claude/plans/` か `plansDirectory`）、バックグラウンドセッションの `~/.claude/jobs/<id>/tmp/`、auto memory とサブエージェントメモリの Markdown（`--restricted` なしのとき）
 - `--plugin-dir` で読み込んだディレクトリ（mod のコードを再読み込みして実行するため）
-- `~/.claude/dev-mods/`
+- ローカルマーケットプレイスからその場で読み込む有効なプラグインのフォルダ（v2.1.339 以降）
+- `~/.claude/dev-mods/`（`CLAUDE_CONFIG_DIR` があればその下の `dev-mods/`）
 
 ### ファイル
 
 - `.gitconfig`、`.gitmodules`
 - `.bashrc`、`.bash_profile`、`.bash_login`、`.bash_aliases`、`.bash_logout`、`.zshrc`、`.zprofile`、`.zshenv`、`.zlogin`、`.zlogout`、`.profile`、`.envrc`
 - `.npmrc`、`.yarnrc`、`.yarnrc.yml`、`.pnp.cjs`、`.pnp.loader.mjs`、`.pnpmfile.cjs`、`bunfig.toml`、`.bunfig.toml`
-- `.bazelrc`、`.bazelversion`、`.bazeliskrc`、`.pre-commit-config.yaml`、`lefthook.yml` 系 4 種
+- `.bazelrc`、`.bazelversion`、`.bazeliskrc`、`.pre-commit-config.yaml`、`lefthook.yml`・`lefthook.yaml`・`.lefthook.yml`・`.lefthook.yaml`
 - `gradle-wrapper.properties`、`maven-wrapper.properties`、`.devcontainer.json`、`.ripgreprc`、`pyrightconfig.json`
 - `.mcp.json`、`.claude.json`、`remote-settings.json` とその署名・同期・同意ファイル
 - `--settings`・`--mcp-config`・`--agents` に渡したファイル
@@ -260,62 +367,131 @@ privileges for security reasons
 ### クリティカルパス
 
 - ファイルシステムのルートと、その直下（`/usr`、`/etc`、`/data` など）
-- ホームディレクトリ（Windows の 8.3 短縮名を含む）
-- Windows のドライブルートとその直下（`\\?\C:\` などの表記も含む）
+- ホームディレクトリ（Windows の 8.3 短縮名を含む。v2.1.292 以降）
+- Windows のドライブルートとその直下（`\\?\C:\`・`\\localhost\C$` の表記も含む。v2.1.292 以降）
 - 作業ディレクトリとその親
 - 追加ディレクトリとその親。ただし `rm -rf <dir>/*` のような glob 削除のときだけ
 
-`(...)`・`{ ...; }`・`$(...)`・`<(...)` の中と、`sh`・`bash`・`zsh` の `-c` スクリプトの中も調べます。どの allow ルールも PreToolUse の `"allow"` も承認できません。
+どの allow ルールも PreToolUse の `"allow"` も承認できません。この検査は `rm` と `rmdir` だけを見て、見落とすコマンドもあります。OS による制限が要るときは [サンドボックス](/claude-code-deep-dive/ja/settings/sandbox/) を使います。
 
-| 対象として扱う例        | 理由                                         |
-| ----------------------- | -------------------------------------------- |
-| `rm -rf "$DIR"/*`       | 変数が空ならルートからの削除になる           |
-| `rm -rf "$1"/*`         | 値が与えられない位置パラメータ               |
-| `rm -rf "$TMPDIR/mnt"`  | 空展開で `/mnt` を削除する                   |
-| `D=$(pwd); rm -rf "$D"` | 作業ディレクトリやリポジトリルートを指しうる |
-| `rm -rf "$(pwd)"`       | 実行前に対象を確認できない                   |
-| `rm -rf ~/$(cmd)`       | 空展開でホームが残る                         |
-| `rm -rf "\\"`           | Git Bash は現在のドライブのルートと解釈する  |
-| `rm -rf logs/*/*`       | どのディレクトリに届くか実行前に分からない   |
+| 対象として扱う例                              | 理由                                                         |
+| --------------------------------------------- | ------------------------------------------------------------ |
+| `rm -rf "$DIR"/*`                             | 変数が空ならルートからの削除になる                           |
+| `rm -rf "$1"/*`                               | 値が与えられない位置パラメータ                               |
+| `rm -rf "$TMPDIR/mnt"`                        | 空展開で `/mnt` を削除する                                   |
+| `D=$(pwd); rm -rf "$D"`                       | 作業ディレクトリやリポジトリルートを指しうる                 |
+| `rm -rf "$(pwd)"`                             | 実行前に対象を確認できない                                   |
+| `rm -rf ~/$(cmd)`                             | 空展開でホームが残る                                         |
+| `rm -rf "\\"`                                 | Git Bash は現在のドライブのルートと解釈する                  |
+| `rm -rf '\\?\Volume{GUID}\work\build'`         | ドライブが分からない（v2.1.292 以降）                        |
+| `rm -rf logs/*/*`、`rm -rf logs/*/`、`cd logs && rm -rf a/*` | どのディレクトリに届くか実行前に分からない    |
 
-`rm -rf "${DIR:?}"/*` のように展開をガードすると検査を通ります。シェルが解析と違う読み方をしうるコマンドには次の理由が付き、削除と同じ扱いになります。
+### 入れ子のコマンドとインラインスクリプト
+
+- `(...)`・`{ ...; }`・`$(...)`・`<(...)` の中と、`sh`・`bash`・`zsh` などの `-c` スクリプトの中も調べます。
+- `This shell -c script runs rm and could not be checked` と出たコマンドも、クリティカルパス削除として扱われます。
+- plan mode と auto mode（v2.1.345 以降）以外では、サンドボックスの auto-allow がインラインスクリプト内の一部の削除を確認なしで承認できます。
+
+### 検査を通る書き方
+
+| 引っかかった形                          | 書き換え                                                             |
+| --------------------------------------- | -------------------------------------------------------------------- |
+| `$DIR` などの変数の直下の glob や末尾 `/` | `rm -rf "${DIR:?}"/*` のように展開をガードするか、リテラルのパスにする |
+| `$HOME` のように普段から値がある変数    | リテラルのパスにする                                                 |
+| `D=$(pwd)` のような代入                 | リテラルのパスにする。`"${D:?}"` では通らない                        |
+| コマンド置換の出力だけの対象            | 先に置換を実行し、出力されたパスを削除する                           |
+
+シェルが解析と違う読み方をしうるコマンドには、`rm` がなくても次の理由が付き、削除と同じ扱いになります。
 
 ```text
-Dangerous rm operation not ruled out — the shell may read
-this command differently than it was parsed
+Dangerous rm operation not ruled out — the shell may read this command differently than it was parsed
 ```
 
 <div class="src">
-  出典: [permission-modes#critical-paths](https://code.claude.com/docs/en/permission-modes#critical-paths)（Which paths are critical / Other targets / Removals inside nested commands / Rewrite a flagged command）
+  出典: [permission-modes#critical-paths](https://code.claude.com/docs/en/permission-modes#critical-paths) · [#other-targets-that-count-as-critical-paths](https://code.claude.com/docs/en/permission-modes#other-targets-that-count-as-critical-paths) · [#removals-inside-nested-commands-and-inline-scripts](https://code.claude.com/docs/en/permission-modes#removals-inside-nested-commands-and-inline-scripts) · [#rewrite-a-flagged-command](https://code.claude.com/docs/en/permission-modes#rewrite-a-flagged-command) · [#dangerous-rm-operation-not-ruled-out](https://code.claude.com/docs/en/permission-modes#dangerous-rm-operation-not-ruled-out)
+</div>
+
+<span id="ch23-mounted-drive" />
+
+## 危険な `rm`: マウントしたドライブ
+
+macOS・Linux・WSL では、再帰的な `rm` か `/*` への `rm` が次の形のパスを対象にすると、クリティカルパス削除と同じ扱いになります。理由は `Dangerous rm operation on mounted drive path: <path>` です。`<…>` はパスの 1 区切りに当たります。
+
+| 場所              | 対象になる形                                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------------------------------ |
+| `/Volumes`        | `/Volumes/<drive>`、`/Volumes/<drive>/<name>`                                                                |
+| `/System/Volumes` | `/System/Volumes`、`/System/Volumes/<volume>`、`/System/Volumes/<volume>/<name>`                             |
+| `/media`          | `/media/<user>`、`/media/<user>/<drive>`、`/media/<user>/<drive>/<name>`                                     |
+| `/run/media`      | `/run/media`、`/run/media/<user>`、`/run/media/<user>/<drive>`、`/run/media/<user>/<drive>/<name>`           |
+| `/mnt`            | `/mnt/<name>`。WSL の `/mnt/c` のような 1 文字のマウントの下では `/mnt/<letter>/<name>`                      |
+
+- 相対パスは作業ディレクトリから数えます。`/Volumes/USB` で作業中の `rm -rf build` は対象です。
+- `/Volumes`・`/media`・`/mnt` 自体は、マウントしたドライブではなくクリティカルパスとして扱われます。
+- 確認を止めるには、起動時の環境に `CLAUDE_CODE_DISABLE_MOUNTED_DRIVE_RM_PROMPT=1` を設定します。止めても、作業ディレクトリ外の対象、`*` を含む対象、クリティカルパス自体の確認は残ります。
+
+<div class="src">
+  出典: [permission-modes#the-mounted-drive-prompt](https://code.claude.com/docs/en/permission-modes#the-mounted-drive-prompt) · [#paths-that-get-the-mounted-drive-prompt](https://code.claude.com/docs/en/permission-modes#paths-that-get-the-mounted-drive-prompt) · [#removals-that-still-prompt-with-the-mounted-drive-prompt-off](https://code.claude.com/docs/en/permission-modes#removals-that-still-prompt-with-the-mounted-drive-prompt-off)
 </div>
 
 <span id="ch23-critical-rm-2" />
 
 ## 危険な `rm`: モード別の扱いと無効化
 
-| モード                   | クリティカルパス削除の扱い                                                             |
-| ------------------------ | -------------------------------------------------------------------------------------- |
-| `default`, `acceptEdits` | 確認                                                                                   |
-| `plan`                   | 確認。計画中に分類器が審査し bypass がない場合は `auto` と同じ                         |
-| `auto`                   | ターミナルでは時間制限つきで確認。それ以外の場所では拒否                               |
-| `dontAsk`                | 拒否                                                                                   |
-| `bypassPermissions`      | ターミナルでは時間制限つきで確認。`-p`・SDK ではプロンプトツールか `canUseTool` が判断 |
+| モード                   | クリティカルパス削除の扱い                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `default`, `acceptEdits` | 確認                                                                                                                           |
+| `plan`                   | 確認。計画中に分類器が審査し bypass がない場合は `auto` と同じ                                                                 |
+| `auto`                   | ターミナルでは時間制限つきで確認。ターミナル以外、プロセス内のチームメイト、バックグラウンドのサブエージェントでは拒否         |
+| `dontAsk`                | 拒否                                                                                                                           |
+| `bypassPermissions`      | ターミナルでは時間制限つきで確認。VS Code と Desktop は `PermissionRequest` フックが許可しない限り拒否。`-p`・SDK ではプロンプトツールか `canUseTool` が判断し、どちらもなければ `PermissionRequest` フックが許可しない限り拒否 |
 
+- `auto` では、`rm -rf "$DIR"/*` のように実行前に対象を確認できない削除を、分類器が判断できます。対象はクラウドセッションと、機能フラグを取得する macOS・Linux・WSL の v2.1.340 以降です。
 - 時間制限は 2 分です（v2.1.281 以降）。キーを押すと止まります。3 回時間切れになると以降は即拒否し、次のメッセージで数え直します。
 - 明示の ask ルールに一致すると、`auto` でも時間制限なしで確認します。
-- この節の表の変数は起動時の環境でだけ読まれ、設定ファイルの `env` ブロックでは無視されます。
+- `auto` では、`PermissionRequest` フックの `"allow"` が無視されることがあります。
 
-| 変数                                                   | 効果                                         |
-| ------------------------------------------------------ | -------------------------------------------- |
-| `CLAUDE_CODE_DISABLE_DANGEROUS_RM_TIMEOUT=1`           | bypass は時間制限なし。auto は分類器が判断   |
-| `CLAUDE_CODE_DISABLE_SUBSTITUTION_RM_PROMPT=1`         | 置換出力だけの対象の検査を止める             |
-| `CLAUDE_CODE_DISABLE_INLINE_SHELL_RM_PROMPT=1`         | `-c` スクリプト内の検査を止める              |
-| `CLAUDE_CODE_DISABLE_MOUNTED_DRIVE_RM_PROMPT=1`        | `/Volumes`・`/mnt` などの確認を止める        |
-| `CLAUDE_CODE_DISABLE_POWERSHELL_CMD_RM_DENY=1`         | `cmd` の `rd`・`del` などの拒否を止める      |
-| `CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS=1` | bypass でのみ確認なしで削除（v2.1.311 以降） |
+### 起動時の環境変数
 
-最後の変数は Bash・Edit・Read への deny/ask ルール、`PermissionRequest` フック、入れ子の `claude` などがあると効きません。起動時の表示（`is set, …` / `has no effect in this session`）で確認します。
+次の変数は起動時の環境でだけ読まれ、設定ファイルの `env` ブロックでは無視されます。
+
+| 変数                                                   | 効果                                                                             |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| `CLAUDE_CODE_DISABLE_DANGEROUS_RM_TIMEOUT=1`           | bypass は時間制限なしになり、VS Code も確認を出す。auto は分類器が判断           |
+| `CLAUDE_CODE_DISABLE_SUBSTITUTION_RM_PROMPT=1`         | 置換出力だけの対象の検査を止める                                                 |
+| `CLAUDE_CODE_DISABLE_INLINE_SHELL_RM_PROMPT=1`         | `-c` スクリプトに直接書いたクリティカルパスの検査を止める                        |
+| `CLAUDE_CODE_DISABLE_MOUNTED_DRIVE_RM_PROMPT=1`        | [マウントしたドライブ](#ch23-mounted-drive)の確認を止める                        |
+| `CLAUDE_CODE_DISABLE_POWERSHELL_CMD_RM_DENY=1`         | `cmd` の `rd`・`del` などの拒否を止める                                          |
+| `CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS=1` | bypass でのみ確認なしで削除（v2.1.311 以降）                                     |
+
+最後の変数は、次のような場合には効きません。起動時の表示（`is set, so dangerous rm commands can run without a prompt` / `has no effect in this session`）で確認します。
+
+- `--permission-prompt-tool`・`canUseTool`（`--permission-prompts none` なし）、`PermissionRequest` フック、同じイベントを扱う mod がある
+- VS Code のチャットパネルか Desktop がセッションを動かしている
+- Bash・Edit・Read を対象にする deny・ask ルールがある
+- `blockReadsOutsideWorkingDirectories` が有効
+- 別のセッションの Bash ツールやフックから `claude` を起動した
+- バックグラウンドセッション、分割ペインのチームメイト、Remote Control サーバーが作ったセッション
+- managed settings か Windows レジストリを読めない
 
 <div class="src">
-  出典: [permission-modes#critical-path-removals-in-each-permission-mode](https://code.claude.com/docs/en/permission-modes#critical-path-removals-in-each-permission-mode) · [#time-limits-and-denials-in-auto-and-bypasspermissions-modes](https://code.claude.com/docs/en/permission-modes#time-limits-and-denials-in-auto-and-bypasspermissions-modes) · [#turn-off-the-critical-path-removal-prompt-in-bypasspermissions-mode](https://code.claude.com/docs/en/permission-modes#turn-off-the-critical-path-removal-prompt-in-bypasspermissions-mode) · [env-vars](https://code.claude.com/docs/en/env-vars)
+  出典: [permission-modes#critical-path-removals-in-each-permission-mode](https://code.claude.com/docs/en/permission-modes#critical-path-removals-in-each-permission-mode) · [#time-limits-and-denials-in-auto-and-bypasspermissions-modes](https://code.claude.com/docs/en/permission-modes#time-limits-and-denials-in-auto-and-bypasspermissions-modes) · [#turn-off-the-critical-path-removal-prompt-in-bypasspermissions-mode](https://code.claude.com/docs/en/permission-modes#turn-off-the-critical-path-removal-prompt-in-bypasspermissions-mode) · [#why-the-critical-path-removal-prompt-stays-on](https://code.claude.com/docs/en/permission-modes#why-the-critical-path-removal-prompt-stays-on) · [env-vars](https://code.claude.com/docs/en/env-vars)
+</div>
+
+<span id="ch23-remove-item" />
+
+## PowerShell の `Remove-Item`
+
+PowerShell ツール <Badge text="Preview" variant="tip" size="small" class="badge preview" /> では、`Remove-Item` と `cmd` の `rd`・`rmdir`・`del`・`erase` に別の検査があります。上から最初に当たる条件で決まります。
+
+| `Remove-Item` の対象                                                   | 扱い                                                                          |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| システムパス（ルートとドライブルート、その直下、ホームディレクトリ）   | 全モードで確認なしに拒否                                                      |
+| ワイルドカード（`*` だけ、末尾の `/*`・`\*`、`$dir/*`）                | 全モードで確認なしに拒否。分類器にも渡らない                                  |
+| 作業ディレクトリかその親への `-Recurse`                                | 通常の承認と同じ。`auto` は分類器、`dontAsk` は拒否。`bypassPermissions` は検査しない |
+
+- `cmd /c rd /s /q C:\Users` のように `cmd` 経由でシステムパスを消すコマンドも、全モードで拒否します（v2.1.283 以降）。`CLAUDE_CODE_DISABLE_POWERSHELL_CMD_RM_DENY=1` で止められます。
+- `cmd` の検査では、リテラルに続く PowerShell 変数を空とみなします。`cmd /c rd /s /q "C:\$name"` は `C:\` の削除として拒否されます。
+
+<div class="src">
+  出典: [permission-modes#remove-item-in-powershell](https://code.claude.com/docs/en/permission-modes#remove-item-in-powershell) · changelog 2.1.283
 </div>
