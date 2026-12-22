@@ -27,10 +27,10 @@
   "claude mcp login": "対話型の `/mcp` パネルを開かずに MCP サーバーの OAuth 認証を行い、HTTP・SSE・claude.ai コネクタに対応する。",
   "claude mcp logout": "MCP サーバーの保存済み OAuth 認証情報を消去する。",
   "claude plugin": "Claude Code のプラグインを管理し、別名 `claude plugins` でも実行できる。",
-  "claude purge": "プロジェクトのトランスクリプトや履歴など Claude Code のローカル状態をすべて削除し、`--dry-run` でプレビューできる。",
+  "claude purge": "プロジェクトのトランスクリプトや履歴など Claude Code のローカル状態を削除し、`--dry-run` でプレビューできる。",
   "claude remote-control": "claude.ai や Claude アプリから操作するための Remote Control サーバーを、サーバーモードで起動する。",
-  "claude respawn": "実行中または停止済みのバックグラウンドセッションを会話を保ったまま再起動し、`--all` で実行中の全セッションを再起動する。",
-  "claude rm": "バックグラウンドセッションを一覧から削除し、worktree が原因で拒否されると再実行用のフラグと値を表示する。",
+  "claude respawn": "実行中または停止済みのバックグラウンドセッションを再起動し、`--all` で実行中のセッションをまとめて再起動する。",
+  "claude rm": "バックグラウンドセッションを一覧から削除し、会話のトランスクリプトは残って `claude --resume` で開ける。",
   "claude self-hosted-runner": "マシンやコンテナをセルフホスト環境に登録し、自前のインフラで Claude Code のクラウドセッションをホストするランナーを起動する。",
   "claude setup-token": "CI やスクリプト向けに長期間有効な OAuth トークンを生成し、保存せずにターミナルへ出力する。",
   "claude stop": "バックグラウンドセッションを停止し、`claude kill` でも実行できる。",
@@ -39,7 +39,7 @@
   "claude auto-mode": "auto モードの設定を確認またはリセットする。",
   "claude auto-mode config": "実際に有効な auto モードの設定を JSON で出力し、未設定の項目は既定値で示す。",
   "claude auto-mode critique": "独自に定義した auto モードのルールについて AI のフィードバックを得る。",
-  "claude mcp add": "Claude Code に MCP サーバーを追加する。",
+  "claude mcp add": "MCP サーバーを追加し、--web を付けるとリモートサーバーを claude.ai アカウントのコネクタとして追加する。",
   "claude mcp add-from-claude-desktop": "Claude Desktop から MCP サーバーをインポートする（Mac と WSL のみ）。",
   "claude mcp add-json": "JSON 文字列で MCP サーバー（stdio・SSE・HTTP・WebSocket）を追加する。",
   "claude mcp get": "MCP サーバーの詳細を取得し、未承認の `.mcp.json` サーバーは接続せずに「⏸ Pending approval」と表示する。",
@@ -67,5 +67,7 @@
   "claude plugin test": "mod のテストを実行する。",
   "claude plugin uninstall": "インストール済みのプラグインをアンインストールする。",
   "claude plugin update": "プラグインを最新バージョンに更新する（適用には再起動が必要）。",
-  "claude plugin validate": "プラグインやマーケットプレイスのマニフェスト、またはディレクトリ内のスキル・エージェント・コマンドを検証する。"
+  "claude plugin validate": "プラグインやマーケットプレイスのマニフェスト、またはディレクトリ内のスキル・エージェント・コマンドを検証する。",
+  "claude accept-program": "移動または新規インストールされた git や bwrap などのプログラムを Claude Code が実行できるようにする。",
+  "claude self-hosted-agent-proxy": "セルフホスト環境のセッションのリクエストに保存済みの認証情報を付加する Agent Proxy を実行する（Linux のみ）。"
 }

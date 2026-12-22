@@ -1,6 +1,6 @@
 {
   "--add-dir": "Claude がファイルを読み書きできる作業ディレクトリを追加し、各パスがディレクトリとして存在するか検証する。",
-  "--advisor": "サーバー側のアドバイザーツールをモデルエイリアスか完全なモデル ID で有効にし、`advisorModel` 設定より優先する。",
+  "--advisor": "非推奨で 2027 年 1 月から順次停止する、サーバー側のアドバイザーツールをモデル指定でこのセッションに有効化する。",
   "--agent": "現在のセッションで使うエージェントを指定し、`agent` 設定を上書きする。",
   "--agents": "JSON でカスタムサブエージェントを動的に定義し、Claude Code は起動時に値を検証して不正なら終了する。",
   "--allow-dangerously-skip-permissions": "`bypassPermissions` を `Shift+Tab` のモード切り替えに加えるが、そのモードでは開始しない。",
@@ -12,7 +12,7 @@
   "--autocompact": "保存済みの設定を変えずにこのセッションの自動コンパクションのウィンドウを設定し、`/autocompact` と同じ値を受け付ける。",
   "--ax-screen-reader": "装飾のないスクリーンリーダー向けのフラットなテキストで出力し、`axScreenReader` 設定と環境変数より優先する。",
   "--bare": "最小モードで起動し、フック・スキル・プラグイン・MCP サーバー・`CLAUDE.md` などの自動検出を省いてスクリプトでの起動を速くする。",
-  "--betas": "API リクエストに含めるベータヘッダーを指定し、API キー利用者のみが対象となる。",
+  "--betas": "`-p` での API リクエストに含めるベータヘッダーを指定し、API キー利用者のみが対象となる。",
   "--bg": "セッションをバックグラウンドエージェントとして開始してすぐに戻り、セッション ID と管理コマンドを表示する。",
   "--brief": "エージェントからユーザーへの連絡に使う `SendUserMessage` ツールを有効にする。",
   "--channels": "リサーチプレビューで、このセッションでチャネル通知を受け取る MCP サーバーをスペース区切りで指定する。",
@@ -40,5 +40,7 @@
   "--ide": "有効な IDE がちょうど 1 つあるとき、起動時にその IDE へ自動で接続する。",
   "--include-hook-events": "フックのライフサイクルイベントを出力ストリームに含め、`--output-format stream-json` を必要とする。",
   "--include-partial-messages": "部分的なストリーミングイベントを出力に含め、`--print` と `--output-format stream-json` を必要とする。",
-  "--init": "セッション前に `init` マッチャーの `Setup` フックを実行し、非対話モードでのみ使える。"
+  "--init": "セッション前に `init` マッチャーの `Setup` フックを実行し、非対話モードでのみ使える。",
+  "--allow-account-switch": "`claude -p` での再開が `This session was started with` で停止したとき、現在のサインインで続行する。",
+  "--correlation-id": "`--environment` と併用し、`CLAUDE_RUNNER_CORRELATION_ID` としてフックに渡す ID を指定する。"
 }
