@@ -136,7 +136,7 @@ sudo apt install claude-code
 | `autoUpdatesChannel`     | 任意のファイル | `"latest"`（未設定時）か `"stable"`。自動更新と `claude update` が従う。managed に置くと組織で統一できる。Homebrew・apt・dnf・apk では無視 |
 | `minimumVersion`         | 任意のファイル | これより古い版を更新で入れない。stable へ移っても新しい latest から下がらない。managed に置くと利用者が下げられない下限になる              |
 | `requiredMinimumVersion` | managed のみ   | 実行中の版が古いと **起動時に終了** する。検査は起動時だけで、実行中のセッションは続く。v2.1.163 以降                                      |
-| `requiredMaximumVersion` | managed のみ   | 実行中の版が新しいと起動時に終了する。自動更新と `claude update` は上限を超える版を飛ばす。v2.1.163 以降                                   |
+| `requiredMaximumVersion` | managed のみ   | 実行中の版が新しいと起動時に終了する。ネイティブ版と npm 版の自動更新と `claude update` は上限を超える版を飛ばす。v2.1.163 以降            |
 
 - ネイティブ版は起動時と実行中に定期的に更新を確認し、バックグラウンドで入れ、次回起動から反映します。
 - `/config` の **Auto-update channel** で latest から stable に移ると、現在の版に留まるか下げるかを聞かれます。留まると `minimumVersion` がその版に設定され、latest に戻すと消えます。`minimumVersion` が無いネイティブ版は、stable の版まで下がります。

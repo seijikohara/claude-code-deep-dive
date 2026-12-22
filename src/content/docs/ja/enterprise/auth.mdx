@@ -70,16 +70,16 @@ Commands:
 ### ログインの期限（v2.1.318 以降）
 
 - 期限は使っても延びません。`claude auth status --text` は `Sign-in ends: between <date> and <date>` と範囲で示します。
-- 範囲の早い日付の 3 日前から `login expires in 3 days` を表示します。`-p` のテキスト出力では、遅い日付まで 10 日を切ると stderr に `Warning: this sign-in` で始まる警告を出します。
+- 範囲の早い日付になると、`login expires in 3 days` のような警告を表示し始めます。`-p` のテキスト出力では、遅い日付まで 10 日を切ると stderr に `Warning: this sign-in` で始まる警告を出します。
 - 期限後は `Login reached its time limit` か `Login expired` を表示します。`/status` の `Login` 行は `Expired — log in again` です。別の資格情報が保存されていると、その資格情報で続行し、その組織に課金することがあります。
 
 ### 再開時のアカウントの確認（v2.1.341 以降）
 
-- `claude -p --resume`・`--continue` は、開始時と別のサインインで再開すると `This session was started with <sign-in>` で始まるエラーで止まります。履歴を別の組織に送らないためです。
-- 意図した切り替えなら `--allow-account-switch` を付けるか、`CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1` を設定します。ターミナル、VS Code、バックグラウンドセッションは確認を表示します。
+- `claude -p --resume`・`--continue` は、開始時と別のサインインで再開すると `This session was started with <sign-in>` で始まるエラーで止まります。履歴を別のサインインで送る前に止めるためです。
+- 意図した切り替えなら `--allow-account-switch` を付けるか、`CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1` を設定します。ターミナル（2.1.339 から）、VS Code とバックグラウンドセッション（2.1.347 から）は確認を表示します。
 
 <div class="src">
-  出典: [cli-reference#cli-commands](https://code.claude.com/docs/en/cli-reference#cli-commands) · [authentication#credential-management](https://code.claude.com/docs/en/authentication#credential-management) · [#renew-an-expiring-login](https://code.claude.com/docs/en/authentication#renew-an-expiring-login) · [#check-when-a-stored-login-ends](https://code.claude.com/docs/en/authentication#check-when-a-stored-login-ends) · [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · changelog 2.1.345 · 実機確認 2.1.354
+  出典: [cli-reference#cli-commands](https://code.claude.com/docs/en/cli-reference#cli-commands) · [authentication#credential-management](https://code.claude.com/docs/en/authentication#credential-management) · [#renew-an-expiring-login](https://code.claude.com/docs/en/authentication#renew-an-expiring-login) · [#check-when-a-stored-login-ends](https://code.claude.com/docs/en/authentication#check-when-a-stored-login-ends) · [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · changelog 2.1.339, 2.1.341, 2.1.345, 2.1.347 · 実機確認 2.1.354
 </div>
 
 <span id="ch57-precedence" />
@@ -96,7 +96,7 @@ Commands:
 | 6   | Anthropic プロファイル・federation                                  | `ant` CLI と WIF。`ant auth login` のものは `ANTHROPIC_PROFILE` 指定時だけここで、他は 7 より下（次の節） |
 | 7   | `/login` のサブスクリプション OAuth                                 | Pro・Max・Ultra・Team・Enterprise の既定                                                                  |
 
-- **表の外（gateway）**: サインイン済みの Claude apps gateway はプロバイダ選択として 1 より上です。`CLAUDE_CODE_USE_*` があっても gateway トークンで認証し、2〜4・6 など上の資格情報を使いません。
+- **表の外（gateway）**: サインイン済みの Claude apps gateway はプロバイダ選択として 1 より上です。`CLAUDE_CODE_USE_*` があっても gateway トークンで認証し、表の資格情報を使いません。
 - **表の外（会社アカウント）**: LLM ゲートウェイの会社アカウントのサインイン（`inferenceIdpOidc`）は、2〜7 を置き換えます（[ネットワークとゲートウェイ](/claude-code-deep-dive/ja/enterprise/network-gateways/#gateways-company-sign-in)）。
 - `ANTHROPIC_AUTH_TOKEN` と独自の `ANTHROPIC_BASE_URL` を使うとき、`x-api-key` は `ANTHROPIC_API_KEY`・`apiKeyHelper`・独自ヘッダーを設定したときだけ送ります（2.1.353 から）。
 - 承認済みの `ANTHROPIC_API_KEY` はサブスクリプションより優先します。無効な組織のキーなら `unset` し、`/status` で確かめます。クラウドセッションは常にサブスクリプションを使います。
@@ -121,6 +121,7 @@ docs の優先順位の手順 1 は 3 変数だけを挙げます。env-vars は
 | federation 変数          | `ANTHROPIC_FEDERATION_RULE_ID` と `ANTHROPIC_ORGANIZATION_ID` の両方 | 上                                                                    |
 | アクティブなプロファイル | `active_config` ファイル、または `default`                           | `oidc_federation` なら上。`user_oauth` なら動いている `/login` より下 |
 
+- `/login` で保存した API キーがあり、`CI` が未設定なら、表のどのソースよりもそのキーを使います。キーは `/logout` で消します。
 - bare モード、Desktop、クラウドセッションはプロファイルを読みません。選ばれている間は claude.ai コネクタや `/schedule` が使えません。`/status` では `Login method` の代わりに `Profile` 行が出ます。
 
 ### キーを作らない Console サインイン（v2.1.242 以降）
@@ -186,7 +187,7 @@ docs の優先順位の手順 1 は 3 変数だけを挙げます。env-vars は
 - `forceLoginGatewayUrl` は、管理ソースが無いマシンでは user 設定からも読みます（v2.1.295 以降）。HKCU と server-managed の値は無視します。
 - gateway サインインには `forceLoginOrgUUID` は効かず、IdP 側で絞ります。gateway が配る設定に両キーを入れません。
 - 空の配列や型の違う `forceLoginOrgUUID` は「どの組織もログイン不可」になります。
-- `forceRemoteSettingsRefresh` と併用すると、別組織のログインが残るセッションは起動しません（2.1.354 から）。`claude auth logout` の後に `claude auth login` を実行します。
+- `forceRemoteSettingsRefresh` と併用すると、別組織のログインが残るセッションは起動しないことがあります（2.1.354 から）。`claude auth logout` の後に `claude auth login` を実行します。
 
 <div class="src">
   出典: [authentication#restrict-login-to-your-organization](https://code.claude.com/docs/en/authentication#restrict-login-to-your-organization) · [settings-reference#forceloginmethod](https://code.claude.com/docs/en/settings-reference#forceloginmethod) · [#forceloginorguuid](https://code.claude.com/docs/en/settings-reference#forceloginorguuid) · [managed-settings#which-managed-source-supplies-login-keys](https://code.claude.com/docs/en/managed-settings#which-managed-source-supplies-login-keys) · changelog 2.1.354
@@ -210,7 +211,7 @@ Enterprise Admin Console は、自社のクラウドプロバイダや gateway �
 
 - どちらも HKCU と server-managed settings では無視されます。
 - Console だけではサインインを強制できません。`forceLoginOrgUUID`・`enforceAnthropicSignIn: true`・`requiredMinimumVersion: "2.1.336"` を書いた小さな managed ファイルを配ります。未サインインの起動は `This computer's managed settings require a sign-in to Anthropic` で止まります。
-- `enforceAnthropicSignIn` は、クラウドプロバイダや gateway で動く Claude Desktop も止めます。
+- `enforceAnthropicSignIn` は、クラウドプロバイダや gateway で動く Claude Desktop も止めます。`requiredMinimumVersion` も、Desktop が持つ専用の Claude Code が下限より古い間は Desktop のセッションを止めます。自社のプロバイダで Desktop を使うマシンには、どちらも設定しません。
 
 <div class="src">
   出典: [settings-reference#allowedadminconsoleorguuids](https://code.claude.com/docs/en/settings-reference#allowedadminconsoleorguuids) · [#enforceanthropicsignin](https://code.claude.com/docs/en/settings-reference#enforceanthropicsignin) · [Enterprise Admin Console](https://claude.com/docs/third-party/claude-desktop/admin-console-claude-code) · changelog 2.1.336

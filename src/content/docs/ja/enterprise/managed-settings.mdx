@@ -86,7 +86,9 @@ changelog だけに載る managed キーもあります。
 
 - `sandbox.network.allowManagedDomainsOnly`・`sandbox.filesystem.allowManagedReadPathsOnly`: どこかが `true` ならロックが入り、ロック中は対象の許可リストを全 admin ソースで結合します。
 - `allowManagedMcpServersOnly`: どこかが `true` ならロック。`allowedMcpServers` はそれを設定した最上位のソースから取ります（v2.1.273 以降）。
-- `deniedMcpServers`・`disableClaudeAiConnectors`（どちらも v2.1.273 以降）・`disableDirectMcpSkills`・`allowAllClaudeAiMcps`: どこかの指定が効きます。
+- `deniedMcpServers`・`disableClaudeAiConnectors`（どちらも v2.1.273 以降）・`allowAllClaudeAiMcps`: どこかの指定が効きます。
+- `disableDirectMcpSkills`: どこかの `true` で無効になります。有効にする `false` は、使っている最上位の admin ソースに置きます。
+- `allowedProviders`（v2.1.285 以降）: マシン側と server-managed の両方がリストを設定すると、両方に載るプロバイダだけを使えます（[認証](/claude-code-deep-dive/ja/enterprise/auth/#ch57-allowed-providers)）。
 - `sandbox.bwrapPath`・`sandbox.socatPath`・`sandbox.ripgrep`・`sandbox.filesystem.disabled`・`sandbox.network.strictAllowlist`
 - `useAutoModeDuringPlan`・`syncClaudeAiSkills`・`syncClaudeAiPlugins`・`enableArtifact`: どこかの `false` で無効。`maxEffortLevel`: 最も低い上限。
 - `attribution` のトレーラー無効化、`forceRemoteSettingsRefresh`。
@@ -131,7 +133,7 @@ HKCU は走査に含めません。
 読むのは plist・HKLM・managed ファイルだけで、選ばれたソースにあるときだけ実行します。server-managed がポリシーを届けている間は動きません。
 
 - 引数なしで実行し、環境に `CLAUDE_CODE_VERSION` を入れます。標準出力の JSON（上限 1 MiB）の `managedSettings` キーを読みます。user 設定と `--settings` の環境変数は渡しません（2.1.323 から）。
-- `managedSettings` を出力すると、それがその実行で **唯一** の managed ソースになります（無いと helper の分は空で、他のソースが通常どおり効きます。エラーは出ません）。MDM・ファイル・HKCU を無視し、全ソースから読むキーもこの出力だけから読みます。例外は `forceRemoteSettingsRefresh`・`enforceAnthropicSignIn`・`inferenceIdpOidc` で、MDM かファイルからも読みます。parent settings も合成しません。
+- `managedSettings` を出力すると、それがその実行で **唯一** の managed ソースになります（無いと helper の分は空で、他のソースが通常どおり効きます。エラーは出ません）。MDM・ファイル・HKCU を無視し、全ソースから読むキーもこの出力だけから読みます。例外は `forceRemoteSettingsRefresh`（どの admin ソースからも読む）と、MDM かファイルから読む `enforceAnthropicSignIn`・`inferenceIdpOidc` などです。parent settings も合成しません。
 - **起動時の失敗は起動拒否**: 非ゼロ終了、タイムアウト、stdout か stderr の 1 MiB 超、単一 JSON オブジェクトでない、修復できないスキーマ違反など。対話・`-p`・SDK すべてが対象です。障害対策は helper 自身のキャッシュで行い、`0` で終えます。
 - バックグラウンド更新の失敗では直前のポリシーを保ち、`/status` に理由を出します。
 - `policyHelper` の値自体が不正なら、値を捨てて helper なしで起動します。
@@ -155,19 +157,20 @@ HKCU は走査に含めません。
 
 落とした項目は起動時のダイアログ、`-p` の stderr、`claude doctor` に出ます。選ばれた経路は `/status` の `Setting sources`・`Skipped sources`・`Partly applied sources`（v2.1.336 以降）で見ます（[診断](/claude-code-deep-dive/ja/settings/diagnostics/#ch27-status)）。
 
-| キー                                                                                                                     | 値全体が不正なとき                                                                              |
-| ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `allowedMcpServers`・`allowedHttpHookUrls`・`httpHookAllowedEnvVars`・`allowedChannelPlugins`・`strictKnownMarketplaces` | 空の許可リストとして強制                                                                        |
-| `allowedProviders`                                                                                                       | 空リスト。全プロバイダを拒否し、起動しない                                                      |
-| `availableModels`                                                                                                        | 空リスト。Default モデルだけ                                                                    |
-| `forceLoginOrgUUID`                                                                                                      | どの組織もログイン不可                                                                          |
-| `allowedAdminConsoleOrgUUIDs`                                                                                            | 空リスト。どの Console 組織も受け入れない                                                       |
-| `gatewayInternalNetworks`                                                                                                | `/login` が新しい gateway サインインを拒否                                                      |
-| `sandbox`                                                                                                                | 項目ごとに処理。不正な真偽値は最も厳しい値、不正な拒否リストは許可リストを保留（v2.1.283 以降） |
-| `enabledPlugins`                                                                                                         | 不正な項目だけを捨てる                                                                          |
-| `crossSessionInbound`・`availableModelsMatch`・`strictPluginOnlyCustomization`                                           | `refuse`・`exact`・`true`                                                                       |
-| `deniedMcpServers`・`deniedModels`・`blockedMarketplaces`                                                                | 警告して捨てる（全部を拒否しないため）                                                          |
-| `requiredMinimumVersion`・`requiredMaximumVersion`                                                                       | 捨てる（fail open）                                                                             |
+| キー                                                                           | 値全体が不正なとき                                                                                                              |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `allowedMcpServers`・`allowedChannelPlugins`・`strictKnownMarketplaces`        | 空の許可リストとして強制                                                                                                        |
+| `allowedHttpHookUrls`・`httpHookAllowedEnvVars`                                | managed のリストを空として強制。user・project・local の項目は引き続き効く                                                       |
+| `allowedProviders`                                                             | 空リスト。全プロバイダを拒否し、起動しない                                                                                      |
+| `availableModels`                                                              | 空リスト。Default モデルだけ                                                                                                    |
+| `forceLoginOrgUUID`                                                            | どの組織もログイン不可                                                                                                          |
+| `allowedAdminConsoleOrgUUIDs`                                                  | 空リスト。どの Enterprise Admin Console 組織も受け入れない                                                                      |
+| `gatewayInternalNetworks`                                                      | `/login` が新しい gateway サインインを拒否                                                                                      |
+| `sandbox`                                                                      | 項目ごとに処理。不正な真偽値は最も厳しい値（`failIfUnavailable` は捨てる）、不正な拒否リストは許可リストを保留（v2.1.283 以降） |
+| `enabledPlugins`                                                               | 警告して捨てる。一部の項目だけが不正なら、その項目だけを捨てる                                                                  |
+| `crossSessionInbound`・`availableModelsMatch`・`strictPluginOnlyCustomization` | `refuse`・`exact`・`true`                                                                                                       |
+| `deniedMcpServers`・`deniedModels`・`blockedMarketplaces`                      | 警告して捨てる（全部を拒否しないため）                                                                                          |
+| `requiredMinimumVersion`・`requiredMaximumVersion`                             | 捨てる（fail open）                                                                                                             |
 
 <div class="src">
   出典: [managed-settings#find-entries-claude-code-dropped](https://code.claude.com/docs/en/managed-settings#find-entries-claude-code-dropped) · [#keys-that-fail-closed](https://code.claude.com/docs/en/managed-settings#keys-that-fail-closed) · [#check-that-a-policy-is-in-force](https://code.claude.com/docs/en/managed-settings#check-that-a-policy-is-in-force)
@@ -183,7 +186,7 @@ HKCU は走査に含めません。
 - シェルで `CLAUDE_CODE_USE_*` か既定以外の `ANTHROPIC_BASE_URL` を export していると取得を飛ばします。server-managed の `env` でも endpoint-managed の `env` でも戻せません。export を消すか、user 設定の `env` で `""` にします。
 - 未対応: `managed-mcp.json`、`policyHelper`、`wslInheritsWindowsSettings`。クラウドプロバイダでは Claude apps gateway が同等の配布を担います。
 
-* 起動時に取得し、以後 1 時間ごとに確認します。キャッシュが無い初回起動では最大 5 秒待ちます。
+* 起動時に取得し、以後 1 時間ごとに確認します。起動時にサインインした場合（初回起動や `/logout` の後）は、最大 5 秒待ちます。キャッシュが無く、取得が終わる前にセッションが始まると、届くまで server-managed の制限は効きません。
 * キャッシュは、最後に取得に成功してから 24 時間で失効します。Team・Enterprise の保存済み claude.ai ログインでは、取得できず有効なキャッシュも無いと、多くの場合セッションを始められません。他の資格情報では、警告して server-managed なしで続けます。
 * 2 回目以降はキャッシュを即座に適用します。ただし `modelPricing` と `managedMcpServers`（最大 30 秒待つ）は、サーバーの確認まで保留します。
 * キャッシュの `env` のうち、プロキシと TLS（`HTTPS_PROXY`・`NODE_EXTRA_CA_CERTS`・`CLAUDE_CODE_CLIENT_CERT`・`CLAUDE_CODE_CLIENT_KEY`）、接続先とプロバイダ選択、資格情報、`CLAUDE_CONFIG_DIR`、プロファイルと OS ディレクトリの変数は確認まで保留します。`api.anthropic.com` に届くためのプロキシは endpoint-managed・シェル・user 設定の `HTTPS_PROXY` で渡します。`ALL_PROXY` だけでは使いません（2.1.323 から）。
@@ -192,7 +195,7 @@ HKCU は走査に含めません。
 
 ### グループ別の設定と Managed Settings API
 
-- Enterprise プランは、設定をグループ別に切り替えられます。各メンバーに効くのは 1 つだけで、属するグループのうち順位が最も高い設定です。どのグループにも属さないメンバーには "Everyone else" の設定が効きます。
+- Enterprise プランは、設定をグループ別に切り替えられます。各メンバーに効くのは 1 つだけで、属するグループのうち順位が最も高い設定です。設定のあるグループに属さないメンバーには、"Everyone else" の設定（あれば）が効きます。
 - Team プランと、HIPAA を有効にした組織では使えません。
 - Managed Settings API <Badge text="Beta" variant="note" size="small" class="badge beta" /> で設定を読み書きできます。必要な Admin API キーを作れるのは Primary Owner だけです。更新は設定全体を置き換えます。
 
@@ -218,13 +221,13 @@ API キー、`CLAUDE_CODE_OAUTH_TOKEN`、gateway のサインインでは、危�
 | 承認不要   | `claudeMd`（v2.1.260 以降）、プライバシー系 4 変数の真の値、`OTEL_LOG_MANAGED_SETTINGS`                                                                                                                                                                                                                                                                                 |
 
 - 承認の記憶は、claude.ai ログインとキーなしの Console サインインなら組織ごと、gateway なら gateway ごと（TLS 証明書が変わると再確認）、その他は配布内容ごと（`/logout` で消える）です。
-- `-p`・SDK・VS Code のチャットパネル・Code タブでは、その実行だけに適用し、多くの場合キャッシュしません。
+- `-p`・SDK・VS Code のチャットパネル・Code タブはダイアログを出せません。gateway が配った設定と、上の `forceLoginOrgUUID`・`allowedAdminConsoleOrgUUIDs` の条件を満たす組織の設定は、多くの場合、承認なしでその実行だけに適用します。承認済みとは記録せず、多くの場合キャッシュもしません。
 
 ### `"forceRemoteSettingsRefresh": true`
 
-- 起動時に新しい取得が終わるまで待ち、失敗したら終了します。キャッシュにも残るので、以後の起動も同じ動きになります。
+- 起動時に新しい取得が終わるまで待ち、失敗したら終了します。キャッシュにも残るので、以後の起動も同じ動きになります。server-managed を取得しないセッション（クラウドプロバイダなど）は、待たずに起動します。
 - どの admin ソースに書いても有効です。MDM やファイルに置けば、初回起動から fail-closed にできます。
-- `claude auth` サブコマンドは例外です。gateway にサインインしたクライアントは、この設定が無くても取得を待ち、失敗すると終了します。gateway が `401` を返した場合だけはサインアウト状態で開き、`Cloud gateway session expired — run /login to reconnect.` と表示します。
+- `claude auth` サブコマンドは例外です。gateway にサインインしたクライアントは、この設定が無くても取得を待ち、失敗すると終了します。この設定が無い対話起動で gateway が `401` を返した場合だけは、サインアウト状態で開き、`Cloud gateway session expired — run /login to reconnect.` と表示します。
 
 ### セキュリティモデル
 
