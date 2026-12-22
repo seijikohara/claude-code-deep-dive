@@ -91,12 +91,12 @@ sidebar:
 
 - 2.1.299: MCP の allow ルールとエージェントの `tools:` は、サーバー名全体で書く（`mcp__<server>__*`）
 - 2.1.305: `allowedMcpServers` は、`env` だけで `${VAR}` を使う managed の stdio サーバーを絞らない。止めるなら `deniedMcpServers`
-- 2.1.316: Team・Enterprise のサーバー管理設定は承認なしで適用される（[管理設定](/claude-code-deep-dive/ja/enterprise/managed-settings/)）
+- 2.1.316: `/login` か `claude auth login` で保存した Team・Enterprise のログインで `api.anthropic.com` から取得したサーバー管理設定は、承認なしで適用される。`forceLoginOrgUUID` などが別の組織を指す場合と、API キーや Claude apps gateway を使う場合は、承認ダイアログが出る（[管理設定](/claude-code-deep-dive/ja/enterprise/managed-settings/)）
 - 2.1.321: `~/.claude/plugins` 内の作業では、そこの `.claude/skills` を読まない
 - 2.1.321: 保存済みの Fable 5.1 は `fable`（5.2）に移る。Team・Enterprise は組織の許可後。戻すなら `/model claude-fable-5-1`
 - 2.1.311: Bedrock・Mantle・Vertex・Foundry はモデル設定を署名付きファイルから読む。止めるなら `CLAUDE_CODE_MODEL_CATALOG=off`
 
 <div class="src">
   出典: [changelog](https://code.claude.com/docs/en/changelog) 2.1.292, 2.1.299, 2.1.300, 2.1.302, 2.1.305, 2.1.309, 2.1.311, 2.1.316, 2.1.317, 2.1.319, 2.1.321 ·
-  [env-vars#variables](https://code.claude.com/docs/en/env-vars#variables)
+  [env-vars#variables](https://code.claude.com/docs/en/env-vars#variables) · [server-managed-settings#security-approval-dialogs](https://code.claude.com/docs/en/server-managed-settings#security-approval-dialogs)
 </div>
