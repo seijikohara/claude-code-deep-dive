@@ -126,18 +126,18 @@ $ cd mono/pkg && claude -p "/context all"
 
 | CLAUDE.md の書き方                                   | 結果                                                           |
 | ---------------------------------------------------- | -------------------------------------------------------------- |
-| `See @README for project overview`                   | README を取り込む。どこに書いてもよい                          |
+| `See @README.md for project overview`                | README を取り込む。どこに書いてもよい                          |
 | `- git workflow @docs/git-instructions.md`           | 相対パスは、取り込む側のファイルを基準に解決する               |
 | `- @~/.claude/my-project-instructions.md`            | ホームからも取り込める。絶対パスも可                           |
 | `- API conventions @Design\ Docs/api-conventions.md` | 空白はバックスラッシュで逃がす。無いと最初の空白でパスが終わる |
 | 引用符で囲んだパス                                   | 取り込まない（バックスラッシュの有無を問わない）               |
-| `` `@README` ``（コードスパン）                      | 取り込まない。フェンスのコードブロック内も同じ                 |
+| `` `@README.md` ``（コードスパン）                   | 取り込まない。フェンスのコードブロック内も同じ                 |
 
 - 取り込んだファイルからさらに取り込めます。深さは最大 4 ホップです。
 - Windows のパスは `@C:/Users/me/docs/api-conventions.md` のようにスラッシュで書きます。バックスラッシュで区切ると読まれません。
 - 取り込み先は取り込む側と一緒に読まれます。整理には役立ちますが、コンテキストは減りません。
 
-* **外部インポート**: プロジェクトのメモリファイルから作業ディレクトリの外を指す import は、プロジェクトごとに初回だけ承認ダイアログが出ます。拒否すると無効のままで、ダイアログも再表示されません。
+* **外部インポート**: プロジェクトのメモリファイルから作業ディレクトリの外を指す import は、対話ターミナルのセッションで、プロジェクトごとに初回だけ承認ダイアログが出ます。拒否すると無効のままで、ダイアログも再表示されません。
 * `~/.claude/CLAUDE.md`・`~/.claude/rules/` などユーザースコープの import は、ダイアログなしで読みます（Cowork セッションでは作業ディレクトリ外を飛ばす）。
 * `CLAUDE.local.md` は作った worktree にしか無いため、worktree 間で共有する個人指示はホームのファイルを import します。
 
@@ -207,7 +207,7 @@ paths:
 
 * **ユーザー rule**: `~/.claude/rules/` は全プロジェクトに効き、プロジェクトの rule より先に読みます。どちらも上書きはしないため、矛盾すると Claude はどちらにも従いえます。
 * `--setting-sources` から `project` を外すと、プロジェクトの rule は読みません。2.1.211 より前は、オンデマンドの rule だけは読まれていました。
-* **symlink**: 共有の rule を各プロジェクトにリンクできます。循環リンクは検出します。リンク先が作業ディレクトリの外なら外部インポートと同じ扱いで、承認後も `paths` の無い rule だけを読みます。承認なしで共有するなら `~/.claude/rules/` に置きます。
+* **symlink**: 共有の rule を各プロジェクトにリンクできます。リンク先が作業ディレクトリの外なら外部インポートと同じ扱いで、承認後も `paths` の無い rule だけを読みます。承認なしで共有するなら `~/.claude/rules/` に置きます。
 * UNC 共有 `\\server\share` や `/net`・`/Network` 配下を指す CLAUDE.md・rules の symlink はたどりません。`\\wsl$` はネットワークパスに含めません。
 
 ```bash
@@ -291,7 +291,6 @@ $ cd mono/pkg && claude -p "Use the Read tool on src/a.ts, then reply with only 
 
 |                                            | `CLAUDE.md`  | 設定経由で読む `AGENTS.md`                 |
 | ------------------------------------------ | ------------ | ------------------------------------------ |
-
 | `--add-dir` と追加ディレクトリ用の環境変数 | 読む         | 読まない                                   |
 | 作業ディレクトリ外への `@path`             | 承認を求める | 承認済みのときだけ、確認なしで読む         |
 
@@ -343,7 +342,7 @@ AGENTS.md を直接読めるセッションでは、以前の回避策を次の�
 
 | ディレクトリの追加方法              | CLAUDE.md・rules           | Skill    |
 | ----------------------------------- | -------------------------- | -------- |
-| `permissions.additionalDirectories` | 読まない                   | 読まない |
+| `permissions.additionalDirectories` | 読まない                   | `.claude/settings.local.json` に書き、そのディレクトリとプロジェクトを信頼したときだけ読む（2.1.349 以降） |
 | `--add-dir`・`/add-dir`             | 下の環境変数があるときだけ | 読む     |
 
 ```text title="実測 2.1.321" frame="terminal"
@@ -375,7 +374,7 @@ $ CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1 \
 - 除外リストは静的です。対象を日ごとに変えるなら、そのパッケージで起動します（[大規模リポジトリ](/claude-code-deep-dive/ja/guide/large-codebases/)）。
 
 <div class="src">
-  出典: [memory#load-from-additional-directories](https://code.claude.com/docs/en/memory#load-from-additional-directories) · [#exclude-specific-claude-md-files](https://code.claude.com/docs/en/memory#exclude-specific-claude-md-files) · [large-codebases](https://code.claude.com/docs/en/large-codebases#grant-access-across-packages-or-repositories) · [#exclude-irrelevant-claude-md-files](https://code.claude.com/docs/en/large-codebases#exclude-irrelevant-claude-md-files) · 実機確認 2.1.321
+  出典: [memory#load-from-additional-directories](https://code.claude.com/docs/en/memory#load-from-additional-directories) · [#exclude-specific-claude-md-files](https://code.claude.com/docs/en/memory#exclude-specific-claude-md-files) · [permissions#additional-directories-grant-file-access-not-configuration](https://code.claude.com/docs/en/permissions#additional-directories-grant-file-access-not-configuration) · [large-codebases](https://code.claude.com/docs/en/large-codebases#grant-access-across-packages-or-repositories) · [#exclude-irrelevant-claude-md-files](https://code.claude.com/docs/en/large-codebases#exclude-irrelevant-claude-md-files) · 実機確認 2.1.321
 </div>
 
 <span id="ch09-managed" />
@@ -451,7 +450,7 @@ Claude は作業しながら 4 種類のメモを残し、種類を frontmatter 
 - メイン会話の auto memory は、fork 以外のサブエージェントに渡りません（自前のメモリは `memory` フィールド、[サブエージェント](/claude-code-deep-dive/ja/parallel/subagents/)）。
 
 <div class="src">
-  出典: [memory#auto-memory](https://code.claude.com/docs/en/memory#auto-memory) · [#storage-location](https://code.claude.com/docs/en/memory#storage-location) · [#how-it-works](https://code.claude.com/docs/en/memory#how-it-works) · [errors#memory-index-is-over-its-read-limit](https://code.claude.com/docs/en/errors#memory-index-is-over-its-read-limit) · [changelog 2.1.210, 2.1.345, 2.1.348, 2.1.354](https://code.claude.com/docs/en/changelog)
+  出典: [memory#auto-memory](https://code.claude.com/docs/en/memory#auto-memory) · [#storage-location](https://code.claude.com/docs/en/memory#storage-location) · [#how-it-works](https://code.claude.com/docs/en/memory#how-it-works) · [sub-agents#what-loads-at-startup](https://code.claude.com/docs/en/sub-agents#what-loads-at-startup) · [errors#memory-index-is-over-its-read-limit](https://code.claude.com/docs/en/errors#memory-index-is-over-its-read-limit) · [changelog 2.1.210, 2.1.345, 2.1.348, 2.1.354](https://code.claude.com/docs/en/changelog)
 </div>
 
 <span id="ch09-memory-command" />
