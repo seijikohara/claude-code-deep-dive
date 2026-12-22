@@ -19,7 +19,7 @@ import { Badge, Steps } from "@astrojs/starlight/components";
 - 見つかったが選ばれなかった managed ソースは `Skipped sources` 行に出ます（2.1.242 以降）。
 - 一部だけ適用した managed ソースは `Partly applied sources` 行に出ます（2.1.336 以降）。
 - `Session kind` 行は `interactive` か、背景セッションでは `background job · attached` か `background job · unattended` です。
-- `Organization policy` 行は、組織ポリシーを読めたかと、その結果を待っている機能（WebFetch など）を示します。`Organization configuration` 行の `HIPAA` は、WebFetch などを止める組織の構成です。
+- `Organization policy` 行は、組織ポリシーを読めなかったときに出て、その理由と、読み込みを待っている機能（WebFetch など）を示します。`Organization configuration` 行の `HIPAA` は、WebFetch などを止める組織の構成です。
 
 `/status` は、次の問題も一覧で示します（changelog）。
 
@@ -39,11 +39,11 @@ import { Badge, Steps } from "@astrojs/starlight/components";
 | `(helper)`                                  | `policyHelper` の出力                            |
 
 :::caution[注意]
-`Setting sources` は読んだファイルを示すだけで、各キーをどのファイルが決めたかは示しません。project や managed が `model` を決めた場合は、起動時のヘッダーがそのファイルを示します。
+`Setting sources` は読んだファイルを示すだけで、各キーをどのファイルが決めたかは示しません。project や managed が `model` を決めた場合は、起動時のヘッダーにその旨が出ます（2.1.117 以降、changelog）。
 :::
 
 <div class="src">
-  出典: [settings#confirm-what-loaded](https://code.claude.com/docs/en/settings#confirm-what-loaded) · [managed-settings#read-the-source-in-/status](https://code.claude.com/docs/en/managed-settings#read-the-source-in-%2Fstatus) · [commands](https://code.claude.com/docs/en/commands)（`/status`）· [tools-reference#webfetch-availability](https://code.claude.com/docs/en/tools-reference#webfetch-availability) · [changelog 2.1.326〜2.1.329, 2.1.354](https://code.claude.com/docs/en/changelog)
+  出典: [settings#confirm-what-loaded](https://code.claude.com/docs/en/settings#confirm-what-loaded) · [managed-settings#read-the-source-in-/status](https://code.claude.com/docs/en/managed-settings#read-the-source-in-%2Fstatus) · [commands](https://code.claude.com/docs/en/commands)（`/status`）· [tools-reference#webfetch-availability](https://code.claude.com/docs/en/tools-reference#webfetch-availability) · [changelog 2.1.117, 2.1.326〜2.1.329, 2.1.354](https://code.claude.com/docs/en/changelog)
 </div>
 
 <span id="ch27-doctor" />
@@ -172,7 +172,7 @@ $ claude -p --setting-sources project \
 ### `--safe-mode`（`CLAUDE_CODE_SAFE_MODE=1`）
 
 - 読み込まないもの: CLAUDE.md、Skill、プラグイン、フック、MCP サーバー、カスタムコマンドとエージェント、出力スタイル、workflow、カスタムテーマ、キーバインド、ステータスラインとファイル候補のコマンド、LSP サーバー、auto memory。
-- 認証、モデル選択、組み込みツール、権限は通常どおり動きます。managed のうち、ポリシー、ステータスラインとファイル候補のコマンド、フックは残ります。強制有効化したプラグインのフックと、組織の mod も残ります（2.1.326 以降）。managed の Skill・CLAUDE.md・MCP と、強制有効化したプラグインの Skill・エージェント・コマンド・MCP は止まります。
+- 認証、モデル選択、組み込みツール、権限は通常どおり動きます。managed のうち、ポリシー、ステータスラインとファイル候補のコマンド、フック（command・http・prompt・agent 型）は残ります。強制有効化したプラグインのフックと、組織の mod も残ります（2.1.326 以降）。managed の Skill・CLAUDE.md・MCP と、強制有効化したプラグインの Skill・エージェント・コマンド・MCP は止まります。
 - 問題が消えたら、止めたもののどれかが原因です。
 
 ### `--bare`（`CLAUDE_CODE_SIMPLE=1`）
@@ -188,7 +188,7 @@ CLAUDE_CONFIG_DIR=~/claude-clean/config \
 ```
 
 - 初回セットアップ画面が出れば、空の設定ディレクトリが効いています。managed settings と claude.ai のコネクタは残ります。
-- **問題が消えた**: 原因は user か project の設定です。`~/.claude.json` と `~/.claude` のファイルを 1 つずつ `~/claude-clean/config` にコピーして探します。再発しなければ、プロジェクトのディレクトリで `--setting-sources user` を外して起動します。
+- **問題が消えた**: 原因は user か project の設定です。`~/.claude.json` と `~/.claude` のファイルを 1 つずつ `~/claude-clean/config` にコピーして探します。再発しなければ、プロジェクトのディレクトリで、`CLAUDE_CONFIG_DIR` を付けたまま `--setting-sources user` を外して起動します。
 - **問題が残った**: `/status` で managed を確かめ、シェルの環境変数を確かめます。
 
 ### よくある取り違え
