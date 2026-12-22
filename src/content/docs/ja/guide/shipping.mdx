@@ -42,7 +42,7 @@ claude.dev のブログ記事（2026-11-24）は、記事の内容から 1 つ�
 対象の指定とオプションは [`/code-review`: セッション内のレビュー](/claude-code-deep-dive/ja/automation/code-review/#ch47-local) にあります。仕様と照らすレビューは [仕様と照らしてレビューさせる](/claude-code-deep-dive/ja/guide/verification/#gd2-spec) で扱います。
 
 <div class="src">
-  出典: [claude.dev「A practical guide to shipping with Claude Code」](https://claude.dev/blog/the-work-after-you-open-a-pr/)（2026-11-24） · 裏付け: [code-review-local#choose-what-to-review](https://code.claude.com/docs/en/code-review-local#choose-what-to-review) · [#what-the-review-reads-and-edits](https://code.claude.com/docs/en/code-review-local#what-the-review-reads-and-edits) · [#tune-effort-and-arguments](https://code.claude.com/docs/en/code-review-local#tune-effort-and-arguments) · [#escalate-to-ultrareview](https://code.claude.com/docs/en/code-review-local#escalate-to-ultrareview)
+  出典: [claude.dev「A practical guide to shipping with Claude Code」](https://claude.dev/blog/the-work-after-you-open-a-pr/)（2026-11-24） · 裏付け: [code-review-local#choose-what-to-review](https://code.claude.com/docs/en/code-review-local#choose-what-to-review) · [#what-the-review-reads-and-edits](https://code.claude.com/docs/en/code-review-local#what-the-review-reads-and-edits) · [#tune-effort-and-arguments](https://code.claude.com/docs/en/code-review-local#tune-effort-and-arguments) · [#measure-reviews-with-%2Feval-builder](https://code.claude.com/docs/en/code-review-local#measure-reviews-with-%2Feval-builder) · [#escalate-to-ultrareview](https://code.claude.com/docs/en/code-review-local#escalate-to-ultrareview)
 </div>
 
 <span id="gd-ship-ship" />
@@ -66,7 +66,7 @@ claude.dev のブログ記事（2026-11-24）は、記事の内容から 1 つ�
 - ファイルの中身に秘密情報がないかを自分で確かめます。`/ship` が調べるのはファイル名だけです。
 - Claude と書いた変更なら、同じセッションで実行します。Claude は会話からコミットメッセージを書きます。PR を見られる人は、そのメッセージも読めます。
 - 公開リポジトリでは、先に自分でコミットします。`/ship` は公開リポジトリで変更をコミットしません。
-- `CLAUDE.md`・GitHub Actions のワークフロー・`.gitignore` のような、規則や実行を決めるファイルは自分でコミットします。`/ship` はコミットから外します。
+- `CLAUDE.md`・GitHub Actions のワークフロー・`.gitignore` のような、規則や実行を決めるファイルは自分でコミットします。`/ship` は、該当するファイルを含む変更をコミットしません。
 
 見守りの間は、次の条件を守ります。
 
@@ -177,7 +177,7 @@ From now on, don't push code changes or reply to reviewers without asking me fir
 規則の効果は `/eval-builder` <Badge text="Beta" variant="note" size="small" class="badge beta" /> で測れます。過去の PR に `/code-review` をかけ、後で直したバグを見つけられたかを調べます。公式ドキュメントは、ルートの `REVIEW.md` を変えるとき、マージの前に効果を確かめる用途を挙げています。
 
 <div class="src">
-  出典: [claude.dev「A practical guide to shipping with Claude Code」](https://claude.dev/blog/the-work-after-you-open-a-pr/)（2026-11-24。`REVIEW.md` の例は抜粋） · [claude.dev「Rethinking Claude Code best practices」](https://claude.dev/blog/rethinking-claude-code-best-practices/)（2026-12-16） · 裏付け: [code-review-customize#use-review-md-for-review-only-rules](https://code.claude.com/docs/en/code-review-customize#use-review-md-for-review-only-rules) · [#which-branch-review-md-is-read-from](https://code.claude.com/docs/en/code-review-customize#which-branch-review-md-is-read-from) · [code-review-local#what-the-review-reads-and-edits](https://code.claude.com/docs/en/code-review-local#what-the-review-reads-and-edits) · [eval-builder#when-to-use-%2Feval-builder](https://code.claude.com/docs/en/eval-builder#when-to-use-%2Feval-builder)
+  出典: [claude.dev「A practical guide to shipping with Claude Code」](https://claude.dev/blog/the-work-after-you-open-a-pr/)（2026-11-24。`REVIEW.md` の例は抜粋） · [claude.dev「Rethinking Claude Code best practices」](https://claude.dev/blog/rethinking-claude-code-best-practices/)（2026-12-16） · 裏付け: [memory#when-to-add-to-claude-md](https://code.claude.com/docs/en/memory#when-to-add-to-claude-md) · [code-review-customize#use-review-md-for-review-only-rules](https://code.claude.com/docs/en/code-review-customize#use-review-md-for-review-only-rules) · [#which-branch-review-md-is-read-from](https://code.claude.com/docs/en/code-review-customize#which-branch-review-md-is-read-from) · [code-review-local#what-the-review-reads-and-edits](https://code.claude.com/docs/en/code-review-local#what-the-review-reads-and-edits) · [eval-builder#when-to-use-%2Feval-builder](https://code.claude.com/docs/en/eval-builder#when-to-use-%2Feval-builder)
 </div>
 
 <span id="gd-ship-policy" />

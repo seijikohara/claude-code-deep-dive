@@ -62,7 +62,7 @@ claude.dev のブログ記事（2026-12-16）は、以前のモデルのため�
 不要になった助言の一覧と、出典どうしの食い違いは [やめてよい習慣](/claude-code-deep-dive/ja/guide/stop-doing/) にあります。
 
 <div class="src">
-  出典: [claude.dev「Rethinking Claude Code best practices」](https://claude.dev/blog/rethinking-claude-code-best-practices/)（2026-12-16） · 裏付け: [best-practices#what-you-can-stop-doing](https://code.claude.com/docs/en/best-practices#what-you-can-stop-doing) · [memory#audit-your-instruction-files](https://code.claude.com/docs/en/memory#audit-your-instruction-files) · [#write-effective-instructions](https://code.claude.com/docs/en/memory#write-effective-instructions) · [Claude Developer Platform「Prompting Claude Fable 5.2」](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2#review-instructions-written-for-earlier-models)（日付の記載なし、2026-12-22 取得）
+  出典: [claude.dev「Rethinking Claude Code best practices」](https://claude.dev/blog/rethinking-claude-code-best-practices/)（2026-12-16） · 裏付け: [best-practices#what-you-can-stop-doing](https://code.claude.com/docs/en/best-practices#what-you-can-stop-doing) · [memory#audit-your-instruction-files](https://code.claude.com/docs/en/memory#audit-your-instruction-files) · [#write-effective-instructions](https://code.claude.com/docs/en/memory#write-effective-instructions) · [Claude Developer Platform「Prompting Claude Fable 5.2」](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2#review-prompts-and-harnesses-designed-for-earlier-models)（日付の記載なし、2026-12-22 取得）
 </div>
 
 <span id="gd1-prompt" />
@@ -136,7 +136,7 @@ I want to add rate limiting to the public API but haven't thought it through yet
 - `/doctor` は、コードから導ける内容の削除を提案します。ディレクトリ構成・依存の一覧・アーキテクチャ概要を削り、落とし穴・理由・ツールの既定と違う規約は残します。
 - memory ページは、足す時期の目安として、Claude が同じ誤りを 2 回した、レビューで見つかった、前のセッションと同じ訂正をまた書いた、新しいメンバーにも必要、の 4 つを挙げています。
 - 個人の好みは `CLAUDE.local.md` に書き、`.gitignore` に加えます。
-- リポジトリに `AGENTS.md` だけがあるなら、Claude は `AGENTS.md` を読みます。`CLAUDE.md` か `CLAUDE.local.md` を足すと読まなくなります。両方を読ませるには、足したファイルに `@AGENTS.md` と書いて取り込みます。
+- リポジトリに `AGENTS.md` だけがあるなら、Claude は `AGENTS.md` を読みます（v2.1.277 以降）。`CLAUDE.md` か `CLAUDE.local.md` を足すと読まなくなります。両方を読ませるには、足したファイルに `@AGENTS.md` と書いて取り込みます。
 - 読み込まれたかは、Remote Control を切った新しいセッションで `/context all` を実行し、**Memory files** の一覧で確かめます。
 - 書いてあるのに守られない行に IMPORTANT を足しても、たいてい直らないとしています。ファイルが長くなって埋もれているか、例外のない規則でフックに置くべきかのどちらかです。
 

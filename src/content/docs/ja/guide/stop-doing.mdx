@@ -89,15 +89,15 @@ best-practices ページは、「続けて」「終わるまでループして�
 :::danger[食い違い]
 **claude.dev のブログ記事（2026-09-22）**: Opus 5.5 は長いタスクの途中で、報告のために止まることがあるとしています。入力が要らない手順なら続け、止まるのは自分が必要なときか破壊的な操作の前だけにする、という短い規則を CLAUDE.md に入れるよう勧めています。
 
+**claude.dev のブログ記事（2026-12-08）**: 早く止まる場合の書き方として、避けたい止まり方を名指しし、必要な承認は残す方法を挙げています。
+
 **Claude Developer Platform「Prompting Claude Fable 5.2」**: 複数の手順がある長いタスクでは、作業が終わる前にターンを終えることがあり、`low` と `medium` の effort で起きやすいとしています。止まらずに続けるよう求める文を、システムプロンプトに足す例を示しています。
 
 **best-practices ページ**: 続行を促す指示を、不要になった助言に挙げています。止まったときの手段は `continue`・`/goal`・`Stop` フックです。
 :::
 
-claude.dev の別の記事（2026-12-08）は、早く止まる場合の書き方として、避けたい止まり方を名指しし、必要な承認は残すよう勧めています。
-
 <div class="src">
-  出典: [best-practices#what-you-can-stop-doing](https://code.claude.com/docs/en/best-practices#what-you-can-stop-doing) · [claude.dev「Getting the most out of Opus 5.5 in Claude and Claude Code」](https://claude.dev/blog/getting-the-most-out-of-opus-5-5/)（2026-09-22） · [Claude Developer Platform「Prompting Claude Fable 5.2」](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2#finish-the-whole-task)（日付の記載なし、2026-12-22 取得） · [claude.dev「Unhobbling agent harnesses」](https://claude.dev/blog/unhobbling-agent-harnesses/)（2026-12-08） · 裏付け: [best-practices#give-claude-a-check-to-run](https://code.claude.com/docs/en/best-practices#give-claude-a-check-to-run)
+  出典: [best-practices#what-you-can-stop-doing](https://code.claude.com/docs/en/best-practices#what-you-can-stop-doing) · [claude.dev「Getting the most out of Opus 5.5 in Claude and Claude Code」](https://claude.dev/blog/getting-the-most-out-of-opus-5-5/)（2026-09-22） · [Claude Developer Platform「Prompting Claude Fable 5.2」](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2#finish-the-whole-task)（日付の記載なし、2026-12-22 取得） · [claude.dev「Unhobbling agent harnesses」](https://claude.dev/blog/unhobbling-agent-harnesses/)（2026-12-08） · [best-practices#give-claude-a-check-to-run](https://code.claude.com/docs/en/best-practices#give-claude-a-check-to-run)
 </div>
 
 <span id="gd10-architecture" />
@@ -137,7 +137,7 @@ claude.dev のブログ記事「Unhobbling agent harnesses」（2026-12-08）は
 - 自己確認の指示を外す範囲は、出典によって違います。Claude Developer Platform の「Prompting best practices」は、終える前の自己確認を頼むよう勧め、外すモデルとして Opus 5 だけを挙げています。記事は、Opus 5 以降のモデルを挙げています。
 
 <div class="src">
-  出典: [claude.dev「Unhobbling agent harnesses」](https://claude.dev/blog/unhobbling-agent-harnesses/)（2026-12-08） · 裏付け: [memory#audit-your-instruction-files](https://code.claude.com/docs/en/memory#audit-your-instruction-files) · [skills#work-on-claude-api-projects](https://code.claude.com/docs/en/skills#work-on-claude-api-projects) · [best-practices#what-you-can-stop-doing](https://code.claude.com/docs/en/best-practices#what-you-can-stop-doing) · [#give-claude-a-check-to-run](https://code.claude.com/docs/en/best-practices#give-claude-a-check-to-run) · [Claude Developer Platform「Prompting best practices」](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices)（日付の記載なし、2026-12-22 取得）
+  出典: [claude.dev「Unhobbling agent harnesses」](https://claude.dev/blog/unhobbling-agent-harnesses/)（2026-12-08） · 裏付け: [memory#audit-your-instruction-files](https://code.claude.com/docs/en/memory#audit-your-instruction-files) · [skills#work-on-claude-api-projects](https://code.claude.com/docs/en/skills#work-on-claude-api-projects) · [best-practices#what-you-can-stop-doing](https://code.claude.com/docs/en/best-practices#what-you-can-stop-doing) · [#give-claude-a-check-to-run](https://code.claude.com/docs/en/best-practices#give-claude-a-check-to-run) · [Claude Developer Platform「Prompting Claude Fable 5.2」](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2#review-prompts-and-harnesses-designed-for-earlier-models) · [「Prompting best practices」](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices)（いずれも日付の記載なし、2026-12-22 取得）
 </div>
 
 <span id="gd10-defaults" />

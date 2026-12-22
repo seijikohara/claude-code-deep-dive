@@ -48,7 +48,7 @@ Claude が自分の作業を確かめられるよう、合否が返るチェッ�
 
 ## 投資するテストの種類を選ぶ
 
-公式ドキュメントは、テストファイルをチェックの例に挙げ、テストを頼むときは確かめたい振る舞いを具体的に書くよう勧めています。claude.dev のブログ記事（2026-11-16）は、1 種類だけ選ぶならエンドツーエンドテストを選ぶよう勧めています。利用者の実際の流れを通すため、単体テストが通っても機能が壊れている場合を見つけられ、合否もはっきりするためです。
+公式ドキュメントは、テストファイルをチェックの例に挙げ、テストを頼むときは確かめたい振る舞いを具体的に書くよう勧めています。claude.dev のブログ記事（2026-11-16）は、1 種類だけ投資するならエンドツーエンドテストだとしています。利用者の実際の流れを通すため、単体テストが通っても機能が壊れている場合を見つけられ、合否もはっきりするためです。
 
 - エンドツーエンドの確認には、アプリを起動して操作する Skill やブラウザのツールを使えます（[変更を実際に動かして確かめる](#gd2-run)）。
 - 記事は、次の 2 種類も投資する価値が高いテストに挙げています。どちらも Claude Code の公式ドキュメントには記載がないため、本資料の推奨には含めません。
@@ -59,7 +59,7 @@ Claude が自分の作業を確かめられるよう、合否が返るチェッ�
 - 公式ドキュメントも、書いたテストの範囲を広げるときは、見落とした端のケースを Claude に挙げさせるよう勧めています。
 
 <div class="src">
-  出典: [claude.dev「How the Claude Code team thinks about verification」](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/)（2026-11-16） · 裏付け: [common-workflows#work-with-tests](https://code.claude.com/docs/en/common-workflows#work-with-tests) · [best-practices#give-claude-a-check-to-run](https://code.claude.com/docs/en/best-practices#give-claude-a-check-to-run)
+  出典: [claude.dev「How the Claude Code team thinks about verification」](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/)（2026-11-16） · 裏付け: [skills#run-and-verify-your-app](https://code.claude.com/docs/en/skills#run-and-verify-your-app) · [common-workflows#work-with-tests](https://code.claude.com/docs/en/common-workflows#work-with-tests) · [best-practices#give-claude-a-check-to-run](https://code.claude.com/docs/en/best-practices#give-claude-a-check-to-run)
 </div>
 
 <span id="gd2-levels" />

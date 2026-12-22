@@ -17,7 +17,7 @@ sidebar:
 - バックグラウンドのサブエージェントは <kbd>Esc</kbd> では止まりません。ターミナルでは <kbd>Ctrl</kbd>+<kbd>X</kbd> <kbd>Ctrl</kbd>+<kbd>K</kbd> を 3 秒以内に 2 回押して、すべて止めます。
 - 公式ドキュメントは、早めに止めると、間違った方向に進んで無駄になるトークンを防げるとしています。
 - 止めずに指示を足したいときは、Claude の作業中にメッセージを入力して <kbd>Enter</kbd> を押します。Claude Code はターンを中断せず、メッセージをキューに入れます。
-- claude.dev のブログ記事（2026-12-21）は、Opus 5.6 に始める前の計画を 1〜2 文で言わせ、大きな区切りや計画の変更のたびに短く報告させるプロンプトを示しています。静かなターミナルは、たいていコマンドの終了を待っている状態です。記事は、長い作業では計画の時間も長くなるため、しばらく待つよう勧めています。
+- claude.dev のブログ記事（2026-12-21）は、Opus 5.6 に始める前の計画を 1〜2 文で言わせ、大きな区切りや計画の変更のたびに短く報告させるプロンプトを示しています。静かなターミナルは、たいていコマンドの終了を待っている状態です。記事が示す画面操作の例では、Opus 5.6 は動き始める前の計画と準備に 6 分近くかけました。
 - Claude Developer Platform の「Reduce hallucinations」は、答えがおかしいときに要約された思考を読み、誤った前提を探すよう勧めています。Claude Code は思考を既定で折りたたみます。<kbd>Ctrl</kbd>+<kbd>O</kbd> で展開します。Anthropic API の対話セッションで要約の全文を見るには、`showThinkingSummaries: true` を設定します。
 
 詳細は [制御キー: 中断・終了・モード切り替え](/claude-code-deep-dive/ja/operation/keyboard/#ch13-control)、[キューイング: 作業中に送ったメッセージの扱い](/claude-code-deep-dive/ja/operation/keyboard/#ch13-queue)、[adaptive reasoning・固定の思考予算と思考の制御](/claude-code-deep-dive/ja/fundamentals/effort/#ch03-thinking) にあります。
@@ -73,7 +73,7 @@ sidebar:
 公式ドキュメントは、先に確認したい変更には plan mode を使うよう勧めています。Claude はファイルを読み、シェルコマンドで調べ、作業の前に計画を出します。ファイル編集ツールによる編集は、通常、承認するまで止まります。計画中に実行したシェルコマンドは、ファイルを変えることがあります。
 
 - `claude --permission-mode plan` で始めるか、セッション中に <kbd>Shift</kbd>+<kbd>Tab</kbd> を `⏸ plan mode on` が出るまで押します。1 つのプロンプトだけなら、先頭に `/plan` を付けます。
-- v2.1.346 以降、fullscreen mode で幅 110 桁以上のターミナルでは、`/plan` が計画をサイドバーに開くことがあります。その場合は今の権限モードのままなので、計画中も編集が止まりません。編集を止めたいときは `claude --permission-mode plan` で始めます。
+- v2.1.346 以降、fullscreen mode で幅 110 桁以上のターミナルでは、`/plan` が計画をサイドバーに開くことがあります。その場合は今の権限モードのままなので、計画中も編集が止まりません。サイドバーが有効な間は、<kbd>Shift</kbd>+<kbd>Tab</kbd> でも plan mode に入れません。編集を止めたいときは `claude --permission-mode plan` で始めます。
 - 公式ドキュメントは、複雑な作業では実装前に plan mode で方向を承認するよう勧めています。最初の方向が違っていたときの高くつく手戻りを防げるためです。
 - 提示された計画は、<kbd>Ctrl</kbd>+<kbd>G</kbd> でエディタを開いて直してから承認できます。承認するときに、auto mode で進めるか、編集を 1 つずつ確認するかを選びます。
 - plan mode で書いた計画は、圧縮の後もディスクから読み込み直されます。
@@ -145,11 +145,11 @@ claude --cloud "Execute the migration plan in docs/migration-plan.md"
 - `--cloud` を並べて実行すると、独立したセッションが同時に動きます。使用量の上限は、アカウントのほかの利用と共有です。
 
 * claude.dev のブログ記事（2026-12-16）は、何時間も動くセッションをクラウドで実行し、始める前にモードが Auto になっているかを確かめるよう勧めています。
-* 同じ記事は、手元の `~/.claude/settings.json` がクラウドに届かないことを挙げ、リポジトリの外で必要になるものはプロンプトに書くよう勧めています。公式ドキュメントの表でも、クラウドに届くのはリポジトリにコミットした設定です。
-* 記事は、本番の作業を任せる前に既定ブランチを保護するよう勧めています。GitHub から見ると、push するのはユーザー自身だからです。
+* 同じ記事は、手元の `~/.claude/settings.json` がクラウドに届かないことを挙げ、リポジトリの外で必要になるものはプロンプトに書くよう勧めています。公式ドキュメントの表でも、`~/.claude/` の設定は届かず、リポジトリにコミットした設定が届きます。ただし Anthropic がホストする環境では、リポジトリの `allow` ルールは使われません。
+* 記事は、本格的な作業を任せる前に既定ブランチを保護するよう勧めています。GitHub から見ると、push するのはユーザー自身だからです。
 
 無人で進める前の確認は [無人実行と並列化](/claude-code-deep-dive/ja/guide/unattended/)、`--cloud` の詳細は [クラウドセッション](/claude-code-deep-dive/ja/platforms/cloud/) にあります。
 
 <div class="src">
-  出典: [claude-code-on-the-web#start-a-cloud-session-from-your-terminal](https://code.claude.com/docs/en/claude-code-on-the-web#start-a-cloud-session-from-your-terminal) · [#tips-for-cloud-tasks](https://code.claude.com/docs/en/claude-code-on-the-web#tips-for-cloud-tasks) · [#continue-a-cloud-session-in-your-terminal](https://code.claude.com/docs/en/claude-code-on-the-web#continue-a-cloud-session-in-your-terminal) · [#send-follow-ups-from-the-cli](https://code.claude.com/docs/en/claude-code-on-the-web#send-follow-ups-from-the-cli) · [claude.dev「Rethinking Claude Code best practices」](https://claude.dev/blog/rethinking-claude-code-best-practices/)（2026-12-16） · 裏付け: [cloud-environments#what-carries-over-from-your-setup](https://code.claude.com/docs/en/cloud-environments#what-carries-over-from-your-setup) · [claude-code-on-the-web#permission-modes-in-cloud-sessions](https://code.claude.com/docs/en/claude-code-on-the-web#permission-modes-in-cloud-sessions)
+  出典: [claude-code-on-the-web#start-a-cloud-session-from-your-terminal](https://code.claude.com/docs/en/claude-code-on-the-web#start-a-cloud-session-from-your-terminal) · [#tips-for-cloud-tasks](https://code.claude.com/docs/en/claude-code-on-the-web#tips-for-cloud-tasks) · [#continue-a-cloud-session-in-your-terminal](https://code.claude.com/docs/en/claude-code-on-the-web#continue-a-cloud-session-in-your-terminal) · [#send-follow-ups-from-the-cli](https://code.claude.com/docs/en/claude-code-on-the-web#send-follow-ups-from-the-cli) · [claude.dev「Rethinking Claude Code best practices」](https://claude.dev/blog/rethinking-claude-code-best-practices/)（2026-12-16） · 裏付け: [cloud-environments#what-carries-over-from-your-setup](https://code.claude.com/docs/en/cloud-environments#what-carries-over-from-your-setup) · [#github-proxy](https://code.claude.com/docs/en/cloud-environments#github-proxy) · [claude-code-on-the-web#permission-modes-in-cloud-sessions](https://code.claude.com/docs/en/claude-code-on-the-web#permission-modes-in-cloud-sessions)
 </div>
