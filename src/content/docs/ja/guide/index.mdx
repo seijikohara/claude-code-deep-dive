@@ -14,7 +14,9 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
 ## うまくいかないときの 4 つの型
 
-公式ドキュメントの best-practices ページは、多くの場合は新しいセッションで最初に書いた素直なプロンプトだけで正しく動くとしています。そのうえで、うまくいかないセッションはほぼ次のどれかに当たるとしています。
+公式ドキュメントの best-practices ページによると、多くの場合、新しいセッションに最初の素直なプロンプトを送るだけで、設定なしに正しく動きます。設定が役立つのは、コードだけでは分からない知識・規則・制約がプロジェクトにあるときです。例は、担当者の頭の中にしかないデプロイ手順、読んではいけないファイル、完了の条件になるチェック、守る予算です。
+
+期待どおりに進まなかったセッションは、ほぼ次のどれかに当たるとしています。
 
 | 症状 | 対応するページ |
 | --- | --- |
@@ -23,10 +25,19 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 | してはいけないことをした。必ず踏む手順を飛ばした。プロンプトだけではどちらも保証できない | [例外のないルールの強制](/claude-code-deep-dive/ja/guide/enforcement/) |
 | 結果は正しいが、作業に見合わない時間・トークン・確認の回数がかかった | [既定の変更とコスト](/claude-code-deep-dive/ja/guide/defaults-cost/) |
 
-人が見ていない実行にも同じ考え方が当てはまります（[無人実行と並列化](/claude-code-deep-dive/ja/guide/unattended/)）。
+人が見ていない実行にも、同じ 4 点が当てはまります（[無人実行と並列化](/claude-code-deep-dive/ja/guide/unattended/)）。
+
+症状ではなく、作業の段階から選ぶページもあります。
+
+| 知りたいこと | 対応するページ |
+| --- | --- |
+| PR を開く前のレビューから、マージまでの対応 | [PR を出した後の作業](/claude-code-deep-dive/ja/guide/shipping/) |
+| セッションの途中で方向を直す操作 | [セッションの進め方](/claude-code-deep-dive/ja/guide/steering/) |
+| 現在のモデルでは要らなくなった助言 | [やめてよい習慣](/claude-code-deep-dive/ja/guide/stop-doing/) |
+| チーム全体の設定 | [チームへの導入](/claude-code-deep-dive/ja/guide/team-rollout/) |
 
 <div class="src">
-  出典: [best-practices](https://code.claude.com/docs/en/best-practices)
+  出典: [best-practices](https://code.claude.com/docs/en/best-practices) · [#steer-the-session](https://code.claude.com/docs/en/best-practices#steer-the-session) · [#what-you-can-stop-doing](https://code.claude.com/docs/en/best-practices#what-you-can-stop-doing) · [ship-command](https://code.claude.com/docs/en/ship-command)
 </div>
 
 ## このパートのページ
@@ -34,6 +45,7 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 <CardGrid>
   <LinkCard title="指示と CLAUDE.md" href="/claude-code-deep-dive/ja/guide/instructions/" />
   <LinkCard title="検証の手段を渡す" href="/claude-code-deep-dive/ja/guide/verification/" />
+  <LinkCard title="PR を出した後の作業" href="/claude-code-deep-dive/ja/guide/shipping/" />
   <LinkCard title="例外のないルールの強制" href="/claude-code-deep-dive/ja/guide/enforcement/" />
   <LinkCard title="既定の変更とコスト" href="/claude-code-deep-dive/ja/guide/defaults-cost/" />
   <LinkCard title="セッションの進め方" href="/claude-code-deep-dive/ja/guide/steering/" />

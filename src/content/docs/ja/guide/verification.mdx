@@ -1,11 +1,11 @@
 ---
 title: "検証の手段を渡す"
-description: "Claude が自分の作業を確かめられるよう、合否が返るチェックを渡す方法をまとめます。プロンプト・/goal・Stop フック・レビューの使い分けと、完了の根拠の求め方を扱います。"
+description: "Claude が自分の作業を確かめられるよう、合否が返るチェックを渡す方法をまとめます。変更を動かす確認、投資するテストの種類、プロンプト・/goal・Stop フック・レビューの使い分け、チェックの保護、完了の根拠の求め方を扱います。"
 sidebar:
   order: 2
 ---
 
-Claude が自分の作業を確かめられるよう、合否が返るチェックを渡す方法をまとめます。プロンプト・`/goal`・`Stop` フック・レビューの使い分けと、完了の根拠の求め方を扱います。
+Claude が自分の作業を確かめられるよう、合否が返るチェックを渡す方法をまとめます。変更を動かす確認、投資するテストの種類、プロンプト・`/goal`・`Stop` フック・レビューの使い分け、チェックの保護、完了の根拠の求め方を扱います。
 
 <span id="gd2-check" />
 
@@ -18,11 +18,50 @@ Claude が自分の作業を確かめられるよう、合否が返るチェッ�
 - チェックは、Claude が結果を読めるものなら何でも構いません。テストファイル、ビルドの終了コード、linter、出力をフィクスチャと比べるスクリプト、モックアップと並べたブラウザのスクリーンショットなどです。
 - リポジトリにすでにチェックがあるなら、それを実行するコマンドが CLAUDE.md で最も役に立つ 1 行だとしています（[CLAUDE.md を短く保ち、定期的に見直す](/claude-code-deep-dive/ja/guide/instructions/#gd1-claude-md)）。
 
-* Anthropic Engineering の記事（2025-11-26）は、Web アプリの機能を確かめさせる場面で、ブラウザ操作のツールを使い人間の利用者と同じようにテストするよう明示すると、Claude がエンドツーエンドの確認をうまくこなしたとしています。公式ドキュメントも、ブラウザのスクリーンショットをチェックの例に挙げています。
-* Claude Developer Platform の「Prompting best practices」は、Claude がテストを通すことに偏り、一般的な解決にならない場合があるとしています。そこで、テストの入力だけに合わせた実装を避け、テストが誤っていれば回避せずに報告するよう指示する例を示しています。テストは正しさを確かめるためのもので、解き方を決めるものではないという立場です。
+* claude.dev のブログ記事（2026-12-16）は、コードを変える前に、完了を意味する受け入れテストを Claude に書かせ、人が読んで確かめるよう勧めています。同じプロンプトでも、実行ごとに小さな判断が変わるためです。テストは、最後の変更全体よりも短く読めます。
+* Claude Developer Platform の「Prompting best practices」は、テストの入力だけに合わせた実装を避け、テストが誤っていれば回避せずに報告するよう指示する例を示しています。テストは正しさを確かめるためのもので、解き方を決めるものではないという立場です。
 
 <div class="src">
-  出典: [best-practices#give-claude-a-check-to-run](https://code.claude.com/docs/en/best-practices#give-claude-a-check-to-run) · [Anthropic Engineering「Effective harnesses for long-running agents」](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents)（2025-11-26） · 裏付け: [best-practices#give-claude-a-check-to-run](https://code.claude.com/docs/en/best-practices#give-claude-a-check-to-run) · [chrome](https://code.claude.com/docs/en/chrome) · [Claude Developer Platform「Prompting best practices」](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices)（日付の記載なし、2026-11-12 取得）
+  出典: [best-practices#give-claude-a-check-to-run](https://code.claude.com/docs/en/best-practices#give-claude-a-check-to-run) · [claude.dev「Rethinking Claude Code best practices」](https://claude.dev/blog/rethinking-claude-code-best-practices/)（2026-12-16） · 裏付け: [best-practices#let-claude-run-without-you](https://code.claude.com/docs/en/best-practices#let-claude-run-without-you) · [Claude Developer Platform「Prompting best practices」](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices)（日付の記載なし、2026-12-22 取得）
+</div>
+
+<span id="gd2-run" />
+
+## 変更を実際に動かして確かめる
+
+公式ドキュメントは、Claude が完了と言った後に `/verify` を実行する方法を挙げています。Claude がアプリをビルドして動かし、結果を見ます。テストや型チェックでは見落とす種類の問題を拾えます。
+
+- `/verify` は準備なしで使えます。ただし、データベースや env ファイル、複数段階のビルドが要るプロジェクトでは、起動方法の推測が不安定になります。
+- `/run-skill-generator` は、きれいな環境でアプリを起動し、うまくいった手順を `.claude/skills/run-<name>/` に記録します。以後の `/run` と `/verify` は記録に従います。
+- `/verify` も、記録なしで起動できたときは、手順を `.claude/skills/verify/SKILL.md` に書き残します。
+- `verify` という名前の Skill がリポジトリにあると、Claude Code のコミット指示は、各コミットの直前に実行するよう Claude に伝えます。ドキュメントとテストだけの変更は対象外です。同梱の Skill、プラグインの Skill、claude.ai アカウントの Skill は数えません。
+
+* claude.dev のブログ記事（2026-11-16）は、Claude Code のチームではアプリを端から端まで動かすことがテストより重要だとしています。`verify` Skill は関係するコードの近くに置き、速く安定して動くようになるまで Claude に直させるよう勧めています。
+* Anthropic Engineering の記事（2025-11-26）は、Web アプリの確認で、ブラウザ操作のツールを使い、人間の利用者と同じようにテストするよう明示すると、Claude が端から端までの確認をうまくこなしたとしています。公式ドキュメントも、ローカルの Web アプリを Chrome で確かめる手順を示しています。
+* `verify` Skill は指示なので、Claude が飛ばすことはありえます。必ず通すチェックは [Stop フックで合格を強制する](#gd2-stop-hook) と CI に置きます。
+
+<div class="src">
+  出典: [best-practices#give-claude-a-check-to-run](https://code.claude.com/docs/en/best-practices#give-claude-a-check-to-run) · [skills#run-and-verify-your-app](https://code.claude.com/docs/en/skills#run-and-verify-your-app) · [#run-your-checks-before-each-commit](https://code.claude.com/docs/en/skills#run-your-checks-before-each-commit) · [claude.dev「How the Claude Code team thinks about verification」](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/)（2026-11-16） · [Anthropic Engineering「Effective harnesses for long-running agents」](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents)（2025-11-26） · 裏付け: [skills#run-and-verify-your-app](https://code.claude.com/docs/en/skills#run-and-verify-your-app) · [chrome#test-a-local-web-application](https://code.claude.com/docs/en/chrome#test-a-local-web-application)
+</div>
+
+<span id="gd2-tests" />
+
+## 投資するテストの種類を選ぶ
+
+公式ドキュメントは、テストファイルをチェックの例に挙げ、テストを頼むときは確かめたい振る舞いを具体的に書くよう勧めています。claude.dev のブログ記事（2026-11-16）は、エージェントの作業を確かめるために投資する価値が高いテストとして、次の 3 種類を挙げています。
+
+| 種類 | 確かめること | 向いている場面 |
+| --- | --- | --- |
+| エンドツーエンドテスト | 利用者の実際の流れが通るか | 1 種類だけ選ぶなら最初に選ぶもの。単体テストが通っても機能が壊れている場合を見つけられる |
+| プロパティテスト | 常に成り立つべき性質が、生成した多数の入力でも崩れないか。例: エンコードして戻すと元に戻る、残高は負にならない、2 回実行しても結果が同じ | 書いた人が思い付かない端の入力を試すとき。仕様が実際の動作とずれた書き直し |
+| 差分テスト | 古いシステムと新しいシステムに同じ入力を与え、結果が同じか | 振る舞いを変えない大きな移行。空白などの差は無視し、変えてよい差は一覧で管理する |
+
+- 不安定なテストは、コードを直さずにテストを再実行する癖を Claude に付けると記事は警告しています。遅いテストは、まとめて実行されるため原因を絞りにくくなります。
+- 記事のチームでは、不安定なテストを飛ばす、待ち時間を足す、通るまで再実行する、のいずれも Claude に許していません。原因が分からなければ、理由を書いてテストを消します。
+- 公式ドキュメントも、書いたテストの範囲を広げるときは、見落とした端のケースを Claude に挙げさせるよう勧めています。
+
+<div class="src">
+  出典: [claude.dev「How the Claude Code team thinks about verification」](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/)（2026-11-16） · 裏付け: [common-workflows#work-with-tests](https://code.claude.com/docs/en/common-workflows#work-with-tests) · [best-practices#give-claude-a-check-to-run](https://code.claude.com/docs/en/best-practices#give-claude-a-check-to-run)
 </div>
 
 <span id="gd2-levels" />
@@ -34,19 +73,49 @@ Claude が自分の作業を確かめられるよう、合否が返るチェッ�
 | 方法                                                       | 完了を判断するもの                                         | 向いている場面                                                     |
 | ---------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------ |
 | プロンプト（`run the auth tests after, and keep going until they pass`） | Claude 自身                                                | どのタスクでも、準備なしですぐ使える                               |
-| `/goal all tests in tests/auth pass and lint is clean`     | 毎ターン後に会話を読む別のモデル                           | 長いバックグラウンド実行。項目が残ったまま進捗の要約で止まるのを防ぐ |
+| `/goal all tests in tests/auth pass and lint is clean`     | 毎ターン後に会話を読む別のモデル                           | 長いバックグラウンド実行。項目が残ったまま進捗の要約で止まるのを防ぐ。自分が見ているセッションではほとんど要らない |
 | `Stop` フック                                              | 自分のスクリプト（Claude Code が実行する）                 | 合格するか上限に達するまで、Claude Code がターンを終わらせない     |
 | `/code-review`                                             | 会話を見ていない新しいサブエージェント                     | 書いたときの推論に引きずられないレビュー                           |
 
 - `/goal` の評価役は、コマンドを実行せず、ファイルも読みません。会話に出た内容だけで判断します。そのため goal のページは、Claude 自身の出力で示せる条件を書くよう勧めています。
 - 条件には、測れる 1 つの終了状態、確かめ方（「`npm test` が 0 で終わる」など）、途中で変えてはいけないものを含めるよう勧めています。長さを区切るなら `or stop after 20 turns` のような句を足します。
 - `/goal` は権限モードを変えません。goal のターンを無人で進めるなら、auto mode で使います。
-- Fable について、model configuration のページは、検証を促す念押しは通常不要だとしています。Fable は少ない指示で自分の作業を確かめるためです。
+
+* claude.dev のブログ記事（2026-12-08）は、作業の途中ごとではなく、終わった作業に対して、はっきりした完了の条件でチェックをかけるよう勧めています（[古いモデルのために足した足場](/claude-code-deep-dive/ja/guide/stop-doing/#gd10-scaffolds)）。
 
 使い方は [`/goal` の使い方](/claude-code-deep-dive/ja/fundamentals/sessions/#ch07-goal)、`/loop` や `Stop` フックとの違いは [`/goal`・`/loop`・Stop フックの使い分け](/claude-code-deep-dive/ja/fundamentals/sessions/#ch07-goal-compare) にあります。
 
 <div class="src">
-  出典: [best-practices#give-claude-a-check-to-run](https://code.claude.com/docs/en/best-practices#give-claude-a-check-to-run) · [goal#write-an-effective-condition](https://code.claude.com/docs/en/goal#write-an-effective-condition) · [#set-a-goal](https://code.claude.com/docs/en/goal#set-a-goal) · [model-config#work-with-fable](https://code.claude.com/docs/en/model-config#work-with-fable)
+  出典: [best-practices#give-claude-a-check-to-run](https://code.claude.com/docs/en/best-practices#give-claude-a-check-to-run) · [goal#write-an-effective-condition](https://code.claude.com/docs/en/goal#write-an-effective-condition) · [#set-a-goal](https://code.claude.com/docs/en/goal#set-a-goal) · [#how-evaluation-works](https://code.claude.com/docs/en/goal#how-evaluation-works) · [claude.dev「Unhobbling agent harnesses」](https://claude.dev/blog/unhobbling-agent-harnesses/)（2026-12-08） · 裏付け: [best-practices#give-claude-a-check-to-run](https://code.claude.com/docs/en/best-practices#give-claude-a-check-to-run)
+</div>
+
+<span id="gd2-protect" />
+
+## チェックを変更から守る
+
+チェックを通すためにテストやフックを書き換えられると、合格は意味を失います。claude.dev のブログ記事（2026-11-16）は、判定するチェックを変更自身が書き換えられるなら、そのチェックは壊れているとしています。別の記事（2026-12-16）は、次の deny ルールで Claude の編集を止めるよう勧めています。
+
+```json title=".claude/settings.json"
+{
+  "permissions": {
+    "deny": [
+      "Edit(/tests/acceptance/**)",
+      "Edit(/.claude/hooks/**)",
+      "Edit(/.claude/settings*.json)",
+      "Edit(/scripts/check.sh)"
+    ]
+  }
+}
+```
+
+- `Edit` の deny ルールは、Claude のファイル編集ツールすべてに適用されます。`sed` のような認識できるシェルコマンドにも適用されますが、スクリプトの中からの書き込みは止められません。OS の水準で止めるにはサンドボックスを使います（[例外のないルールの強制](/claude-code-deep-dive/ja/guide/enforcement/)）。
+- ルールを足す前に、受け入れテストを自分で読んでコミットします。
+- 同じチェックを CI でもすべての PR に実行します。CI は、セッションの設定や Claude の判断に関係なく動きます。
+- 判定に関わるファイルを CODEOWNERS に載せ、GitHub のブランチルールでコードオーナーのレビューを必須にします。ブランチルールがなければ、CODEOWNERS だけではマージは止まりません。
+- Code Review は `REVIEW.md` をベースブランチか既定ブランチから読み、PR の変更からは読みません。規則の変更は PR の前にマージします（[繰り返す指摘を規則にする](/claude-code-deep-dive/ja/guide/shipping/#gd-ship-rules)）。
+
+<div class="src">
+  出典: [claude.dev「How the Claude Code team thinks about verification」](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/)（2026-11-16） · [claude.dev「Rethinking Claude Code best practices」](https://claude.dev/blog/rethinking-claude-code-best-practices/)（2026-12-16） · 裏付け: [permissions#what-read-and-edit-rules-cover](https://code.claude.com/docs/en/permissions#what-read-and-edit-rules-cover) · [hooks-guide#block-edits-to-protected-files](https://code.claude.com/docs/en/hooks-guide#block-edits-to-protected-files) · [approvals-github-rules#required-reviews-and-codeowners](https://code.claude.com/docs/en/approvals-github-rules#required-reviews-and-codeowners) · [code-review-customize#which-branch-review-md-is-read-from](https://code.claude.com/docs/en/code-review-customize#which-branch-review-md-is-read-from)
 </div>
 
 <span id="gd2-evidence" />
@@ -57,15 +126,12 @@ Claude が自分の作業を確かめられるよう、合否が返るチェッ�
 
 - 「All tests pass」とだけ言われても、分かることはわずかです。出力を読むほうが、自分でチェックをやり直すより速く済みます。
 - 見ていなかったセッションでは、根拠が唯一の判断材料になります。
-- Claude が完了と言ったら、`/verify` を実行する方法もあります。Claude がアプリをビルドして動かし、結果を見ます。テストや型チェックでは見落とす種類の問題を拾えます。
-- 起動に DB や env ファイルが要るプロジェクトでは、`/run-skill-generator` で起動手順を `.claude/skills/run-<name>/` に記録できます。`/verify` も、記録がなく自力で動かせたときは、手順を `.claude/skills/verify/SKILL.md` に書き残します。
-- セッション開始時に `verify` という名前の Skill（同梱版・プラグインの Skill・claude.ai アカウントの Skill を除く）があり、Claude がそれを起動できる場合、Claude Code のコミット指示は各コミットの直前にその Skill を実行するよう Claude に伝えます。`/verify` がリポジトリのルートに記録した Skill も数えます。ドキュメントとテストだけの変更は対象外です。
 
-* claude.dev のブログ記事（2026-06-03）は、社内では検証用の Skill が Claude の出力品質に最も測定可能な効果を上げたとしています。公式ドキュメントの `/verify` も、確かめ方を Skill として記録します。
-* Claude Developer Platform の「Prompting Claude Sonnet 5.5」は、`low` effort の Sonnet 5.5 が、変更を実際に確かめずに完了と報告することがあるとしています。トランスクリプトにテストやビルドの出力がないときは、システムプロンプトに段落を足すよう勧めています。その段落は、構文だけのチェックや起動に失敗したチェックは確認に数えないこと、実行できないチェックはその旨と理由を書くことを求めます。Claude Code でシステムプロンプトの水準に指示を足すには `--append-system-prompt` を使います。
+* Claude Developer Platform の「Prompting Claude Sonnet 5.6」は、effort を下げるとトークンは減るが、モデルが自分の作業を確かめる量も減るとしています。
+* claude.dev のブログ記事（2026-12-21）によると、Opus 5.6 は既定で Opus 5.5 より多くのチェックを実行し、終わるまで待つため、時間が延びる作業があります。小さな変更で確認が多すぎるなら、CLAUDE.md にテストの量を書くよう勧めています。例は「変えた部分のテストを 1 回、最後に全体を 1 回」です。難しい移行などでは必要なだけ確かめるよう書き添えます。
 
 <div class="src">
-  出典: [best-practices#give-claude-a-check-to-run](https://code.claude.com/docs/en/best-practices#give-claude-a-check-to-run) · [skills#run-and-verify-your-app](https://code.claude.com/docs/en/skills#run-and-verify-your-app) · [#run-your-checks-before-each-commit](https://code.claude.com/docs/en/skills#run-your-checks-before-each-commit) · [memory#claude-isn’t-following-my-claude-md](https://code.claude.com/docs/en/memory#claude-isn’t-following-my-claude-md) · [claude.dev「Lessons from building Claude Code: How we use skills」](https://claude.dev/blog/lessons-from-building-claude-code-how-we-use-skills/)（2026-06-03） · 裏付け: [skills#run-and-verify-your-app](https://code.claude.com/docs/en/skills#run-and-verify-your-app) · [Claude Developer Platform「Prompting Claude Sonnet 5.5」](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-5)（日付の記載なし、2026-11-12 取得）
+  出典: [best-practices#give-claude-a-check-to-run](https://code.claude.com/docs/en/best-practices#give-claude-a-check-to-run) · [Claude Developer Platform「Prompting Claude Sonnet 5.6」](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6)（日付の記載なし、2026-12-22 取得） · [claude.dev「Getting the most out of Opus 5.6」](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/)（2026-12-21） · 裏付け: [model-config#adjust-effort-level](https://code.claude.com/docs/en/model-config#adjust-effort-level) · [best-practices#keep-claude-md-short](https://code.claude.com/docs/en/best-practices#keep-claude-md-short)
 </div>
 
 <span id="gd2-spec" />
@@ -80,15 +146,16 @@ use a subagent to review the rate limiter diff against SPEC.md, check every requ
 
 - `skip style` は外さないよう勧めています。問題を探せと言われたレビュー役は、必ず何かを見つけます。指摘をすべて直すと、余計な抽象化の層や、起こりえないケースのテストが増えます。
 - `SPEC.md` の作り方は [要件が固まる前は、Claude にインタビューさせる](/claude-code-deep-dive/ja/guide/instructions/#gd1-brainstorm) にあります。
+- 別のセッションに、書く過程を見せずにレビューさせる方法もあります。
 - 編集できないレビュー用サブエージェントの作り方とコストは [サブエージェントの費用を知って使う](/claude-code-deep-dive/ja/guide/defaults-cost/#gd4-subagents) で扱います。
 
-* Anthropic Engineering の記事（2026-10-13）は、敵対的なレビューが挙げる仮定上の懸念に応えて Claude が作り込みすぎるのを、エンジニアが止める必要があったとしています。
 * claude.dev のブログ記事（2026-10-15）は、PR を出す前に `/code-review` と `/security-review` をローカルで実行するか、まっさらなコンテキストのサブエージェントにレビューさせるよう勧めています。commands のページも、出荷前のコマンドとして同じ 2 つを挙げています。
+* 記事（2026-12-16）は、見つける役を新しいエージェント、直す役を作業中のエージェント、マージの可否を決める役を先に書いた規則に分けるよう勧めています。書いたエージェントに、自分の作業の承認をさせないためです。
 
-`/code-review` の対象の指定と `--fix` は [`/code-review`: セッション内のレビュー](/claude-code-deep-dive/ja/automation/code-review/#ch47-local)、`/security-review` は [Claude Security プラグインと `/security-review`](/claude-code-deep-dive/ja/automation/code-review/#ch47-security) にあります。
+`/code-review` の対象の指定と `--fix` は [`/code-review`: セッション内のレビュー](/claude-code-deep-dive/ja/automation/code-review/#ch47-local)、`/security-review` は [Claude Security プラグインと `/security-review`](/claude-code-deep-dive/ja/automation/code-review/#ch47-security) にあります。PR を開く前後の流れは [PR を出した後の作業](/claude-code-deep-dive/ja/guide/shipping/) で扱います。
 
 <div class="src">
-  出典: [best-practices#review-against-your-spec](https://code.claude.com/docs/en/best-practices#review-against-your-spec) · [Anthropic Engineering「Redesigning source control at Anthropic」](https://www.anthropic.com/research/redesigning-source-control)（2026-10-13） · 裏付け: [best-practices#review-against-your-spec](https://code.claude.com/docs/en/best-practices#review-against-your-spec) · [claude.dev「How the Claude Code team does code review」](https://claude.dev/blog/solving-code-review-at-anthropic/)（2026-10-15） · 裏付け: [commands](https://code.claude.com/docs/en/commands) · [code-review-local](https://code.claude.com/docs/en/code-review-local)
+  出典: [best-practices#review-against-your-spec](https://code.claude.com/docs/en/best-practices#review-against-your-spec) · [#run-sessions-in-parallel](https://code.claude.com/docs/en/best-practices#run-sessions-in-parallel) · [claude.dev「How the Claude Code team does code review」](https://claude.dev/blog/solving-code-review-at-anthropic/)（2026-10-15） · 裏付け: [commands](https://code.claude.com/docs/en/commands) · [code-review-local](https://code.claude.com/docs/en/code-review-local) · [claude.dev「Rethinking Claude Code best practices」](https://claude.dev/blog/rethinking-claude-code-best-practices/)（2026-12-16） · 裏付け: [best-practices#deterministic-and-non-deterministic-instructions](https://code.claude.com/docs/en/best-practices#deterministic-and-non-deterministic-instructions)
 </div>
 
 <span id="gd2-stop-hook" />
@@ -112,15 +179,19 @@ use a subagent to review the rate limiter diff against SPEC.md, check every requ
 ```
 
 - 終了コード 2 が停止を止めます。stderr に出した内容は、まだ終われない理由として Claude に戻ります。そのため、コンパイラの出力を stderr に回しています。
-- 動作は、型を壊す変更を頼んで確かめられます。Claude は終わる代わりにコンパイラのエラーを受け取り、`tsc` が通るまで続けます。
+- 0 と 2 以外の終了コードは、チェックの失敗ではなくフックの失敗として扱われ、Claude はそのまま終わります。テストは失敗時に 1 を返すことが多いため、`exit 2` に変えます。
+- stdout が空で stderr に `No such file` か `can't open` が含まれると、Claude Code はスクリプトが見つからないとみなし、終了コード 2 でも止めません。テストの出力に含まれうるなら、失敗時に stdout へ 1 行出すか、`decision: "block"` と `reason` の JSON を stdout に出して 0 で終わります。
+- 動作は、コードに型エラーを入れてから Claude に質問して確かめられます。Claude は終わる代わりにコンパイラのエラーを受け取り、`tsc` が通るまで続けます。
 - フックが途中でツール呼び出しを挟まずに 8 回続けて止めると、Claude Code は次のブロックを無視してターンを終えます。この回数は Claude がツールを呼ぶたびにリセットされます。上限は `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` で変えられます。
+- コマンドフックは既定で 10 分で打ち切られ、打ち切られると Claude は止まれます。長いチェックには `timeout` を秒数で足すか、CI に回します。
 - 上限に何度も当たる場合、hooks ガイドは入力の `stop_hook_active` を見て、すでに続行させた後なら早めに終了するよう勧めています。
 - `Stop` フックは、タスクの完了時だけでなく、Claude が応答を終えるたびに発火します。ユーザーの中断では発火しません。
 
+* claude.dev のブログ記事（2026-12-16）は、通らないチェックがセッションを長く占めないよう、3 回失敗したら諦めるスクリプトにする方法を示しています。失敗したコードがフックを通り抜けることになるため、マージの前にもう一度チェックを実行するよう勧めています。
 * Claude Developer Platform の「Skill authoring best practices」は、検証スクリプトには何を直せばよいかが分かる具体的なエラーメッセージを出させるよう勧めています。Claude Code でも、終了コード 2 のときの stderr は Claude にフィードバックとして届きます。
 
 イベントの入力と決定のフィールドは [Stop・SubagentStop: 停止を止めて作業を続けさせる](/claude-code-deep-dive/ja/extensions/hooks/#ch28-stop) にあります。
 
 <div class="src">
-  出典: [best-practices#enforce-the-check-with-a-stop-hook](https://code.claude.com/docs/en/best-practices#enforce-the-check-with-a-stop-hook) · [hooks#stop-input](https://code.claude.com/docs/en/hooks#stop-input) · [hooks-guide#stop-hook-hits-the-block-cap](https://code.claude.com/docs/en/hooks-guide#stop-hook-hits-the-block-cap) · [#limitations](https://code.claude.com/docs/en/hooks-guide#limitations) · [env-vars](https://code.claude.com/docs/en/env-vars) · [Claude Developer Platform「Skill authoring best practices」](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)（日付の記載なし、2026-11-12 取得） · 裏付け: [hooks-guide#hook-output](https://code.claude.com/docs/en/hooks-guide#hook-output)
+  出典: [best-practices#enforce-the-check-with-a-stop-hook](https://code.claude.com/docs/en/best-practices#enforce-the-check-with-a-stop-hook) · [hooks#stop-input](https://code.claude.com/docs/en/hooks#stop-input) · [#exit-code-output](https://code.claude.com/docs/en/hooks#exit-code-output) · [hooks-guide#stop-hook-hits-the-block-cap](https://code.claude.com/docs/en/hooks-guide#stop-hook-hits-the-block-cap) · [#limitations](https://code.claude.com/docs/en/hooks-guide#limitations) · [env-vars](https://code.claude.com/docs/en/env-vars) · [claude.dev「Rethinking Claude Code best practices」](https://claude.dev/blog/rethinking-claude-code-best-practices/)（2026-12-16） · 裏付け: [hooks-guide#hook-output](https://code.claude.com/docs/en/hooks-guide#hook-output) · [Claude Developer Platform「Skill authoring best practices」](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)（日付の記載なし、2026-12-22 取得） · 裏付け: [hooks-guide#hook-output](https://code.claude.com/docs/en/hooks-guide#hook-output)
 </div>

@@ -1,0 +1,237 @@
+---
+title: "PR を出した後の作業"
+description: "変更を書き終えてからマージまでの作業を扱います。PR を出す前のレビュー、/ship と /steward による見守り、Claude が人に戻す判断、繰り返す指摘の規則化、チームの承認ポリシーを observe mode から始める手順をまとめます。"
+sidebar:
+  order: 3
+---
+
+import { Badge, Steps } from "@astrojs/starlight/components";
+
+変更を書き終えてからマージまでの作業を扱います。PR を出す前のレビュー、`/ship` と `/steward` による見守り、Claude が人に戻す判断、繰り返す指摘の規則化、チームの承認ポリシーを observe mode から始める手順をまとめます。
+
+| したいこと | 使うもの | 動く場所 |
+| --- | --- | --- |
+| PR を出す前にバグを見つける | `/code-review` | 自分のセッション |
+| PR を開き、レビューし、返ってきた指摘や失敗に対応させる | `/ship` | 自分のセッション |
+| すでに開いている PR だけを見守らせる | `/steward` | 自分のセッション |
+| リポジトリ全体の PR で自動化する | Claude Ship（Code Review・PR Steward・Claude Approvals） | 組織が設定するエージェント |
+
+<div class="src">
+  出典: [ship-command#when-to-use-%2Fship-and-%2Fsteward](https://code.claude.com/docs/en/ship-command#when-to-use-%2Fship-and-%2Fsteward) · [claude-ship](https://code.claude.com/docs/en/claude-ship)
+</div>
+
+<span id="gd-ship-review" />
+
+## PR を出す前に `/code-review` を実行する
+
+claude.dev のブログ記事（2026-11-24）は、記事の内容から 1 つだけ取り入れるなら、push の前にブランチをレビューするよう勧めています。push の前に見つけたバグは、レビューコメントや失敗したチェックとして戻ってきにくくなるためです。
+
+```text
+/code-review
+/code-review high
+/code-review --fix
+```
+
+- 対象を省くと、既定ブランチより先にあるコミットと、追跡中のファイルの未コミットの変更をレビューします。
+- effort を `low` にすると、確信の高い指摘だけを返します。上げるほど範囲が広がり、確信の低い指摘も混ざります。省くと、前回入力したレベルを使います。記事は、変更のリスクが変わったらレベルを指定し直すよう勧めています。
+- `--fix` は指摘を作業ツリーに適用します。バックグラウンドのレビューが編集したファイルは、`/rewind` で戻らないことがあります。記事は、先にコミットしておくよう勧めています。
+- レビューは `CLAUDE.md` と、既定ブランチにあるルートの `REVIEW.md` に従います。
+- 記事は、最初に何度か実行し、何を見つけ、何を誤るかを把握するよう勧めています。
+- `/code-review ultra` <Badge text="Preview" variant="tip" size="small" class="badge preview" /> はクラウドで動く深いレビューです。記事は、プランとは別に課金される場合があるため、先にドキュメントを読むよう勧めています。
+
+対象の指定とオプションは [`/code-review`: セッション内のレビュー](/claude-code-deep-dive/ja/automation/code-review/#ch47-local) にあります。仕様と照らすレビューは [仕様と照らしてレビューさせる](/claude-code-deep-dive/ja/guide/verification/#gd2-spec) で扱います。
+
+<div class="src">
+  出典: [claude.dev「A practical guide to shipping with Claude Code」](https://claude.dev/blog/the-work-after-you-open-a-pr/)（2026-11-24） · 裏付け: [code-review-local#choose-what-to-review](https://code.claude.com/docs/en/code-review-local#choose-what-to-review) · [#what-the-review-reads-and-edits](https://code.claude.com/docs/en/code-review-local#what-the-review-reads-and-edits) · [#tune-effort-and-arguments](https://code.claude.com/docs/en/code-review-local#tune-effort-and-arguments) · [#escalate-to-ultrareview](https://code.claude.com/docs/en/code-review-local#escalate-to-ultrareview)
+</div>
+
+<span id="gd-ship-ship" />
+
+## 次の PR は `/ship` で出す
+
+公式ドキュメントは、変更が終わったら `/ship` を使うとしています。`/ship` は次の順に進みます。
+
+<Steps>
+
+1. 変更をコミットし、ブランチを push して、PR を開きます。
+2. `/code-review` で変更をレビューします。
+3. PR を最長 7 日間見守ります。失敗したチェック、マージの競合、レビュアーのコメント、レビューの指摘に対応し、修正を push します。
+4. 準備ができたら、ユーザーが自分でマージします。
+
+</Steps>
+
+実行の前に、公式ドキュメントは次の確認を挙げています。
+
+- `git status` を見て、PR に入れないファイルを外します。`/ship` は新しいファイルも含めて、未コミットの変更をすべてコミットできます。
+- ファイルの中身に秘密情報がないかを自分で確かめます。`/ship` が調べるのはファイル名だけです。
+- Claude と書いた変更なら、同じセッションで実行します。Claude は会話からコミットメッセージを書きます。PR を見られる人は、そのメッセージも読めます。
+- 公開リポジトリでは、先に自分でコミットします。`/ship` は公開リポジトリで変更をコミットしません。
+- `CLAUDE.md`・GitHub Actions のワークフロー・`.gitignore` のような、規則や実行を決めるファイルは自分でコミットします。`/ship` はコミットから外します。
+
+見守りの間は、次の条件を守ります。
+
+- 無人で進めるなら auto mode にします。Manual と `acceptEdits` では、確認のたびに待ちます。plan mode・`bypassPermissions`・バックグラウンドセッションでは見守りが始まりません。
+- セッションを開いたまま、コンピューターをスリープさせず、PR のブランチをチェックアウトしておきます。次の変更は別のフォルダで始めます。
+- 見守りはモデルのターンを使い、プランの使用量か API の請求に入ります。記事は、最初の 1 回は近くで様子を見るよう勧めています。
+
+:::caution[注意]
+公式ドキュメントは、ベースブランチにマージできる人と、自分のブランチに push できる人を全員信頼できる場所でだけ見守りを動かすよう警告しています。該当する人は、ユーザーの認証情報を使ってユーザーのコンピューターでプログラムを実行できるためです。
+:::
+
+GitHub では v2.1.333 以降、GitLab・Bitbucket・Azure DevOps では v2.1.348 以降で使えます。コマンドの詳細は [Claude Ship](/claude-code-deep-dive/ja/automation/claude-ship/) にあります。
+
+<div class="src">
+  出典: [ship-command#set-up-%2Fship-and-%2Fsteward](https://code.claude.com/docs/en/ship-command#set-up-%2Fship-and-%2Fsteward) · [#get-your-change-ready](https://code.claude.com/docs/en/ship-command#get-your-change-ready) · [#run-%2Fship-on-a-finished-change](https://code.claude.com/docs/en/ship-command#run-%2Fship-on-a-finished-change) · [#keep-working-while-a-watch-runs](https://code.claude.com/docs/en/ship-command#keep-working-while-a-watch-runs) · [ship-command-troubleshooting#public-repositories-and-files-that-%2Fship-doesn’t-commit](https://code.claude.com/docs/en/ship-command-troubleshooting#public-repositories-and-files-that-%2Fship-doesn’t-commit) · [claude.dev「A practical guide to shipping with Claude Code」](https://claude.dev/blog/the-work-after-you-open-a-pr/)（2026-11-24） · 裏付け: [ship-command#when-to-use-%2Fship-and-%2Fsteward](https://code.claude.com/docs/en/ship-command#when-to-use-%2Fship-and-%2Fsteward)
+</div>
+
+<span id="gd-ship-steward" />
+
+## 開いている PR は `/steward` で見守る
+
+レビューが済んでいて、マージまでの対応だけを任せたい PR では、ブランチをチェックアウトして `/steward` を実行します。`/steward` はレビューを省き、見守りだけを始めます。
+
+- 記事は、チェックが失敗している PR と、競合を繰り返す PR を向いている例に挙げています。設計を議論している途中の PR は向かないとしています。議論に決着をつけるのは PR の作者だからです。
+- 止めるには `/steward stop` を実行します。ターミナルでは、入力欄か Claude の作業中に <kbd>Esc</kbd> を押しても見守りが終わることがあります。
+- `/steward` は、組織が設定する PR Steward <Badge text="Beta" variant="note" size="small" class="badge beta" /> とは別の機能です。`/steward` はユーザーのセッションで、ユーザーのサインインを使って動きます。
+
+どのチェックが重要か、テストをどう実行するかは、リポジトリのルートの `.claude/skills/steward/SKILL.md` に書いておけます。PR Steward も同じファイルを読みます。記事は次のような例を示しています。
+
+```markdown title=".claude/skills/steward/SKILL.md"
+---
+name: steward
+description: House rules for looking after PRs in this repository
+user-invocable: false
+disable-model-invocation: true
+---
+
+- Regenerate the lockfile with npm install; don't edit it by hand.
+- `e2e-nightly` is flaky. Re-run it once before looking for a cause.
+- Run npm test and npm run lint before pushing a fix.
+- Leave comments about API design to the author.
+```
+
+このファイルで、見守りの間に Claude Code が止める操作は変えられません。記事は、リポジトリにマージできる人なら誰でもこのファイルを編集できるため、CI の変更と同じ注意でレビューするよう勧めています。
+
+<div class="src">
+  出典: [ship-command#start-a-watch-with-%2Fsteward](https://code.claude.com/docs/en/ship-command#start-a-watch-with-%2Fsteward) · [#save-instructions-for-watches-in-a-repository](https://code.claude.com/docs/en/ship-command#save-instructions-for-watches-in-a-repository) · [#what-ends-a-watch](https://code.claude.com/docs/en/ship-command#what-ends-a-watch) · [claude.dev「A practical guide to shipping with Claude Code」](https://claude.dev/blog/the-work-after-you-open-a-pr/)（2026-11-24） · 裏付け: [ship-command#what-claude-does-during-a-watch](https://code.claude.com/docs/en/ship-command#what-claude-does-during-a-watch)
+</div>
+
+<span id="gd-ship-escalate" />
+
+## 大きな判断は人に戻させる
+
+記事によると、見守り中の Claude は小さな変更を自分で行い、大きな判断は人に戻すよう指示されています。戻す例は、新しい API や範囲の拡大のような設計し直しの依頼と、解決できなかったセキュリティの問題です。公式ドキュメントは、PR Steward とクラウドセッションの auto-fix について、同じ向きの既定を示しています。
+
+| 状況 | Claude の既定の動き |
+| --- | --- |
+| 名前の変更やテストの追加のような小さな依頼 | PR Steward が変更を push し、スレッドを解決する |
+| 大きな依頼、設計に関わる依頼 | PR Steward は返信だけをする。レビュアーがどの変更にするかを指定しない限り、push もスレッドの解決もしない |
+| 複数の読み方ができる依頼、アーキテクチャに大きく関わる依頼 | auto-fix は、動く前にユーザーに尋ねる |
+| 人の承認を待つ Claude Approvals のチェック | PR Steward は手を付けない |
+| マージ | ユーザーが行う |
+
+- 指摘や返信を先に確認したいときは、レビューの実行中に次のように送ります。Claude への依頼であり、Claude Code は強制しません。
+
+```text
+From now on, don't push code changes or reply to reviewers without asking me first. Show me the review findings and wait.
+```
+
+- ユーザーのメッセージなしに動くとき、Claude Code は PR のマージ・承認・自動マージの有効化・force push を行う `gh` と `git` の直接のコマンドを止めます。
+- 何がマージできるかを最後に決めるのは、ユーザーの権限とリポジトリのブランチルールです。ブランチルールが他の人の承認なしのマージを許していると、見守りがマージにつながることがあります。例外のない条件はブランチルールに置きます。
+
+<div class="src">
+  出典: [claude.dev「A practical guide to shipping with Claude Code」](https://claude.dev/blog/the-work-after-you-open-a-pr/)（2026-11-24） · 裏付け: [pr-steward-pull-requests#default-instructions-for-pr-steward](https://code.claude.com/docs/en/pr-steward-pull-requests#default-instructions-for-pr-steward) · [pr-steward#what-pr-steward-fixes](https://code.claude.com/docs/en/pr-steward#what-pr-steward-fixes) · [claude-code-on-the-web#how-claude-responds-to-pr-activity](https://code.claude.com/docs/en/claude-code-on-the-web#how-claude-responds-to-pr-activity) · [ship-command#ask-claude-to-check-with-you-first](https://code.claude.com/docs/en/ship-command#ask-claude-to-check-with-you-first) · [#what-claude-code-blocks-during-a-watch](https://code.claude.com/docs/en/ship-command#what-claude-code-blocks-during-a-watch) · [#when-a-watch-can-lead-to-a-merge](https://code.claude.com/docs/en/ship-command#when-a-watch-can-lead-to-a-merge)
+</div>
+
+<span id="gd-ship-rules" />
+
+## 繰り返す指摘を規則にする
+
+記事は、同じ指摘や準備の手順が繰り返されたら、読む相手に合わせてファイルに書くよう勧めています。
+
+| 繰り返すもの | 置き場所 |
+| --- | --- |
+| コードが従う規約 | `CLAUDE.md` |
+| レビューだけの規則 | `REVIEW.md` |
+| アプリの起動と確認の手順 | `.claude/skills/verify/SKILL.md` |
+| PR の見守り方 | `.claude/skills/steward/SKILL.md` |
+
+- 記事は、2 つ以上の PR で繰り返した指摘だけを規則の候補にし、規則を足す PR を人が承認する運用を勧めています。要らなくなった規則は消します。
+- claude.dev の別の記事（2026-12-16）は、数週間ごとにマージ済みの PR のコメントと revert を調べさせる方法を示しています。テストか lint の規則にできるものは先にそちらへ回し、できないものだけを `REVIEW.md` の 1 行にします。
+- `REVIEW.md` はベースブランチか既定ブランチから読まれ、レビュー中の PR が加えた変更は使われません。規則の変更は先にマージします。
+- 重大度を下げる指示、対象外のパス、Nit の上限を Code Review が守るのは、保護した既定ブランチの `REVIEW.md` を読むときです。公式ドキュメントは、既定ブランチの保護を勧めています。
+- ローカルの `/code-review` も、v2.1.333 以降はルートの `REVIEW.md` に従います。
+
+```markdown title="REVIEW.md"
+# Review instructions
+
+## Always check
+- Database queries are scoped to the caller's tenant.
+- New API routes have an integration test.
+
+## Keep it quiet
+- Report at most five Nits.
+- Skip generated files and lockfiles.
+```
+
+規則の効果は `/eval-builder` <Badge text="Beta" variant="note" size="small" class="badge beta" /> で測れます。過去の PR に `/code-review` をかけ、後で直したバグを見つけられたかを調べます。公式ドキュメントは、ルートの `REVIEW.md` を変えるとき、マージの前に効果を確かめる用途を挙げています。
+
+<div class="src">
+  出典: [claude.dev「A practical guide to shipping with Claude Code」](https://claude.dev/blog/the-work-after-you-open-a-pr/)（2026-11-24。`REVIEW.md` の例は抜粋） · [claude.dev「Rethinking Claude Code best practices」](https://claude.dev/blog/rethinking-claude-code-best-practices/)（2026-12-16） · 裏付け: [code-review-customize#use-review-md-for-review-only-rules](https://code.claude.com/docs/en/code-review-customize#use-review-md-for-review-only-rules) · [#which-branch-review-md-is-read-from](https://code.claude.com/docs/en/code-review-customize#which-branch-review-md-is-read-from) · [code-review-local#what-the-review-reads-and-edits](https://code.claude.com/docs/en/code-review-local#what-the-review-reads-and-edits) · [eval-builder#when-to-use-%2Feval-builder](https://code.claude.com/docs/en/eval-builder#when-to-use-%2Feval-builder)
+</div>
+
+<span id="gd-ship-policy" />
+
+## チームの承認ポリシーは observe mode から始める
+
+Team と Enterprise では、組織の PR に Claude Ship のエージェントを使えます。公式ドキュメントは、1 つのリポジトリで、次の順に 1 つずつ有効にするよう勧めています。
+
+<Steps>
+
+1. Code Review を設定します。
+2. PR Steward <Badge text="Beta" variant="note" size="small" class="badge beta" /> を設定します。最初は **Manual (@claude steward)** にします。上限を設定するまで、PR Steward だけの支出上限はありません。
+3. Claude Approvals <Badge text="Beta" variant="note" size="small" class="badge beta" /> を observe mode で始めます。
+
+</Steps>
+
+observe mode では、**Claude Approvals** のチェックがポリシーの判断を表示します。Claude は承認せず、チェックは通常、合格として扱われます。次のポリシーは、公式ドキュメントが示す最初の例の 1 つです。強制した後は、多くの PR で作者のほかに 1 人の承認が必要になります。
+
+```yaml title=".claude/approvals.yml"
+version: 1
+mode: observe
+rules:
+  - purpose: "A change takes two people."
+    paths: ["**"]
+    verdict: { claude: comments, seats: 2 }
+    advisory: [claude/code_review]
+  - purpose: "A change in a .claude folder takes two people."
+    paths: ["**/.claude/**"]
+    nested: inherit
+    verdict: { claude: comments, seats: 2 }
+```
+
+- `mode` の行がないポリシーは強制されます。最初は `mode: observe` を必ず書きます。
+- `claude/code_review` の行は残します。ポリシーを置くと、規則がこの分類器を挙げていない PR では、自動の Code Review が通常止まるためです。
+- observe mode でも、ポリシーが始めるレビューと分類器の実行は課金されます。
+- 公式ドキュメントは、チェックのタイトルがレビュアーの判断と合ってから強制に切り替えるよう勧めています。記事は、1〜2 週間後にマージ済みの PR を見直し、ポリシーが「承認する」とした変更にレビュアーが修正を求めた例を最優先で直すよう勧めています。
+
+強制への切り替えは、次の順に行います。
+
+<Steps>
+
+1. `mode: observe` の行を消してマージします。
+2. 5 分後に、observe mode の判定が残っている PR へ `@claude approvals rerun` とコメントします。
+3. GitHub のブランチルールで **Claude Approvals** のチェックを必須にし、提供元に Claude のアプリを選びます。
+4. `.claude/` 配下を変える PR を開き、マージが止まることを確かめます。
+
+</Steps>
+
+:::caution[注意]
+Claude の承認は、GitHub の「1 人の承認が必要」というブランチルールを満たせます。`seats: 1` は PR の作者だけでも満たせます。公式ドキュメントは、強制の前に、ポリシーとブランチルールを合わせて確かめるよう勧めています。
+:::
+
+ポリシーの書式と設定の詳細は [Claude Ship](/claude-code-deep-dive/ja/automation/claude-ship/)、組織への導入は [チームへの導入](/claude-code-deep-dive/ja/guide/team-rollout/) にあります。
+
+<div class="src">
+  出典: [claude-ship#set-up-claude-ship](https://code.claude.com/docs/en/claude-ship#set-up-claude-ship) · [approvals-setup#keep-two-people-on-each-change](https://code.claude.com/docs/en/approvals-setup#keep-two-people-on-each-change) · [#enforce-your-policy-and-require-claude-approvals](https://code.claude.com/docs/en/approvals-setup#enforce-your-policy-and-require-claude-approvals) · [#switch-from-observe-mode-to-enforcement](https://code.claude.com/docs/en/approvals-setup#switch-from-observe-mode-to-enforcement) · [approvals#keep-automatic-code-reviews](https://code.claude.com/docs/en/approvals#keep-automatic-code-reviews) · [approvals-github-rules#merges-without-human-review](https://code.claude.com/docs/en/approvals-github-rules#merges-without-human-review) · [claude.dev「A practical guide to shipping with Claude Code」](https://claude.dev/blog/the-work-after-you-open-a-pr/)（2026-11-24） · 裏付け: [approvals-setup#turn-on-approvals-in-observe-mode](https://code.claude.com/docs/en/approvals-setup#turn-on-approvals-in-observe-mode)
+</div>

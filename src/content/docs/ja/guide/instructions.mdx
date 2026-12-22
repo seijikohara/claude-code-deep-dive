@@ -1,11 +1,11 @@
 ---
 title: "指示と CLAUDE.md"
-description: "Claude がリポジトリから読み取れない情報を、プロンプト・CLAUDE.md・rules・Skill・ツール接続で渡す方法をまとめます。判断に任せる指示と強制する設定の分け方も扱います。"
+description: "Claude がリポジトリから読み取れない情報だけを、プロンプト・CLAUDE.md・rules・Skill・ツール接続で渡す方法をまとめます。判断に任せる指示と強制する設定の分け方、現在のモデルに要らなくなった指示の外し方も扱います。"
 sidebar:
   order: 1
 ---
 
-Claude がリポジトリから読み取れない情報を、プロンプト・CLAUDE.md・rules・Skill・ツール接続で渡す方法をまとめます。判断に任せる指示と強制する設定の分け方も扱います。
+Claude がリポジトリから読み取れない情報だけを、プロンプト・CLAUDE.md・rules・Skill・ツール接続で渡す方法をまとめます。判断に任せる指示と強制する設定の分け方、現在のモデルに要らなくなった指示の外し方も扱います。
 
 <span id="gd1-deterministic" />
 
@@ -21,7 +21,9 @@ Claude がリポジトリから読み取れない情報を、プロンプト・C
 | どれだけ使うか | effort、Claude 自身のペース                      | `-p` での `--max-turns`・`--max-budget-usd`、設定した spend limit |
 | 最終判断       | Claude による作業の要約                          | ブランチ保護、マージを承認する人                                  |
 
-公式ドキュメントは、CLAUDE.md にはコードから分からないことだけを書くよう勧めています。判定には 2 つの問いを使います。「コードを読めば分かるか」「Claude は実際に見に行くか」が両方 yes なら書きません。
+公式ドキュメントは、たいていの場合は Claude の判断に任せるほうがよいとしています。ほとんどの指針には例外があり、目の前のコードを読んだ Claude のほうが、前もって書いた規則より適切に判断できることが多いためです。強制する設定は、判断に任せたくない規則にだけ使います。例は、`src/gen/` の生成されたクライアントを編集しない、ファイルを作った後に必ずライセンスヘッダーのスクリプトを実行する、といったプロジェクト固有の規則です。
+
+CLAUDE.md には、コードから分からないことだけを書くよう勧めています。判定には 2 つの問いを使います。「コードを読めば分かるか」「Claude は実際に見に行くか」が両方 yes なら書きません。
 
 - 作業の確認方法: テスト・型チェック・lint の正確なコマンド、1 ファイルだけのテスト方法
 - コードが誤解を招く箇所: 新しいコードで真似してはいけない古いパターンなど
@@ -30,11 +32,37 @@ Claude がリポジトリから読み取れない情報を、プロンプト・C
 
 * 例外が 1 つも許されない規則は、フック・deny ルール・managed settings に置くよう勧めています。CLAUDE.md の規則は、Claude が「当てはまらない」と判断できるガイドラインです（[例外のないルールの強制](/claude-code-deep-dive/ja/guide/enforcement/)）。
 * 強調を足しても守られない行は、フックに移す合図とされています。逆に、好みにすぎないことをフックにしているなら、フックを消して Claude の判断に任せるよう勧めています。
-* IMPORTANT や全大文字の強調は、不要になった助言に挙げられています。重ねると規則を過剰に当てはめやすくなるためです（[指示を IMPORTANT や全大文字で強調する](/claude-code-deep-dive/ja/guide/stop-doing/#gd10-emphasis)）。
-* アーキテクチャやファイル構成の説明も、不要になった助言に挙げられています。memory ページとの食い違いは [2 系統のメモリ: CLAUDE.md と auto memory](/claude-code-deep-dive/ja/fundamentals/memory/#ch09-two-systems) にあります。
 
 <div class="src">
-  出典: [best-practices#deterministic-and-non-deterministic-instructions](https://code.claude.com/docs/en/best-practices#deterministic-and-non-deterministic-instructions) · [#tell-claude-what-it-cant-see](https://code.claude.com/docs/en/best-practices#tell-claude-what-it-cant-see) · [#keep-claude-md-short](https://code.claude.com/docs/en/best-practices#keep-claude-md-short) · [#enforce-the-rules-that-cant-have-exceptions](https://code.claude.com/docs/en/best-practices#enforce-the-rules-that-cant-have-exceptions) · [#what-you-can-stop-doing](https://code.claude.com/docs/en/best-practices#what-you-can-stop-doing)
+  出典: [best-practices#deterministic-and-non-deterministic-instructions](https://code.claude.com/docs/en/best-practices#deterministic-and-non-deterministic-instructions) · [#tell-claude-what-it-cant-see](https://code.claude.com/docs/en/best-practices#tell-claude-what-it-cant-see) · [#keep-claude-md-short](https://code.claude.com/docs/en/best-practices#keep-claude-md-short) · [#enforce-the-rules-that-cant-have-exceptions](https://code.claude.com/docs/en/best-practices#enforce-the-rules-that-cant-have-exceptions)
+</div>
+
+<span id="gd1-remove" />
+
+## 要らなくなった指示を外す
+
+claude.dev のブログ記事（2026-12-16）は、以前のモデルのために足した指示を CLAUDE.md から外すよう勧めています。新しいモデルは意図を読み取る力が上がっており、以前と同じ強さで念を押すと、かえって脇道にそれることがあるためです。
+
+| 外すもの | 理由 |
+| --- | --- |
+| フォルダ構成のようなコードの説明 | Claude はコードを自分で読む。説明は古くなる |
+| 「think hard」「be thorough」 | 考える量は effort で決める |
+| IMPORTANT や MUST の全大文字 | 当てはめる範囲が広がりすぎる。規則は残し、普通の文で書く |
+| 順を追った手順 | 目標が分かれば Claude が手順を選べる。リリースのような本物の手順は Skill に置く |
+| 何か月も前の誤りへの対処 | 別のモデルの誤りだった可能性がある。再発するかを確かめる |
+| フォーマットのようにツールで確かめられること | linter かフックなら毎回実行される。先に用意する |
+
+- `/doctor prompt-audit` は、古いモデル向けの指示、存在しないファイルやコマンドへの参照、互いに矛盾する指示を探し、変更案を示します。頼むまでファイルは変わりません。記事は、新しいモデルに移るたびに実行し直すよう勧めています。
+- 残す規則には理由を添えるよう勧めています。「API のルートでは認証ヘルパーを使う。期限切れのトークンを更新するため」と書けば、要らない場所も Claude に伝わります。
+- 「決して」「必ず」と書いた行も、CLAUDE.md にある限り判断はモデルに任されます。破られては困るものは、deny ルール・フック・CI のチェックに移します（[例外のないルールの強制](/claude-code-deep-dive/ja/guide/enforcement/)）。
+
+* memory ページも、矛盾する指示があると Claude がどちらかを任意に選ぶため、古い指示や矛盾する指示を定期的に消すよう勧めています。
+* Claude Developer Platform の「Prompting Claude Fable 5.2」は、Fable 5.2 へ移る前に、理由がなくなった注意書きをメモリ・メモ・指示ファイルから消し、絶対的な規則には範囲と理由を書き足すよう勧めています。
+
+不要になった助言の一覧と、出典どうしの食い違いは [やめてよい習慣](/claude-code-deep-dive/ja/guide/stop-doing/) にあります。
+
+<div class="src">
+  出典: [claude.dev「Rethinking Claude Code best practices」](https://claude.dev/blog/rethinking-claude-code-best-practices/)（2026-12-16） · 裏付け: [best-practices#what-you-can-stop-doing](https://code.claude.com/docs/en/best-practices#what-you-can-stop-doing) · [memory#audit-your-instruction-files](https://code.claude.com/docs/en/memory#audit-your-instruction-files) · [#write-effective-instructions](https://code.claude.com/docs/en/memory#write-effective-instructions) · [Claude Developer Platform「Prompting Claude Fable 5.2」](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2#review-instructions-written-for-earlier-models)（日付の記載なし、2026-12-22 取得）
 </div>
 
 <span id="gd1-prompt" />
@@ -58,10 +86,11 @@ prompt library のページは、効くプロンプトに共通する型とし�
 - エラー・ログ・スクリーンショットそのものを渡します。
 - 答えの形式・長さ・読み手を指定します。毎回の既定にするなら output style を使います。
 
+* claude.dev のブログ記事（2026-12-21）は、Opus 5.6 に大きな課題を渡すとき、良い結果の姿と採点の方法を伝え、進め方は決めずに残すよう勧めています。点数・失敗するテスト・超えるべき数値があれば渡します。prompt library のページの「手順ではなく結果を書く」と同じ向きの助言です。
 * Claude Developer Platform の「Prompting best practices」は、出力の書式を指定するとき、避けてほしいことより、してほしいことを書くよう勧めています。たとえば「Markdown を使わない」より「流れのある段落で書く」です。
 
 <div class="src">
-  出典: [best-practices#write-a-specific-prompt](https://code.claude.com/docs/en/best-practices#write-a-specific-prompt) · [prompt-library#what-makes-these-prompts-work](https://code.claude.com/docs/en/prompt-library#what-makes-these-prompts-work) · [common-workflows#reference-files-and-directories](https://code.claude.com/docs/en/common-workflows#reference-files-and-directories) · [Claude Developer Platform「Prompting best practices」](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices)（日付の記載なし、2026-11-12 取得）
+  出典: [best-practices#write-a-specific-prompt](https://code.claude.com/docs/en/best-practices#write-a-specific-prompt) · [prompt-library#what-makes-these-prompts-work](https://code.claude.com/docs/en/prompt-library#what-makes-these-prompts-work) · [common-workflows#reference-files-and-directories](https://code.claude.com/docs/en/common-workflows#reference-files-and-directories) · [claude.dev「Getting the most out of Opus 5.6」](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/)（2026-12-21） · 裏付け: [prompt-library#what-makes-these-prompts-work](https://code.claude.com/docs/en/prompt-library#what-makes-these-prompts-work) · [Claude Developer Platform「Prompting best practices」](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices)（日付の記載なし、2026-12-22 取得）
 </div>
 
 <span id="gd1-brainstorm" />
@@ -105,16 +134,16 @@ I want to add rate limiting to the public API but haven't thought it through yet
 - 型チェックの行はコマンドだけです。Claude が自分の作業を確かめるにはコマンドが分かれば足ります。合格を強制したい場合は `Stop` フックの役目です（[Stop フックで合格を強制する](/claude-code-deep-dive/ja/guide/verification/#gd2-stop-hook)）。
 - `/init` で下書きを作り、そこから行を削るよう勧めています。memory ページは 1 ファイル 200 行未満を目安にしています。
 - `/doctor` は、コードから導ける内容の削除を提案します。ディレクトリ構成・依存の一覧・アーキテクチャ概要を削り、落とし穴・理由・ツールの既定と違う規約は残します。
-- `/doctor prompt-audit` は、古いモデル向けの指示、存在しないファイルへの参照、互いに矛盾する指示を報告します。頼むまでファイルは変更しません。
+- memory ページは、足す時期の目安として、Claude が同じ誤りを 2 回した、レビューで見つかった、前のセッションと同じ訂正をまた書いた、新しいメンバーにも必要、の 4 つを挙げています。
 - 個人の好みは `CLAUDE.local.md` に書き、`.gitignore` に加えます。
-- 読み込まれたかは、セッションで `/context all` を実行し、**Memory files** の一覧で確かめます。
+- リポジトリに `AGENTS.md` だけがあるなら、Claude は `AGENTS.md` を読みます。`CLAUDE.md` か `CLAUDE.local.md` を足すと読まなくなります。両方を読ませるには、足したファイルに `@AGENTS.md` と書いて取り込みます。
+- 読み込まれたかは、Remote Control を切った新しいセッションで `/context all` を実行し、**Memory files** の一覧で確かめます。
 - 書いてあるのに守られない行に IMPORTANT を足しても、たいてい直らないとしています。ファイルが長くなって埋もれているか、例外のない規則でフックに置くべきかのどちらかです。
 
-* claude.dev のブログ記事（2026-07-24）は、社内での使い方を振り返り、システムプロンプト・CLAUDE.md・Skill で Claude を縛りすぎていたとしています。かつて必要だった制約の多くは消し、周囲の文脈とモデルの判断に任せられたと書いています。memory ページも、矛盾する指示があると Claude がどちらかを任意に選ぶため、古い指示や矛盾する指示を定期的に消すよう勧めています。
-* Claude Developer Platform の「Prompting Claude Fable 5.2」は、Fable 5.2 へ移る前に、理由がなくなった注意書きをメモリ・メモ・指示ファイルから消すよう勧めています。
+要らなくなった行の見直し方は [要らなくなった指示を外す](#gd1-remove) にあります。
 
 <div class="src">
-  出典: [best-practices#keep-claude-md-short](https://code.claude.com/docs/en/best-practices#keep-claude-md-short) · [memory#write-effective-instructions](https://code.claude.com/docs/en/memory#write-effective-instructions) · [#audit-your-instruction-files](https://code.claude.com/docs/en/memory#audit-your-instruction-files) · [#my-claude-md-is-too-large](https://code.claude.com/docs/en/memory#my-claude-md-is-too-large) · [claude.dev「The new rules of context engineering for Claude 5 generation models」](https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/)（2026-07-24） · 裏付け: [memory#write-effective-instructions](https://code.claude.com/docs/en/memory#write-effective-instructions) · [Claude Developer Platform「Prompting Claude Fable 5.2」](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2)（日付の記載なし、2026-11-12 取得）
+  出典: [best-practices#keep-claude-md-short](https://code.claude.com/docs/en/best-practices#keep-claude-md-short) · [memory#write-effective-instructions](https://code.claude.com/docs/en/memory#write-effective-instructions) · [#when-to-add-to-claude-md](https://code.claude.com/docs/en/memory#when-to-add-to-claude-md) · [#agents-md](https://code.claude.com/docs/en/memory#agents-md) · [#share-one-file-with-other-coding-tools](https://code.claude.com/docs/en/memory#share-one-file-with-other-coding-tools) · [#my-claude-md-is-too-large](https://code.claude.com/docs/en/memory#my-claude-md-is-too-large)
 </div>
 
 <span id="gd1-rules" />
@@ -168,7 +197,7 @@ disable-model-invocation: true
 起動の制御は [呼び出し制御: 誰が・どこで・いくつ](/claude-code-deep-dive/ja/extensions/skills/#ch29-invocation)、全文が読まれる時期は [Skill 内のフック・supporting files・内容のライフサイクル](/claude-code-deep-dive/ja/extensions/skills/#ch29-hooks-files) にあります。
 
 <div class="src">
-  出典: [best-practices#put-team-procedures-in-skills](https://code.claude.com/docs/en/best-practices#put-team-procedures-in-skills) · [skills#control-who-invokes-a-skill](https://code.claude.com/docs/en/skills#control-who-invokes-a-skill) · [#skill-content-lifecycle](https://code.claude.com/docs/en/skills#skill-content-lifecycle) · [memory#when-to-add-to-claude-md](https://code.claude.com/docs/en/memory#when-to-add-to-claude-md) · [claude.dev「The new rules of context engineering for Claude 5 generation models」](https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/)（2026-07-24） · 裏付け: [best-practices#put-team-procedures-in-skills](https://code.claude.com/docs/en/best-practices#put-team-procedures-in-skills) · [Claude Developer Platform「Skill authoring best practices」](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)（日付の記載なし、2026-11-12 取得）
+  出典: [best-practices#put-team-procedures-in-skills](https://code.claude.com/docs/en/best-practices#put-team-procedures-in-skills) · [skills#control-who-invokes-a-skill](https://code.claude.com/docs/en/skills#control-who-invokes-a-skill) · [#skill-content-lifecycle](https://code.claude.com/docs/en/skills#skill-content-lifecycle) · [memory#when-to-add-to-claude-md](https://code.claude.com/docs/en/memory#when-to-add-to-claude-md) · [claude.dev「The new rules of context engineering for Claude 5 generation models」](https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/)（2026-07-24） · 裏付け: [best-practices#put-team-procedures-in-skills](https://code.claude.com/docs/en/best-practices#put-team-procedures-in-skills) · [Claude Developer Platform「Skill authoring best practices」](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)（日付の記載なし、2026-12-22 取得）
 </div>
 
 <span id="gd1-tools" />
@@ -177,9 +206,9 @@ disable-model-invocation: true
 
 課題管理やエラーダッシュボードのように、情報が別のシステムにある場合について、公式ドキュメントは次の順を示しています。
 
-- そのシステムに CLI があれば、それがたいてい最も簡単な入口です。`gh` を入れてサインインしておけば、Claude は説明なしで PR を開き、レビューコメントを読みます。初めて見る CLI なら、`--help` を示せば足りるとしています。
-- CLI がなければ MCP を使います。シェルから `claude mcp add --transport http notion https://mcp.notion.com/mcp` のように追加すると、セッションの `/mcp` に表示されます。
-- 接続したサーバーは、使っていなくてもツール名と指示をコンテキストに加えます。そのため、要らないサーバーは `/mcp` でオフにするよう勧めています（[`/mcp` の操作・設定警告・自動再接続](/claude-code-deep-dive/ja/extensions/mcp/#ch30-reconnect)）。
+- そのシステムに CLI があれば、たいてい CLI が最も手間のかからない入口です。`gh` を入れてサインインしておけば、Claude は説明なしで PR を開き、レビューコメントを読みます。初めて見る CLI なら、`--help` を示せば足りるとしています。
+- CLI がなければ MCP を使います。シェルから `claude mcp add --transport http notion https://mcp.notion.com/mcp` のように追加し、追加したプロジェクトの新しいセッションで `/mcp` を開いて確かめます。
+- 接続したサーバーは、ツール名と指示をコンテキストに加えます。そのため、要らないサーバーは `/mcp` でオフにするよう勧めています（[`/mcp` の操作・設定警告・自動再接続](/claude-code-deep-dive/ja/extensions/mcp/#ch30-reconnect)）。
 - 型のある言語では、コードインテリジェンスのプラグインを入れると、Claude は多くのファイルを読まずに定義へ直接移れます（[MCP・MCPB・LSP サーバー](/claude-code-deep-dive/ja/extensions/plugins/#ch31-mcp-lsp)）。
 
 外部のサーバーやプラグインを入れる前の確認は、[信頼できない入力と拡張に備える](/claude-code-deep-dive/ja/guide/enforcement/#gd3-untrusted) にあります。
