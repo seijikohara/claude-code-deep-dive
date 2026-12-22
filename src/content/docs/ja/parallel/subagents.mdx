@@ -17,12 +17,14 @@ import { Badge } from "@astrojs/starlight/components";
 | ------------------ | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | システムプロンプト | エージェント自身のプロンプトと、作業ディレクトリなどの環境情報。Claude Code のシステムプロンプトは入らない | フォークはメイン会話と同じ                                      |
 | タスクメッセージ   | Claude が書く委譲プロンプト                                                                                | —                                                               |
-| CLAUDE.md          | メイン会話が読む全階層（`CLAUDE.local.md`、managed、`AGENTS.md` を含む）                                   | Explore・Plan は読まない。`omitClaudeMd` は managed だけ読む    |
+| CLAUDE.md          | メイン会話が読む全階層（`CLAUDE.local.md`、managed、`AGENTS.md` を含む）                                   | Explore・Plan・`web-fetch` は読まない。`omitClaudeMd` は managed だけ読む（managed 定義では何も読まない） |
 | Git status         | 起動時のスナップショット。専用 worktree ならその branch の状態                                             | Explore・Plan は読まない。`includeGitInstructions` で全体を off |
 | 事前読み込み Skill | `skills` に書いた Skill の全文                                                                             | 組み込みエージェントは読まない                                  |
 | 兄弟の一覧         | `main` と名前付きエージェントの一覧（`SendMessage` の宛先）。起動時点のスナップショット                    | `SendMessage` を持ち、他に名前付きがいる場合だけ                |
 
-- 会話履歴、呼び出し済みの Skill、読んだファイルは渡りません。出力スタイルとメイン会話の auto memory も届きません。
+- 会話履歴、呼び出し済みの Skill、読んだファイルは渡りません。出力スタイルも届きません。
+- CLAUDE.md を読まずに始まる Explore・Plan・`omitClaudeMd` の定義でも、サブディレクトリの `CLAUDE.md` と、パスが一致する規則は、対象のファイルを扱うときに読み込みます。
+- `claude -p` では、`--append-subagent-system-prompt`（v2.1.205 以降）か `--append-subagent-system-prompt-file`（v2.1.261 以降）の文を、フォーク以外の全サブエージェントのシステムプロンプトの末尾に足せます。
 - コンテキストウィンドウの大きさは、サブエージェント自身のモデルで決まります。
 - 作業ディレクトリはメイン会話と同じです。Bash の `cd` は呼び出しをまたいで残りません。
 
@@ -31,7 +33,7 @@ import { Badge } from "@astrojs/starlight/components";
 * 組み込み以外の `description` の合計が 15,000 トークンを超えると、起動時に警告が出ます（読み込みは続きます）。ツール名は `Agent` です（[組み込みツール](/claude-code-deep-dive/ja/settings/tools/)）。
 
 <div class="src">
-  出典: [sub-agents#what-loads-at-startup](https://code.claude.com/docs/en/sub-agents#what-loads-at-startup) · [#write-subagent-files](https://code.claude.com/docs/en/sub-agents#write-subagent-files) · [tools-reference#agent-tool-behavior](https://code.claude.com/docs/en/tools-reference#agent-tool-behavior)
+  出典: [sub-agents#what-loads-at-startup](https://code.claude.com/docs/en/sub-agents#what-loads-at-startup) · [#write-subagent-files](https://code.claude.com/docs/en/sub-agents#write-subagent-files) · [tools-reference#agent-tool-behavior](https://code.claude.com/docs/en/tools-reference#agent-tool-behavior) · [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags)
 </div>
 
 <span id="ch37-builtin" />
@@ -40,28 +42,39 @@ import { Badge } from "@astrojs/starlight/components";
 
 | エージェント                                                     | モデル                                                                                                                                                                    | ツールと用途                                                              |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `Explore`                                                        | メイン会話のモデル。メインが Fable なら、サブスクリプション・Console・`ANTHROPIC_BASE_URL` 経由は `opus` の Opus、クラウドプロバイダと Claude apps gateway はメインのまま | 読み取り専用（Write・Edit は拒否）。徹底度は quick・medium・very thorough |
-| `Plan`                                                           | メイン会話を継承（FORCE 時を除く）                                                                                                                                        | 読み取り専用。plan mode での調査                                          |
-| `general-purpose`                                                | 他で決まらなければ `CLAUDE_CODE_SUBAGENT_MODEL`、なければメイン                                                                                                           | 使える全ツール。探索と変更を伴う多段作業                                  |
+| `Explore`                                                        | 起動した会話のモデル。Fable なら、サブスクリプション・Console・`ANTHROPIC_BASE_URL` の LLM gateway では `opus` が指す Opus、Bedrock・Agent Platform・Foundry・Claude Platform on AWS・Claude apps gateway では Fable のまま | Bash と MCP ツールを含み、Edit・Write・NotebookEdit を除く。検索と調査。徹底度は quick・medium・very thorough |
+| `Plan`                                                           | 起動した会話を継承（FORCE 時を除く）                                                                                                                                      | Explore と同じツール。plan mode での実装計画の設計                                        |
+| `general-purpose`                                                | 解決順に従う。既定は起動した会話のモデル                                                                                                         | 使える全ツール。探索と変更を伴う多段作業                                  |
 | `claude`                                                         | 固有のモデルなし（解決順に従う）                                                                                                                                          | 全ツールの受け皿。Agent View で起動するセッションの既定                   |
-| `statusline-setup` / `claude-code-guide`                         | Sonnet / Haiku                                                                                                                                                            | `/statusline` の実行時 / Claude Code についての質問                       |
-| `web-fetch` <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" /> | —                                                                                                                                                                         | docs に記載なし。`-p` の init に出る                                      |
+| `statusline-setup` / `claude-code-guide`                         | Sonnet / Haiku（クラウドプロバイダや LLM gateway で Haiku が使えなければ切り替わる）                                                                                                                                                         | `/statusline` の実行時 / Claude Code についての質問                       |
+| `web-fetch` | Haiku。使えなければ起動した会話のモデル                                                                                                                                                                       | `WebFetch` で Web ページを読み、質問への答えを返す（次の節）                                    |
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p --safe-mode --setting-sources project \
     --strict-mcp-config --model haiku --output-format stream-json \
     --verbose "Reply with OK"
 "agents":["claude","Explore","general-purpose","Plan","web-fetch"]
 ```
 
-init の一部。`--safe-mode` では `statusline-setup` が消え、`claude-code-guide` はどの `-p` の init にも出ません。
+claude.ai アカウントでサインインした環境の init の一部です。`--safe-mode` を外すと `statusline-setup` が加わりました。`claude-code-guide` はどちらにも出ません。API キーで `ANTHROPIC_BASE_URL` に接続した場合は `web-fetch` が出ず、`tools` に `WebFetch` が入りました。
 
 - `general-purpose` がないと、`subagent_type` のない呼び出しは `subagent_type is required` で失敗します。
 - `CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS=1` は Explore と Plan だけを外します（v2.1.198 以降）。`-p`・SDK では `CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS=1` で全部を外せます。
-- 同名の `Explore` を user・project に置くと組み込みを上書きします（例: `model: haiku`）。
+- 同名の `Explore` を user・project に置くと組み込みを上書きします（例: `model: haiku`）。`--trust-workspace false` の self-hosted runner は、組み込みと同名の project 定義を無視します（v2.1.349 以降）。
+- 特定の 1 つを止めるには `Agent(<name>)` を、全部を止めるには `Agent` を `permissions.deny` に書きます。
+
+### `web-fetch` が Web ページを読む
+
+- claude.ai アカウントでサインインしたセッションで使われます（v2.1.287 以降）。Claude は URL と質問を `web-fetch` に渡し、答えだけを受け取ります。
+- `web-fetch` を使うセッションでは、メイン会話・フォーク・チームメイトは `WebFetch` を持ちません。他のサブエージェントは自分で呼べます。
+- 使われない環境では、Claude が `WebFetch` を直接呼びます。該当するのは、LLM gateway 経由（v2.1.330 以降）、Bedrock や `DISABLE_TELEMETRY` のように feature flag を取得しない環境、`Agent(web-fetch)` を deny した環境です。
+- `WebFetch` の権限ルールと、`WebFetch` に一致する `PreToolUse`・`PostToolUse` フックはそのまま効きます。`PostToolUse` が受け取る結果は、答えではなくページの本文です。
+- CLAUDE.md は managed を含めて読みません。取得先は `WebFetch` の権限ルールで制限します。
+- `SubagentStart`・`SubagentStop` は、managed settings で定義したフックだけが動きます。
+- `Agent` の呼び出しをフックで一律に止めている環境では、ページを取得できません。`Agent(web-fetch)` を deny すると直接の呼び出しに戻ります。
 
 <div class="src">
-  出典: [sub-agents#built-in-subagents](https://code.claude.com/docs/en/sub-agents#built-in-subagents) · [env-vars](https://code.claude.com/docs/en/env-vars) · 実機確認 2.1.321
+  出典: [sub-agents#built-in-subagents](https://code.claude.com/docs/en/sub-agents#built-in-subagents) · [tools-reference#the-web-fetch-subagent](https://code.claude.com/docs/en/tools-reference#the-web-fetch-subagent) · [env-vars](https://code.claude.com/docs/en/env-vars) · 実機確認 2.1.354
 </div>
 
 <span id="ch37-scopes" />
@@ -83,7 +96,7 @@ init の一部。`--safe-mode` では `statusline-setup` が消え、`claude-cod
 
 * プラグインではサブフォルダが ID に入ります。`my-plugin` の `agents/review/security.md` は `my-plugin:review:security` です。
 * プラグインのサブエージェントは `hooks`・`mcpServers`・`permissionMode` を無視します。
-* `~/.claude/agents/` と `.claude/agents/` は監視され、数秒で反映されます。再起動が必要なのは、開始時に `agents` ディレクトリがなかった場合、`--add-dir` 配下、`--disable-slash-commands` のセッションです。
+* `~/.claude/agents/` と `.claude/agents/` は監視され、数秒で反映されます。再起動が必要なのは、`--add-dir` 配下の定義と、`--disable-slash-commands` のセッションです。
 * `/agents` のウィザードは削除済みです（[改名・廃止・削除](/claude-code-deep-dive/ja/summary/renames/)）。作成と編集は Claude に頼むか、ファイルを直接書きます。
 
 <div class="src">
@@ -131,7 +144,7 @@ specific, actionable feedback on quality, security, and best practices.
 
 | フィールド          | 値と効果                                                                                                                                                                                                           |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `autoCompactWindow` | `100000`〜`1000000` の整数。自動圧縮の窓を下げるだけで、上げはしない。`200k` は 200 と読まれて範囲外になり、無視される（v2.1.296 以降）。環境変数との関係は [コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/) |
+| `autoCompactWindow` | `100000` 以上の整数（v2.1.296 以降）。自動圧縮の窓を下げるだけで、上げはしない。`--agent` と `agent` 設定では効かない。`CLAUDE_CODE_AUTO_COMPACT_WINDOW` もあれば小さい方が効く（[コンテキスト管理](/claude-code-deep-dive/ja/fundamentals/context/)） |
 | `skills`            | 起動時に Skill の全文を注入する（重複しない先頭 32 個まで）。`disable-model-invocation: true` の Skill（`/verify` を含む）は不可。未指定でも Skill ツールで呼べる                                                  |
 | `mcpServers`        | 設定済みサーバー名（親の接続を共有）か、インライン定義（`stdio`・`http`・`sse`・`ws`）。インラインは起動時に接続し、終了時に切断する                                                                               |
 | `hooks`             | このサブエージェントの実行中だけ動くフック。`Stop` は `SubagentStop` に変換される                                                                                                                                  |
@@ -139,7 +152,7 @@ specific, actionable feedback on quality, security, and best practices.
 | `background`        | `true` なら、Claude が待とうとしてもバックグラウンドのまま動く                                                                                                                                                     |
 | `omitClaudeMd`      | `true` で user・project・local の CLAUDE.md を読まない。managed は読む（managed 定義では何も読まない）。`--agent` では無視（v2.1.271 以降）                                                                        |
 | `effort`            | `low`〜`max`。セッションの effort に勝つが、`CLAUDE_CODE_EFFORT_LEVEL` には負ける                                                                                                                                  |
-| `isolation`         | `worktree` で一時 git worktree を使う。既定では親の `HEAD` でなく default branch から分岐。変更がなければ自動で消える                                                                                              |
+| `isolation`         | `worktree` で一時 git worktree を使う。既定では親の `HEAD` でなく default branch から分岐。変更がなければ Claude Code が消すことがある                                                                                              |
 | `color`             | `red`・`blue`・`green`・`yellow`・`purple`・`orange`・`pink`・`cyan`                                                                                                                                               |
 | `initialPrompt`     | `--agent` か `agent` 設定でメインとして動くときの最初のターン。コマンドと Skill も処理し、ユーザーのプロンプトの前に付く                                                                                           |
 | `experimental`      | キーは `cacheTtl`（`5m` か `1h`）だけ。usage credits 利用中は `1h` を無視。ファイル定義でだけ読む（v2.1.248 以降）                                                                                                 |
@@ -147,7 +160,7 @@ specific, actionable feedback on quality, security, and best practices.
 プラグインのサブエージェントでは `permissionMode`・`mcpServers`・`hooks`・`initialPrompt` が無視されます。
 
 <div class="src">
-  出典: [sub-agents#supported-frontmatter-fields](https://code.claude.com/docs/en/sub-agents#supported-frontmatter-fields) · [#subagent-auto-compact-window](https://code.claude.com/docs/en/sub-agents#subagent-auto-compact-window)
+  出典: [sub-agents#supported-frontmatter-fields](https://code.claude.com/docs/en/sub-agents#supported-frontmatter-fields) · [#set-the-auto-compact-window-for-one-subagent](https://code.claude.com/docs/en/sub-agents#set-the-auto-compact-window-for-one-subagent)
 </div>
 
 <span id="ch37-frontmatter-3" />
@@ -171,7 +184,7 @@ mcpServers:
 
 - インライン定義のサーバーはメイン会話に出ないので、ツール説明がメインのコンテキストを使いません。
 - `.claude/agents/` のインライン定義は、そのフォルダを信頼するまで読み込まれません（v2.1.238 以降）。親フォルダの信頼と `-p` は数えません。
-- `--strict-mcp-config` は `--agents` のインライン定義を絞りません。
+- `--strict-mcp-config`・`--bare`・managed の MCP 設定・`allowedMcpServers` と `deniedMcpServers` は、frontmatter のサーバーにも効きます。止めたサーバーは警告に出ます。`--agents` で渡したインライン定義には `--strict-mcp-config` が効きません。
 
 | `memory`  | 場所                                            |
 | --------- | ----------------------------------------------- |
@@ -179,12 +192,16 @@ mcpServers:
 | `project` | `.claude/agent-memory/<name-of-agent>/`（推奨） |
 | `local`   | `.claude/agent-memory-local/<name-of-agent>/`   |
 
-- `MEMORY.md` の先頭 200 行か 25KB を読み込み、Read・Write・Edit が自動で有効になります。auto memory が off なら効きません。
-- 次のファイルは報告なしで読み飛ばされます: `name` がない、`---` が 1 行目にない、`name` が `-` 始まり・`:` を含む・256 文字超、`description` がない、YAML が壊れている。
-- 事前確認は `claude plugin validate .claude/agents`（v2.1.233 以降。`name` 欠落は検出しない）です。綴り違いは `claude --debug` のログで `does not recognize or apply` を探します（v2.1.296 以降）。
+- `MEMORY.md` の先頭 200 行か 25KB を読み込み、Read・Write・Edit が自動で有効になります（メモリのディレクトリの外にも効く）。auto memory が off なら効きません。
+- 次のファイルは読み飛ばされ、理由がデバッグログに残ります: `name` が `-` 始まり・`:` を含む・256 文字超、`description` がない、YAML が壊れている。
+- `name` がないファイルと、`---` が 1 行目にないファイルは、エージェントの隣に置いた文書と見なされます。
+- プラグインの定義は、`name` がない場合や YAML が壊れている場合でも、ファイル名で読み込まれることがあります。
+- `/status` は、壊れたエージェントファイルを一覧します（v2.1.327 以降）。project とプラグインの定義は、frontmatter が 64 KB を超えると読み込まれず、`/status` にファイル名が出ます（v2.1.340 以降）。
+- 事前確認は `claude plugin validate .claude/agents` です。YAML の破損を検出し、`name` の欠落は検出しません。
+- `claude --debug` のログ（`~/.claude/debug/<session-id>.txt`）では、綴り違いのフィールドを `does not recognize or apply`（v2.1.296 以降）、無効な圧縮の窓を `invalid autoCompactWindow` で探します。
 
 <div class="src">
-  出典: [sub-agents#scope-mcp-servers-to-a-subagent](https://code.claude.com/docs/en/sub-agents#scope-mcp-servers-to-a-subagent) · [#enable-persistent-memory](https://code.claude.com/docs/en/sub-agents#enable-persistent-memory) · [#subagent-files-claude-code-skips](https://code.claude.com/docs/en/sub-agents#subagent-files-claude-code-skips)
+  出典: [sub-agents#scope-mcp-servers-to-a-subagent](https://code.claude.com/docs/en/sub-agents#scope-mcp-servers-to-a-subagent) · [#enable-persistent-memory](https://code.claude.com/docs/en/sub-agents#enable-persistent-memory) · [#subagent-files-claude-code-skips](https://code.claude.com/docs/en/sub-agents#subagent-files-claude-code-skips) · changelog 2.1.327, 2.1.340（リファレンス未掲載）
 </div>
 
 <span id="ch37-agents-flag" />
@@ -204,11 +221,12 @@ claude --agents '{
 
 - キーがエージェント名です（`-` 始まりは不可）。`prompt` は本文に当たり、空でもかまいません（v2.1.281 以降）。他は frontmatter と同じで、`color`・`experimental` は無視されます。
 - `-p` ではファイルパスも渡せます: `claude -p --agents ./agents.json "…"`（v2.1.281 以降）。対話セッションはパスを拒否します。`--safe-mode` では `--agents` 自体が無視されます。
+- 不正な定義があると起動時に `Invalid --agents configuration` で終了し、問題を最大 20 行まで示します。`--resume`・`--continue` で渡した JSON は検査しません。
 
 * `claude --agent code-reviewer` か設定の `"agent": "code-reviewer"` で、メインスレッド自体がそのエージェントになります。フラグが設定に勝ちます。
-* プロンプトが空でなければ既定のシステムプロンプトを置き換えます。CLAUDE.md は `omitClaudeMd` でも読みます。ヘッダーに `@<name>` が出て、再開時も復元されます。
+* プロンプトが空でなければ既定のシステムプロンプトを置き換えます。CLAUDE.md は `omitClaudeMd` でも読みます。ヘッダーに `@<name>` が出て、再開時も復元されます。独自のプロンプトを持つエージェントを `-p` で使うと、Git status のスナップショットなしで始まります。
 
-```text title="実測 2.1.321" frame="terminal"
+```text title="実測 2.1.354" frame="terminal"
 $ claude -p --agents '{"-bad":{"description":"d","prompt":"p"}}' "x"
 Error: Invalid --agents configuration:
 -bad: agent names must not start with '-'
@@ -217,7 +235,7 @@ Error: --agents file not found: <cwd>/missing.json (a value that is not a JSON o
 ```
 
 <div class="src">
-  出典: [sub-agents#choose-the-subagent-scope](https://code.claude.com/docs/en/sub-agents#choose-the-subagent-scope) · [#invoke-subagents-explicitly](https://code.claude.com/docs/en/sub-agents#invoke-subagents-explicitly) · [errors#invalid-agents-configuration](https://code.claude.com/docs/en/errors#invalid-agents-configuration) · 実機確認 2.1.321
+  出典: [sub-agents#choose-the-subagent-scope](https://code.claude.com/docs/en/sub-agents#choose-the-subagent-scope) · [#invoke-subagents-explicitly](https://code.claude.com/docs/en/sub-agents#invoke-subagents-explicitly) · [errors#invalid-agents-configuration](https://code.claude.com/docs/en/errors#invalid-agents-configuration) · 実機確認 2.1.354
 </div>
 
 <span id="ch37-model" />
@@ -226,21 +244,30 @@ Error: --agents file not found: <cwd>/missing.json (a value that is not a JSON o
 
 ### 解決順（詳細は [モデル選択](/claude-code-deep-dive/ja/fundamentals/models/#ch02-subagents)・[Effort と思考](/claude-code-deep-dive/ja/fundamentals/effort/#ch03-subagents)）
 
-- モデル: 呼び出し時の `model` → frontmatter の `model` → `CLAUDE_CODE_SUBAGENT_MODEL` → メイン会話のモデル。`CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` は前の 2 つを無視させます。
-- effort: frontmatter の `effort` → 呼び出し時の `effort`（v2.1.292 以降）→ `CLAUDE_CODE_EFFORT_LEVEL` の順に強くなります。
+- モデルは、先に当たったものを使います: 呼び出し時の `model` → frontmatter の `model`（`inherit` を含む）→ `CLAUDE_CODE_SUBAGENT_MODEL` → 起動した会話のモデル。mod の `agent.spawn` が指定したモデルは、呼び出し時の `model` に代わります。
+- effort も、先に当たったものを使います: `CLAUDE_CODE_EFFORT_LEVEL` → 呼び出し時の `effort`（v2.1.292 以降）→ frontmatter の `effort`。
 - 呼び出し時の `model` はエイリアス（`sonnet`・`opus`・`haiku`・`fable`）だけで、完全な ID や `inherit` は渡せません。
 - 呼び出し時の `model` と `effort` は、再開や追加メッセージのあとも効き続けます。
 
+### 全サブエージェントを 1 つのモデルにする
+
+- `CLAUDE_CODE_SUBAGENT_MODEL` にモデルを入れ、`CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` を付けます（v2.1.257 以降）。チームメイトと workflow のエージェントにも効きます。
+- FORCE の間、frontmatter の `model` は無視され、Claude は呼び出し時の `model` を渡せません。フォークと、`model: inherit` の `context: fork` の Skill は、起動した会話のモデルのままです。
+- FORCE だけを設定すると、メイン会話のモデルで動きます。Explore は組み込みの規則に従います。
+- `CLAUDE_CODE_SUBAGENT_MODEL` だけでは、Explore と Plan のモデルは変わりません。
+
 ### サブエージェント固有の規則
 
-- ファミリーのエイリアスがメインと同じファミリーなら、メインの正確なモデル（`[1m]` を含む）になります。
-- Anthropic API 以外で、Bedrock の未解決の application inference profile ARN のようにメインのファミリーが分からない場合も、`opus` はメインのモデルになります。`ANTHROPIC_DEFAULT_OPUS_MODEL` があれば対象外です。
-- `availableModels` で止められたファミリーは、許可された最新版に置き換わります（v2.1.222 以降。それ以前は継承モデル）。
-- extended thinking はメインの on/off を継承します（v2.1.198 以降）。サブエージェントごとの設定はありません。
+- ネストしたサブエージェントの「起動した会話」は、自分を起動したサブエージェントです。Haiku のサブエージェントが起動すると、`model` のない定義、`inherit`、Explore・Plan・`general-purpose`、フォークは Haiku で動きます。
+- ファミリーのエイリアスが起動した会話と同じファミリーなら、その会話と同じ版になります。別の版にするには完全な ID を書きます。
+- Anthropic API 以外で、照会できない Bedrock の ARN のように起動した会話のファミリーが分からない場合も、`opus` は同じモデルになります。版を選ぶには `ANTHROPIC_DEFAULT_OPUS_MODEL` を設定します。
+- `availableModels` で止められたモデルは、先に当たったものに置き換わります: エイリアスなら同じファミリーで許可された最新版（対応するプロバイダだけ）→ `CLAUDE_CODE_SUBAGENT_MODEL` → 起動した会話のモデル。
+- effort の指定が frontmatter にも呼び出しにもなければ、起動したサブエージェントの `effort` かそのターンだけの effort（Skill など）→ `CLAUDE_CODE_SUBAGENT_EFFORT`（v2.1.315 以降）の順に使います。どれもなければ、メイン会話と同じモデルのときだけセッションの effort を使います。フォーク・`context: fork` の Skill・チームメイトは対象外です。
+- extended thinking はメインの設定を継承します。サブエージェントごとの設定はありません。
 - 実際のモデルと effort は `/tasks` の行で確認できます（v2.1.242 以降）。
 
 <div class="src">
-  出典: [sub-agents#choose-a-model](https://code.claude.com/docs/en/sub-agents#choose-a-model) · [#choose-an-effort-level](https://code.claude.com/docs/en/sub-agents#choose-an-effort-level) · [#run-every-subagent-on-one-model](https://code.claude.com/docs/en/sub-agents#run-every-subagent-on-one-model)
+  出典: [sub-agents#choose-a-model](https://code.claude.com/docs/en/sub-agents#choose-a-model) · [#choose-an-effort-level](https://code.claude.com/docs/en/sub-agents#choose-an-effort-level) · [#run-every-subagent-on-one-model](https://code.claude.com/docs/en/sub-agents#run-every-subagent-on-one-model) · [#which-model-a-nested-subagent-runs-on](https://code.claude.com/docs/en/sub-agents#which-model-a-nested-subagent-runs-on) · [#when-an-allowlist-blocks-a-subagent-model](https://code.claude.com/docs/en/sub-agents#when-an-allowlist-blocks-a-subagent-model)
 </div>
 
 <span id="ch37-tools" />
@@ -248,15 +275,16 @@ Error: --agents file not found: <cwd>/missing.json (a value that is not a JSON o
 ## ツールフィルタ: 2 段の除外と `tools`・`disallowedTools`
 
 - メイン会話の組み込みツールと MCP ツールを継承し、2 つのフィルタで絞ります。フォークはどちらも通らず、メインと同じツールを持ちます。
-- **フィルタ 1（常に除外）**: `Agent`（深さ上限のとき）、`AskUserQuestion`、`EndConversation`、`EnterPlanMode`、`ExitPlanMode`（`permissionMode: plan` 以外）、`ScheduleWakeup`、`WaitForMcpServers`、`Workflow`。`tools` に書いても除かれます。
-- **フィルタ 2（バックグラウンド、既定）**: MCP ツールはすべて残り、組み込みは `Read` `Grep` `Glob` `LSP` `Bash` `PowerShell` `Edit` `Write` `NotebookEdit` `WebFetch` `WebSearch` `TodoWrite` `Skill` `ToolSearch` `EnterWorktree` `ExitWorktree` `Monitor` `TaskStop` `SendMessage` `Artifact` と `SubagentHandback` だけになります。
+- **フィルタ 1（常に除外）**: `Agent`（深さ上限のとき）、`AskUserQuestion`、`CodeHost`、`EndConversation`、`EnterPlanMode`、`ExitPlanMode`（`permissionMode: plan` 以外）、`propose_skills`、`ScheduleWakeup`、`WaitForMcpServers`、`Workflow`。`tools` に書いても除かれます。
+- **フィルタ 2（バックグラウンド、既定）**: MCP ツールはすべて残り、組み込みは `Read` `Grep` `Glob` `LSP` `Bash` `PowerShell` `Edit` `Write` `NotebookEdit` `WebFetch` `WebSearch` `TodoWrite` `Skill` `ToolSearch` `EnterWorktree` `ExitWorktree` `Monitor` `TaskStop` `SendMessage` `Artifact` `ListPlugins` `ListSkills` `SearchPlugins` `SearchSkills` `REPL` が残ります。それ以外の組み込みは、ほとんどが除かれます。
+- auto mode では、最終報告を渡す `SubagentHandback` が加わります（v2.1.271 以降）。分類器が報告を審査します。
 - 同じ定義でも前面と背景で結果が変わります。`LSP` は v2.1.280 から背景でも使えます。`ListAgents` は前面だけが継承します。
 
 * 両方あるときは `disallowedTools` を先に適用し、残りに `tools` を当てます。両方に書いたツールは除かれます。
 * MCP: `tools` に `mcp__github__*`、`disallowedTools` に `mcp__github`（全サーバーなら `mcp__*`）。名前に `__` を含むサーバーは `mcp__reports__v2__*` と書きます。
 * `Agent(worker, researcher)` の許可リストは `--agent` のメインスレッドでだけ効きます。サブエージェント定義では括弧内が無視されます。
 * コマンド単位の禁止は `permissions.deny` の `Bash(git push *)` で書きます。
-* `tools` が 1 つも解決できないと、通常は起動を拒否します（v2.1.208 以降）。例: `Agent 'code-reviewer' would be spawned with zero tools — refusing. Its tools list resolved to nothing: unrecognized [Grpe]. Fix the agent's tools frontmatter or pass a different subagent_type.`
+* `tools` に書いた名前が 1 つも解決できないと、通常は起動を拒否します（v2.1.208 以降）。空のリストは、ツールなしで起動します。例: `Agent 'code-reviewer' would be spawned with zero tools — refusing. Its tools list resolved to nothing: unrecognized [Grpe]. Fix the agent's tools frontmatter or pass a different subagent_type.`
 
 <div class="src">
   出典: [sub-agents#available-tools](https://code.claude.com/docs/en/sub-agents#available-tools) · [#restrict-which-tools-a-subagent-can-use](https://code.claude.com/docs/en/sub-agents#restrict-which-tools-a-subagent-can-use) · [#restrict-which-subagents-can-be-spawned](https://code.claude.com/docs/en/sub-agents#restrict-which-subagents-can-be-spawned) · [errors#agent-would-be-spawned-with-zero-tools](https://code.claude.com/docs/en/errors#agent-would-be-spawned-with-zero-tools)
@@ -296,10 +324,9 @@ Error: --agents file not found: <cwd>/missing.json (a value that is not a JSON o
 
 ## バックグラウンド既定と待たせ方
 
-- 何も設定しなければ、メイン会話から起動したサブエージェントはバックグラウンドで始まります。
+- 何も設定しなければ、メイン会話から起動したサブエージェントはバックグラウンドで始まります。`web-fetch` は前面で動きます。
 - `claude -p` と Agent SDK: Claude は自分の判断か、頼まれたときに待てます。
 - 対話ターミナル・VS Code・デスクトップ: 待たせるには fork mode を off にします（既定は on）。
-- 2.1.302 以降、デスクトップと VS Code はメイン会話のサブエージェントを常に背景で動かします。サブエージェント自身の Agent 呼び出しは、`-p`・SDK・デスクトップ・VS Code では前面が既定です。
 - `background: true` の定義は、Claude が待とうとしても背景のままです。
 - 待っている間に <kbd>Ctrl</kbd>+<kbd>B</kbd>（VS Code は Run in background）を押すと、背景へ移せます。
 
@@ -311,13 +338,14 @@ Error: --agents file not found: <cwd>/missing.json (a value that is not a JSON o
 }
 ```
 
-- 設定後に `claude` を起動し直し、「run the reviewer subagent and wait for its report」のように頼みます。
+- 設定後に `claude` を起動し直し（VS Code は新しい会話を開き）、「run the reviewer subagent and wait for its report」のように頼みます。
 - `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` なら Claude はすべてのサブエージェントを待ちます。背景コマンドも止まり、<kbd>Ctrl</kbd>+<kbd>B</kbd> は効きません。
 - 背景のサブエージェントの権限確認はメインセッションに出て、どのサブエージェントかを示します。<kbd>Esc</kbd> はその 1 回だけを拒否します。セッション全体への許可はメイン会話にも効きます。
+- 背景のサブエージェントが残した背景コマンドは、そのターンが終わっても動き続けます。コマンドが終わると、サブエージェントに通知が届きます。
 - `context: fork` の Skill は、Skill 側の規則に従います（[Skills](/claude-code-deep-dive/ja/extensions/skills/)）。
 
 <div class="src">
-  出典: [sub-agents#run-subagents-in-foreground-or-background](https://code.claude.com/docs/en/sub-agents#run-subagents-in-foreground-or-background) · [env-vars](https://code.claude.com/docs/en/env-vars) · changelog 2.1.302
+  出典: [sub-agents#run-subagents-in-foreground-or-background](https://code.claude.com/docs/en/sub-agents#run-subagents-in-foreground-or-background) · [env-vars](https://code.claude.com/docs/en/env-vars)
 </div>
 
 <span id="ch37-results" />
@@ -328,8 +356,9 @@ Error: --agents file not found: <cwd>/missing.json (a value that is not a JSON o
 
 - 背景のサブエージェントの結果は、後のターンに完了通知として届きます。通知は自動イベントとして示され、あなたのメッセージとは区別されます。
 - Claude は通知を待ってから結果を報告します。先に進捗を聞くと「まだ実行中」と答えます。
-- 成功するとパネルの行はすぐ消え、フッターに `/tasks to see subagents` が 30 秒出ます（v2.1.232 以降）。失敗・停止した行は 30 秒残り、<kbd>x</kbd> で消せます。
-- 背景のサブエージェントは、3 分経ったシェルコマンドを背景へ移します（2.1.318）。`/tasks` の「Earlier in this session」行から終了済みのサブエージェントを開き直せます（2.1.319）。
+- 成功するとパネルの行はすぐ消え、フッターに `/tasks to see subagents` が 30 秒出ます。`/tasks` の一覧にも、done として 30 秒残ります。失敗・停止した行はパネルに 30 秒残り、<kbd>x</kbd> で消せます。
+- 一覧から消えたサブエージェントは、`/tasks` の **Earlier in this session** 行から開き直せるものがあります（v2.1.319 以降）。
+- 対話セッションでは、背景のサブエージェントのシェルコマンドが 3 分経つと、タイムアウト前でも背景へ移ることがあります。
 
 ### エラーとスキャン
 
@@ -339,7 +368,7 @@ Error: --agents file not found: <cwd>/missing.json (a value that is not a JSON o
 - 報告は「サブエージェントの出力で、あなたの権限を持たない」と示す見出しつきで届きます。
 
 <div class="src">
-  出典: [sub-agents#tools-permissions-and-results-of-background-subagents](https://code.claude.com/docs/en/sub-agents#tools-permissions-and-results-of-background-subagents) · [#api-errors-in-subagents](https://code.claude.com/docs/en/sub-agents#api-errors-in-subagents) · [#subagent-output-scanning](https://code.claude.com/docs/en/sub-agents#subagent-output-scanning) · changelog 2.1.318, 2.1.319（リファレンス未掲載）
+  出典: [sub-agents#tools-permissions-and-results-of-background-subagents](https://code.claude.com/docs/en/sub-agents#tools-permissions-and-results-of-background-subagents) · [#api-errors-in-subagents](https://code.claude.com/docs/en/sub-agents#api-errors-in-subagents) · [#subagent-output-scanning](https://code.claude.com/docs/en/sub-agents#subagent-output-scanning) · [#finished-subagents-in-the-panel-and-task-list](https://code.claude.com/docs/en/sub-agents#finished-subagents-in-the-panel-and-task-list) · [tools-reference#foreground-commands-that-move-to-the-background](https://code.claude.com/docs/en/tools-reference#foreground-commands-that-move-to-the-background)
 </div>
 
 <span id="ch37-limits" />
@@ -349,18 +378,19 @@ Error: --agents file not found: <cwd>/missing.json (a value that is not a JSON o
 | 上限     | 既定              | 変更                                                       | 上限に達したとき                                                      |
 | -------- | ----------------- | ---------------------------------------------------------- | --------------------------------------------------------------------- |
 | 深さ     | メインの下 3 階層 | `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`。`1` でネストを禁止 | フォーク以外から `Agent` を外す。フォークには残るがエラーを返す       |
-| 同時実行 | 実行中 20         | `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`（v2.1.217 以降）    | `Concurrent subagent limit reached`。再試行しないよう Claude に伝える |
+| 同時実行 | 実行中 64。メモリ 4 GB 以下のマシンは 32 | `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`（v2.1.217 以降） | `Concurrent subagent limit reached`。実行中のものが終われば起動できる |
 
 - どちらの変数も正の整数だけを受け付け、他の値は無視されます。上限を外すことはできません。
-- 深さの既定は v2.1.217〜2.1.218 では 1 で、v2.1.219 で 3 になりました。
-- 対話ターミナルでは、起動側のサブエージェントがネストした背景サブエージェントの結果を待つため、最上位の要約だけが返ります。
-- `-p`・SDK は fork mode が on の間は待ちます。off なら背景で動き、起動側より長く動くとメイン会話へ報告します。
+- 深さの既定は v2.1.217〜2.1.218 では 1 で、v2.1.219 で 3 になりました。同時実行の既定は、v2.1.349 より前は 20 まで下がることがありました。
+- 起動側のサブエージェントは、既定でネストしたサブエージェントの報告を待ちます。
+- 対話ターミナルでは、背景で動かしたネストも待つため、最上位の要約だけが返ります。
+- `-p`・SDK で待つのは、前面のネストだけです。背景のネストは、起動側より長く動くとメイン会話へ報告します。
 - 1 つだけ起動を禁じるには、その定義の `tools` から `Agent` を外すか、`disallowedTools` に入れます。
 
 * ultracode が有効なセッションには同時実行の上限が効きません。
 * `/subtask` のフォークは枠を使いますが、上限で止められません。終了したサブエージェントの再開も確認なしで枠を使い、上限を超えることがあります。
 * workflow のエージェントとチームメイトは、それぞれ別の上限に従います。
-* セッション全体で起動できる総数には上限がありません。
+* セッション全体の起動数の上限（`CLAUDE_CODE_MAX_SUBAGENTS_PER_SESSION`）は v2.1.224 で廃止され、変数は無視されます。
 * ターミナルのパネルはネストを木で表示し、子孫が残る行に `(+N)` を付けます。
 
 <div class="src">
@@ -374,12 +404,13 @@ Error: --agents file not found: <cwd>/missing.json (a value that is not a JSON o
 - 呼び出すたびに新しいインスタンスです。続きをさせるときは、Claude が `SendMessage` の `to` にエージェント ID か名前を入れて再開します。
 - 再開したサブエージェントは全履歴を保ち、新しい `Agent` 呼び出しなしで背景で動きます。最初のツールセットを保ち、元のプロンプトキャッシュを読めます。
 - `SendMessage` は Agent Teams を必要としません。必要なのは `shutdown_request`・`plan_approval_response` などのチーム用メッセージだけです。
-- Explore と Plan は 1 回限りで ID を返さず、再開できません。
+- Explore と Plan は、再開用の ID を返さずに終わることがあります。続きをさせる作業には `general-purpose` かカスタム定義を使います。
+- Claude が `TaskStop` で止めたサブエージェントは、メッセージで再開できます。
 - あなたが止めたもの（`/tasks` の <kbd>x</kbd>、SDK の `stop_task`）は自動では再開せず、メッセージは「cancelled」として拒否されます。パネルに行があるうちにトランスクリプトへ入力すれば再開できます。
 
 * 名前が新しいエージェントに取られていると、誤配を避けて送信を拒否します。この照合は `/clear` で消えます。
 * 再起動後は、最後の圧縮以降に付けた名前だけが残ります（v2.1.299 以降）。残らない場合は ID で 1 回送ると名前が戻ります。
-* エージェントからのメッセージは、権限確認への承認にも、権限・CLAUDE.md・設定の変更にもなりません。
+* 自分を起動したエージェントからのメッセージは、途中の方針変更を含めて通常の作業指示として扱います。権限確認への承認にはなりません。
 * トランスクリプトは `~/.claude/projects/{project}/{sessionId}/subagents/agent-{agentId}.jsonl` と `.meta.json` です。メインの圧縮の影響を受けず、`cleanupPeriodDays`（既定 30 日）で消えます。
 * サブエージェントは自分のウィンドウで自動圧縮し、`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` も効きます。
 * 名前付けとチームメイトは [Agent Teams](/claude-code-deep-dive/ja/parallel/agent-teams/)、別セッションへの送信は [セッション間メッセージング](/claude-code-deep-dive/ja/parallel/messaging/) です。
@@ -402,7 +433,7 @@ Error: --agents file not found: <cwd>/missing.json (a value that is not a JSON o
 ### settings の `SubagentStart`・`SubagentStop`
 
 - matcher はエージェントの `name`（組み込みは `Explore` など）です。プラグインの `my-plugin:db-agent` は正規表現として扱われるので、`^my-plugin:db-agent$` と固定します。
-- `SubagentStart` は起動・再開時に発火し、起動を止められません。入力は `agent_id` と `agent_type` です。
+- `SubagentStart` は起動・再開時に発火し、起動を止められません。in-process のチームメイトが新しいメッセージを処理するときにも発火します。入力は `agent_id` と `agent_type` です。
 - `additionalContext` は最初のプロンプトの前に入ります。再発火しても、同じ内容が残っていれば重ねて入れません。
 
 ```json
@@ -426,7 +457,7 @@ Error: --agents file not found: <cwd>/missing.json (a value that is not a JSON o
 
 - フォークは会話全体を引き継ぐサブエージェントです。システムプロンプト・ツール・モデル・履歴がメインと同じで、最終結果だけが戻ります。
 - `/subtask <task>` で、fork mode に関係なく自分で起動できます。名前はタスクの冒頭から付き、結果はメイン会話にメッセージとして届きます。
-- fork mode が on の間は、Claude も Agent ツール（`subagent_type: "fork"`）でフォークを起動します。既定で on で、対話ターミナルは v2.1.232、全環境は v2.1.302 からです。
+- fork mode が on の間は、Claude も Agent ツール（`subagent_type: "fork"`）でフォークを起動します。既定で on です（対話ターミナルは v2.1.232 以降、全環境は v2.1.302 以降）。
 - フォークだけ止める: `permissions.deny` に `"Agent(fork)"`。fork mode を止める: `CLAUDE_CODE_FORK_SUBAGENT=0`。
 - フォークは `isolation: "worktree"` を渡せます。フォークからフォークは起動できません。
 - agent view が off なら `/subtask` は使えず、`/fork` がフォークを起動します（[セッション](/claude-code-deep-dive/ja/fundamentals/sessions/#ch07-branch)）。
@@ -435,13 +466,14 @@ Error: --agents file not found: <cwd>/missing.json (a value that is not a JSON o
 | ------------------ | -------------- | ------------------------------ |
 | コンテキスト       | 会話履歴すべて | 渡したプロンプトから新規       |
 | プロンプトとツール | メインと同じ   | 定義ファイルから。背景用に絞る |
-| モデル             | メインと同じ   | 定義の `model`                 |
+| モデル             | メインと同じ   | モデルの解決順に従う           |
 | キャッシュ         | メインと共有   | 別                             |
 
 - 最初のリクエストがメインのキャッシュを再利用するので、同じ文脈が要る作業では新規のサブエージェントより安くなります。
 - パネル: <kbd>↑</kbd>/<kbd>↓</kbd> で選び、<kbd>Enter</kbd> でトランスクリプトを開いて追加の指示を送ります。<kbd>x</kbd> は停止、<kbd>Esc</kbd> は入力欄へ戻ります。
-- 開いている間、`/compact`・`/clear`・`/rewind` はメインに効くため確認が出ます。`/model`・`/fast` は実行されません。
+- 開いている間、`/compact`・`/clear`・`/rewind` はメインに効くため確認が出ます。`/model`・`/fast` は実行されません。`/btw` は、開いているトランスクリプトの内容から答えます（v2.1.314 以降）。
+- 開いているエージェントに早く読ませるには、<kbd>Ctrl</kbd>+<kbd>Enter</kbd> か <kbd>Ctrl</kbd>+<kbd>X</kbd> <kbd>Ctrl</kbd>+<kbd>S</kbd> で送ります（v2.1.286 以降）。待っているコマンドやサブエージェントは、止まらずに背景へ移ります。
 
 <div class="src">
-  出典: [sub-agents#fork-the-current-conversation](https://code.claude.com/docs/en/sub-agents#fork-the-current-conversation) · [#turn-fork-mode-on-or-off](https://code.claude.com/docs/en/sub-agents#turn-fork-mode-on-or-off) · [agents](https://code.claude.com/docs/en/agents) · changelog 2.1.302
+  出典: [sub-agents#fork-the-current-conversation](https://code.claude.com/docs/en/sub-agents#fork-the-current-conversation) · [#observe-and-steer-running-forks](https://code.claude.com/docs/en/sub-agents#observe-and-steer-running-forks) · [#turn-fork-mode-off](https://code.claude.com/docs/en/sub-agents#turn-fork-mode-off) · [agents](https://code.claude.com/docs/en/agents)
 </div>
