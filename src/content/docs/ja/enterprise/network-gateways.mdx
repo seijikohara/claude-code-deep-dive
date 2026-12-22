@@ -23,7 +23,7 @@ export CLAUDE_CODE_CLIENT_KEY_PASSPHRASE="your-passphrase"
 - 小文字の変数も使え、`https_proxy`・`HTTPS_PROXY`・`http_proxy`・`HTTP_PROXY` の順で最初のものを使います。`NO_PROXY` は空白区切りも可、`"*"` で全除外です。
 - Basic 認証は URL に埋め込みます。SOCKS は非対応で、NTLM・Kerberos が要るなら LLM ゲートウェイを使います。ループバックへの WebSocket はプロキシを通しません。
 - 起動時に検査するのはプロキシ URL だけです。`http://` の無い値などでは起動を止めますが、v2.1.327 以降、Desktop・SDK・cron など端末の無い起動は続行することがあります。スキームを含む完全な URL を書きます。
-- `api.anthropic.com` への直結では、大きなリクエスト本文を gzip で送ります。プロキシや `NODE_EXTRA_CA_CERTS` を設定すると圧縮しません。Claude Code が検知できない TLS 検査プロキシが圧縮を扱えないときは、`CLAUDE_CODE_GZIP_REQUEST_BODIES=0` を設定します。
+- `api.anthropic.com` への直結では、大きなリクエスト本文を gzip で送ります。プロキシ、クライアント証明書、`NODE_EXTRA_CA_CERTS` のどれかを設定すると圧縮しません。Claude Code が検知できない TLS 検査プロキシが圧縮を扱えないときは、`CLAUDE_CODE_GZIP_REQUEST_BODIES=0` を設定します。
 
 * **CA**: 既定で同梱の Mozilla CA と OS の証明書ストアを信頼します（`CLAUDE_CODE_CERT_STORE=bundled,system`。npm 版の OS ストアは Node 22.15 以降）。TLS 検査プロキシは、ルートが OS ストアにあれば設定不要です。
 * `NODE_EXTRA_CA_CERTS` を一部しか読めないと `Claude Code used only the certificates that it could read in full…` の警告が出ます。1 つも読めないと `Claude Code ignored all of the NODE_EXTRA_CA_CERTS file…` です。
@@ -51,7 +51,7 @@ export CLAUDE_CODE_CLIENT_KEY_PASSPHRASE="your-passphrase"
 - `CLAUDE_STREAM_IDLE_TIMEOUT_MS` は 5 分未満を 5 分に切り上げます。5 分を超える値は、body idle の上限も延ばします（v2.1.328 以降）。byte 単位だけを変えるには `CLAUDE_BYTE_STREAM_IDLE_TIMEOUT_MS`（10 秒〜30 分）を使います。
 - `CLAUDE_ENABLE_STREAM_WATCHDOG`・`CLAUDE_ENABLE_BYTE_WATCHDOG`・`API_FORCE_IDLE_TIMEOUT` は、`1` で有効、`0` で無効にします。
 
-* **必須**: `api.anthropic.com`、`claude.ai`・`claude.com`、`platform.claude.com`（両アカウントの OAuth トークン交換）、SSO 組織は `sso.claude.com`。サインイン画面のブラウザ検査に `hcaptcha.com`・`*.hcaptcha.com`・`challenges.cloudflare.com`。パスで絞るプロキシは `/v1/messages` を前方一致で許可します。2027-01-05 以降、すべての有料サブスクリプションが `/v1/messages/` 配下にもリクエストを送るためです。
+* **必須**: `api.anthropic.com`、`claude.ai`・`claude.com`、`platform.claude.com`（両アカウントの OAuth トークン交換）、SSO 組織は `sso.claude.com`。サインイン画面のブラウザ検査に `hcaptcha.com`・`*.hcaptcha.com`・`challenges.cloudflare.com`。パスで絞るプロキシは `/v1/messages` を前方一致で許可します。独自の証明書や TLS 設定を使う Pro・Max・Ultra のセッションは、`/v1/messages/` 配下にもリクエストを送ります（2.1.352 から）。2027-01-05 以降は、プロキシや独自 CA の内側にあるすべての有料サブスクリプションが対象です。
 * **配布・拡張**: `downloads.claude.ai`（インストーラー、自動更新、プラグイン実行ファイル）、`registry.npmjs.org`、`github.com`、`raw.githubusercontent.com`（`/release-notes`）、`storage.googleapis.com`（プラグインの件数とメタデータ）、`formulae.brew.sh`（Homebrew のみ）。
 * **機能別**: `mcp-proxy.anthropic.com`（claude.ai コネクタ）、`bridge.claudeusercontent.com`（Chrome）、`*.frame.claudeusercontent.com`（Artifacts）、`code.claude.com`（docs 参照）、`api.github.com`（PR の状態。任意）。
 * **テレメトリ**: `http-intake.logs.us5.datadoghq.com`、`browser-intake-us5-datadoghq.com`。`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` で両方止まり、サードパーティプロバイダでは送りません。
@@ -103,11 +103,11 @@ exec "$@"
 * 知らないモデル ID は、コンテキストを 1M と見なします（v2.1.323 以降）。
 * 接続先を固定するには、managed で `allowedProviders: ["customEndpoint"]` と `env` の `ANTHROPIC_BASE_URL` を併せて設定します。
 * gateway しか出られないネットワークでは `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` を併用します（自動更新も止まる）。
-* 応答を圧縮すると途中で切れるプロキシには `CLAUDE_CODE_DISABLE_RESPONSE_COMPRESSION` を使います（2.1.331 から、リファレンス未掲載）。
+* 応答を圧縮すると途中で切れるプロキシには `CLAUDE_CODE_DISABLE_RESPONSE_COMPRESSION=1` を使います（v2.1.331 以降）。
 * `forceLoginMethod`・`forceLoginOrgUUID` と併用すると、`This machine's managed settings require a first-party login` でセッションがブロックされます。
 
 <div class="src">
-  出典: [gateways](https://code.claude.com/docs/en/gateways) · [llm-gateway-connect#set-the-credential-variable](https://code.claude.com/docs/en/llm-gateway-connect#set-the-credential-variable) · [#route-to-a-cloud-provider-through-a-gateway](https://code.claude.com/docs/en/llm-gateway-connect#route-to-a-cloud-provider-through-a-gateway) · [#turn-off-traffic-outside-the-gateway-path](https://code.claude.com/docs/en/llm-gateway-connect#turn-off-traffic-outside-the-gateway-path) · [#add-gateway-models-to-the-model-picker](https://code.claude.com/docs/en/llm-gateway-connect#add-gateway-models-to-the-model-picker) · changelog 2.1.331
+  出典: [gateways](https://code.claude.com/docs/en/gateways) · [llm-gateway-connect#set-the-credential-variable](https://code.claude.com/docs/en/llm-gateway-connect#set-the-credential-variable) · [#route-to-a-cloud-provider-through-a-gateway](https://code.claude.com/docs/en/llm-gateway-connect#route-to-a-cloud-provider-through-a-gateway) · [#turn-off-traffic-outside-the-gateway-path](https://code.claude.com/docs/en/llm-gateway-connect#turn-off-traffic-outside-the-gateway-path) · [#add-gateway-models-to-the-model-picker](https://code.claude.com/docs/en/llm-gateway-connect#add-gateway-models-to-the-model-picker) · [env-vars#variables](https://code.claude.com/docs/en/env-vars#variables)
 </div>
 
 <span id="gateways-company-sign-in" />
@@ -187,7 +187,7 @@ exec "$@"
 * **配置**: 状態を持たない単一の Linux バイナリで、社内ネットワークに置きます。Cloud Run では `min-instances: 1` にします。Lambda と Cloud Functions では動きません。
 * 公式の構成例は 2 つあります。AWS は ECS Fargate か EKS、RDS、Secrets Manager、GCP は Cloud Run か GKE、Cloud SQL、Secret Manager を使います。どちらも本番サポートの対象ではない例です。
 * **迂回**: gateway は、自分の資格情報を持つ開発者がプロバイダへ直接つなぐことを止めません。ネットワークの出口で塞ぎます。`api.anthropic.com` を塞ぐなら、WebFetch の安全確認も `skipWebFetchPreflight: true` で止めます。
-* **PostgreSQL の停止**: サインイン済みの利用者の推論は続き、新しいサインインは失敗します。`/readyz` は既定ですぐ失敗を返すので、`store.readiness_grace_seconds` を設定しないとロードバランサーが全レプリカを外します。
+* **PostgreSQL の停止**: サインイン済みの利用者の推論は続き、新しいサインインは失敗します。`/readyz` は既定ですぐ失敗を返すので、`store.readiness_grace_seconds`（サーバーが v2.1.282 以降）を設定しないとロードバランサーが全レプリカを外します。
 * **ロードバランサー**: `X-Forwarded-For` を付けるなら `listen.trusted_proxies` に登録します。デバイス認可とトークンのエンドポイントはリダイレクトしません。
 * **AWS の費用配分**: `assume_role` に `session_name: email` を設定すると、Bedrock の費用を開発者ごとに分けられます（v2.1.281 以降）。
 
@@ -234,7 +234,7 @@ curl -sS https://claude-gateway.internal.example.com/v1/organizations/spend_limi
 
 | 形式                      | 選ぶ変数                     | エンドポイントと、そのまま転送するもの                                                              |
 | ------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------- |
-| Anthropic Messages        | `ANTHROPIC_BASE_URL`         | `/v1/messages`、`/v1/messages/count_tokens`（任意）。`anthropic-beta`・`anthropic-version` ヘッダー |
+| Anthropic Messages        | `ANTHROPIC_BASE_URL`         | `/v1/messages`、`/v1/messages/count_tokens`（任意）。`anthropic-beta`・`anthropic-version` ヘッダー。claude.ai のログインで認証するなら `Authorization` も |
 | Bedrock InvokeModel       | `ANTHROPIC_BEDROCK_BASE_URL` | `/model/{model}/invoke-with-response-stream` など。本文の `anthropic_beta`・`anthropic_version`     |
 | Agent Platform rawPredict | `ANTHROPIC_VERTEX_BASE_URL`  | `:rawPredict`・`:streamRawPredict`。Messages と同じヘッダーと本文の `anthropic_version`             |
 

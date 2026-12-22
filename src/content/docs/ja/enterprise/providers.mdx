@@ -86,9 +86,9 @@ Claude Models on Google Cloud (Anthropic managed) は公式の比較表に無く
 - どのクラウドでも `opus` は Opus 5.6、`sonnet` は Sonnet 5.6、`haiku` は Haiku 4.5 に解決されます。Mantle と、5.6 が無いリージョンでは以前の版のままです。5.6 には v2.1.354 以降が必要です。
 - エイリアスの解決先は Claude Code の更新で変わります。展開前に `ANTHROPIC_DEFAULT_OPUS_MODEL`・`_SONNET_MODEL`・`_HAIKU_MODEL` で版を固定します。固定しないと、アカウントで未有効の版を選ぶことがあります。
 - 未固定で既定が使えないとき、Bedrock と Agent Platform は起動時に確認し、通知して以前の版か Sonnet に落とします。Platform on AWS、Google Cloud（Anthropic managed）、Mantle も以前の Opus・Sonnet に切り替えます（2.1.354 から）。Foundry は以前のモデルに切り替えるか、リクエストが失敗します。
-- `--model`・`ANTHROPIC_MODEL`・`model` で特定の版から始めると、エイリアスもその版に固定され、起動時の確認を飛ばします。
+- Bedrock と Agent Platform では、`--model`・`ANTHROPIC_MODEL`・`model` で特定の版から始めると、エイリアスもその版に固定され、起動時の確認を飛ばします。
 - Sonnet 4.5 は、Agent Platform、Foundry、Platform on AWS、Google Cloud（Anthropic managed）で **退役済み** です。リクエストが失敗するので、ピンや `availableModels` に残っていれば更新します。
-- **Covered Model**: Opus 5.6 は既定でデータ保持が必要です。Bedrock ではデータ保持のモードを `aws_review` にし、Agent Platform ではデータ共有を有効にします（無効なら `403` の `requires data sharing`）。ZDR での利用を Anthropic が認めた組織は例外です。有効にしないなら `ANTHROPIC_DEFAULT_OPUS_MODEL` で Opus 5.5 に固定します。
+- **Covered Model**: Opus 5.6 は既定でデータ保持が必要です。Bedrock ではデータ保持のモードを `aws_review` にし、Agent Platform ではデータ共有を有効にします（無効なら `403` の `requires data sharing`）。ZDR での利用を Anthropic か各クラウド（AWS・Google）が認めたアカウントやプロジェクトは例外です。有効にしないなら `ANTHROPIC_DEFAULT_OPUS_MODEL` で Opus 5.5 に固定します。
 
 <div class="src">
   出典: [model-config#model-aliases](https://code.claude.com/docs/en/model-config#model-aliases) · [#pin-models-for-third-party-deployments](https://code.claude.com/docs/en/model-config#pin-models-for-third-party-deployments) · [amazon-bedrock#4-pin-model-versions](https://code.claude.com/docs/en/amazon-bedrock#4-pin-model-versions) · [google-vertex-ai#5-pin-model-versions](https://code.claude.com/docs/en/google-vertex-ai#5-pin-model-versions) · changelog 2.1.354
@@ -209,7 +209,7 @@ export ANTHROPIC_GOOGLE_CLOUD_WORKSPACE_ID=wrkspc_01ABCDEFGHIJKLMN
 ### Agent Platform（旧 Vertex AI）
 
 - `CLAUDE_CODE_USE_VERTEX=1`、`CLOUD_ML_REGION`（`global`、`eu`・`us`、または `us-east5` など）、`ANTHROPIC_VERTEX_PROJECT_ID`。
-- global 非対応モデルは `VERTEX_REGION_CLAUDE_*` で個別に指定します。落ち先は `CLOUD_ML_REGION`、次に `us-east5` です。5.6 のモデルは、`VERTEX_REGION_CLAUDE_5_6_OPUS`・`VERTEX_REGION_CLAUDE_5_6_SONNET` が無いと 5.5 用のリージョンを使います（2.1.354 から）。
+- global 非対応モデルは `VERTEX_REGION_CLAUDE_*` で個別に指定します。落ち先は `CLOUD_ML_REGION`、次に `us-east5` です。5.6 のモデルは、`VERTEX_REGION_CLAUDE_5_6_OPUS`・`VERTEX_REGION_CLAUDE_5_6_SONNET` が無いと 5.5 用のリージョンを使います（2.1.354 から）。5.5 用が `global` で `CLOUD_ML_REGION` を設定しているときは、5.5 用を使いません。
 - 資格情報は ADC。`gcpAuthRefresh` は失効を事前確認（上限 5 秒）してから実行し、3 分で打ち切ります。
 - 既定は主モデル `claude-opus-5-6`、small/fast `claude-sonnet-5-6`。IAM は `roles/aiplatform.user`（`aiplatform.endpoints.predict`）。
 - `/status` の `API provider` は `Google Vertex AI` と旧称で表示されます。
