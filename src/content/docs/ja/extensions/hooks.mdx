@@ -17,7 +17,7 @@ import Phase from "../../../../components/diagrams/Phase.astro";
 
 ## 全体像: イベント・matcher グループ・ハンドラの 3 階層
 
-- フックは、ライフサイクルの決まった時点で自動実行される処理です。ターミナル・IDE 拡張・Desktop・クラウドセッションで、同じイベントが発火します。
+- フックは、ライフサイクルの決まった時点で自動実行される処理です。ターミナル・IDE 拡張・Desktop・クラウドセッションで動きます。
 - 設定は 3 階層です。**hook event**（発火点）の下に **matcher group**（絞り込み）を置き、その下に **hook handler**（実行内容）を並べます。
 - ハンドラの型は 5 種類です: `command`・`http`・`mcp_tool`・`prompt`・`agent`。`agent` だけが Experimental です。
 - 解決の順序は、イベント発火、`matcher` の照合、ハンドラごとの `if` の照合、ハンドラの起動、結果の適用です。
@@ -214,7 +214,7 @@ matcher で Bash に絞り、`if` で `rm` のサブコマンドにさらに絞�
 * MCP ツール名は `mcp__<server>__<tool>` です。サーバー単位で拾うには `.*` が必須です。`mcp__memory` は完全一致扱いになり、どのツールにも一致しません。
 * プラグイン同梱サーバーのツールは `mcp__plugin_<plugin-name>_<server-name>__<tool>` です。素のサーバーキーで書いた matcher は発火しません。
 * v2.1.314 以降、`PreToolUse`・`PermissionRequest` の `Bash` matcher（`Bash|PowerShell`、`^Bash$`、`Bash.*` を含む）は Monitor のシェルコマンドにも動きます。ただし `allow` と `updatedInput` は効きません。
-* Monitor を許可・書き換えするには、matcher を `Bash|Monitor`・`.*`・省略にし、`if` に `Monitor(tail *)` のように書きます。
+* Monitor を許可・書き換えするには、matcher を `Bash|Monitor`・`.*`・省略にします。`if` は省略するか、`Monitor(tail *)` のように Monitor を指定します。
 * `PostToolUse` の `Bash` matcher は Monitor では動きません。Monitor の WebSocket 監視にはシェルコマンドがないので、`PreToolUse` の `Bash` matcher も動きません。
 
 <div class="src">
@@ -299,7 +299,7 @@ Bash の入力をサブコマンドに分割できないときは、パターン
 - **exec form**（`args` あり）: `command` を `PATH` から解決して直接起動します。`args` の各要素がそのまま 1 引数になり、`$`・バッククォート・アポストロフィも解釈されません。
 - **shell form**（`args` なし）: macOS と Linux は `sh -c`、Windows は Git Bash（なければ PowerShell）で実行します。パイプ・`&&`・リダイレクト・glob が使えます。
 - パスのプレースホルダを使うなら exec form を推奨します。shell form では二重引用符で囲みます。
-- どちらの形式も `CLAUDE_PROJECT_DIR`・`CLAUDE_PLUGIN_ROOT`・`CLAUDE_PLUGIN_DATA` を環境変数として渡します。
+- どちらの形式も `CLAUDE_PROJECT_DIR` を環境変数として渡します。プラグインのフックには `CLAUDE_PLUGIN_ROOT`・`CLAUDE_PLUGIN_DATA` も渡します。
 - プラグインの `${user_config.*}` は exec form でだけ置換されます。shell form で参照するとエラーになり、実行されません（v2.1.207 より前は置換）。shell form では `$CLAUDE_PLUGIN_OPTION_<KEY>` を読みます。
 - Windows の exec form には実際の実行ファイルが必要です。`node_modules/.bin` の `.cmd`・`.bat` は起動できないので、`node` とスクリプトのパスで呼びます。
 
@@ -432,7 +432,7 @@ LLM は次の JSON を返します。`reason` は `ok: false` のとき必須で
 - `PostToolUse`: 既定ではターンを終える。`continueOnBlock: true` なら理由を返して続行
 - `PostToolBatch`・`UserPromptSubmit`・`UserPromptExpansion`: ターンを終える
 - `PostToolUseFailure`・`TaskCreated`: 理由をツールエラーとして返し、続行
-- `TaskCompleted`: タスク完了の経路はツールエラーで続行。チームメイト停止の経路は `TeammateIdle` と同じ
+- `TaskCompleted`: タスク完了の経路は、理由をツールの結果として返し、続行。チームメイト停止の経路は `TeammateIdle` と同じ
 - `TeammateIdle`: 既定でチームメイトを止める。`continueOnBlock: true` なら作業を続けさせる
 - `PermissionRequest`・`PermissionDenied`: 効果なし
 
@@ -561,13 +561,13 @@ something broke
 | ------------------ | ------- | ------------------------------------------------------------------------------------------------ |
 | `continue`         | `true`  | `false` でフック実行後にターンを終える。サブエージェントの中ではそのサブエージェントだけを止める |
 | `stopReason`       | なし    | `continue: false` のときユーザーに表示。会話に残るので続行時は Claude も読む                     |
-| `suppressOutput`   | `false` | 受け付けるが**効果なし**。成功したフックの stdout はもともと表示されない                         |
+| `suppressOutput`   | `false` | 受け付けるが**効果なし**                         |
 | `systemMessage`    | なし    | ユーザーへの警告。SDK・stream-json では `SDKInformationalMessage` になりうる                     |
 | `terminalSequence` | なし    | Claude Code が代わりに出す端末エスケープ。OSC 0/1/2/9/99/777 と BEL だけ                         |
 
 - フィールドは 3 種類です。上の共通フィールド、一部イベントの最上位 `decision`・`reason`、そして `hookEventName` 必須の `hookSpecificOutput` です。
 - `continue: false` は `PreToolUse` の呼び出し自体を止めません。止めるには `permissionDecision: "deny"` も返します。
-- `additionalContext`・`systemMessage`・`initialUserMessage` とプレーン stdout は、それぞれ 10,000 文字が上限です。超えるとセッションディレクトリのファイルに保存し、パスと先頭 2,000 文字のプレビューに置き換えます。`PreCompact` の stdout はファイルに保存せず、目印を付けて切ります。上限を変える設定はありません。
+- `additionalContext`・`systemMessage`・`initialUserMessage` とプレーン stdout は、それぞれ 10,000 文字が上限です。超えるとセッションディレクトリのファイルに保存し、パスと先頭 2,000 文字のプレビューに置き換えます。`PreCompact` の stdout はファイルに保存せず、目印を付けて切ります。
 - 非 async フックの stdout が JSON とみなされるのは、JSON オブジェクト 1 つだけで、前後が空白のときです。配列や文字列はプレーンテキスト扱いです。
 - JSON として読める行が複数あると、プレーンテキスト扱いです。ただし 1 行でもフィールドを設定していれば解析失敗になります。
 - exit 2 と JSON を混ぜると、exit 2 のブロックが効いたまま JSON も読まれます。
@@ -769,7 +769,7 @@ v2.1.332 より前のバージョンは、このフックを呼ばずにコマ�
 
 ## PermissionRequest: 確認ダイアログの代わりに答える
 
-- 権限の確認を出す直前に発火します。確認を出せないセッション（`-p` のバックグラウンドサブエージェントなど）でも実行し、どのフックも決めなければ拒否します。
+- 権限の確認を出す直前に発火します。確認を出せず自動で拒否する呼び出しでも実行し、どのフックも決めなければ拒否します。
 - `--permission-prompt-tool`・SDK の `canUseTool` と並行して動き、先に決めた方が適用されます。サンドボックスのネットワーク要求では発火しません。
 - 入力は `tool_name`・`tool_input`（`tool_use_id` なし）、MCP なら `mcp_server`、任意で `permission_suggestions` です。
 - exit 2 は決定として読まれません。`agent` フックはスキップされます。
@@ -777,7 +777,7 @@ v2.1.332 より前のバージョンは、このフックを呼ばずにコマ�
 
 | `decision` の中        | 内容                                                   |
 | ---------------------- | ------------------------------------------------------ |
-| `behavior`             | `"allow"` か `"deny"`。deny・ask ルールは引き続き評価  |
+| `behavior`             | `"allow"` か `"deny"`。deny ルールが拒否する呼び出しは承認できない |
 | `updatedInput`         | allow のみ。入力全体を置換し、deny・ask ルールで再評価 |
 | `updatedPermissions`   | allow のみ。次の表の更新エントリの配列                 |
 | `message`・`interrupt` | deny のみ。理由と、`true` で Claude を止める           |
@@ -830,7 +830,7 @@ v2.1.332 より前のバージョンは、このフックを呼ばずにコマ�
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `decision`・`reason`   | `"block"` で `reason` を結果の横に追加（元の出力も残る）                                                                                                                      |
 | `additionalContext`    | ツール結果の横に追加                                                                                                                                                          |
-| `classifierContext`    | auto mode の classifier 向けの注記（v2.1.236 以降）。1 呼び出しで合計 2,000 文字まで。信頼できない文を入れない。async と、Read・Grep・Glob などの読み取り専用ツールでは捨てる |
+| `classifierContext`    | auto mode の classifier 向けの注記（v2.1.236 以降）。1 呼び出しで合計 2,000 文字まで。信頼できない文を入れない。async と、一部の読み取り専用ツール（Read・Grep・Glob など）では捨てる |
 | `updatedToolOutput`    | Claude に渡す出力を置換。ツールの出力形状と一致が必要                                                                                                                         |
 | `updatedMCPToolOutput` | MCP ツール専用。`updatedToolOutput` を推奨                                                                                                                                    |
 
@@ -905,7 +905,7 @@ Git リポジトリで Bash コマンドがファイルを変えると、`tool_r
 ## Stop・SubagentStop: 停止を止めて作業を続けさせる
 
 - `Stop` の入力: `stop_hook_active`（Stop フックで継続中なら `true`）、`last_assistant_message`、`background_tasks[]`、`session_crons[]`。最終応答はトランスクリプトでなく `last_assistant_message` から読みます。
-- `decision: "block"` には `reason` が必須で、Claude は続行します。`hookSpecificOutput.additionalContext` は、エラー扱いでない `Stop hook says: …` として続行させます（`SubagentStop` も同じ）。
+- `decision: "block"` を返すと、Claude は `reason` を続行の理由として受け取り、続行します。`hookSpecificOutput.additionalContext` は、エラー扱いでない `Stop hook says: …` として続行させます（`SubagentStop` も同じ）。
 - フックで 8 回続けて続行すると、次のブロックは無視されてターンが終わります。Claude がツールを呼ぶとカウントは戻ります。上限は `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` で変えられ、`0` で無制限です。
 - 構造化出力がスキーマに合っていれば、フックがブロックしてもターンが終わることがあります。出力を検査するには、`StructuredOutput` の `PreToolUse` フックを使います。
 - `background_tasks[]` の Monitor のスクリプトは、`type` が `monitor` です（changelog 2.1.329）。
@@ -1002,7 +1002,7 @@ fi
 ### `SessionStart`
 
 - matcher: `startup`、`resume`（`--resume`・`--continue`・`/resume`）、`clear`、`compact`、`fork`（`--fork-session`・`/fork`・`/branch`・バックグラウンドへの移動）
-- 対話セッションの起動と `/clear` ではバックグラウンドで動きます。すぐ入力できますが、プロンプトは同期フックの完了後に送られます。待っている間は <kbd>Esc</kbd> で取り消せます。
+- ターミナルのセッションの起動後と `/clear` の後のプロンプトは、同期フックの完了後に送られます。待っている間は <kbd>Esc</kbd> でプロンプトを入力欄に戻せます。
 - 入力: `source`、`model`（省略あり）、`agent_type`、`session_title`。resume・fork で応答が 1 つ以上あれば `seconds_since_last_response`・`context_tokens`・`prompt_cache_likely_expired`・`estimated_cache_write_usd` も届きます（v2.1.251 以降）。
 - 出力: `additionalContext`（プレーン stdout も可）、`initialUserMessage`（`-p`・Agent SDK・VS Code・クラウドセッション。最初のターンになり、自分のプロンプトは次のターンに続く）、`sessionTitle`（`startup`・`resume`・`fork`）、`watchPaths`、`reloadSkills`（フック後に skill を再走査）
 - `CLAUDE_ENV_FILE` に `export` 文を追記すると、以後の Bash コマンドに反映されます。すべての行が単純な代入なら、PowerShell のコマンドにも反映されます（v2.1.296 以降）。
@@ -1068,7 +1068,7 @@ fi
 - `WorktreeCreate` は `--worktree`、`EnterWorktree`、サブエージェントの `isolation: "worktree"`、ワークフロー、バックグラウンドセッション、`claude remote-control` の worktree モードで発火します。Bash の `git worktree add` では発火しません。`--worktree` に `--tmux` を付けると、プラグインのフックは動きません。
 - フックを置くと git の既定処理を**置き換え**、`.worktreeinclude` も処理されません。入力は `name` です。
 - command フックは stdout の最後の空でない行でパスを返します（ANSI は除去）。HTTP は `hookSpecificOutput.worktreePath` です。失敗かパスなしなら作成失敗です。相対パスはフックの作業ディレクトリを基準に解決します。`.`・`..` を含む絶対パスと、リポジトリ内の symlink を通るパスは拒否されます。
-- `WorktreeRemove` は入力 `worktree_path` を受け、exit 0 で削除済みとみなします。フックがなければ git での削除を試みます。ブランチは削除しません。サブエージェントとワークフローの worktree では発火しません。
+- `WorktreeRemove` は入力 `worktree_path` を受け、exit 0 で削除済みとみなします。フックがなければ git での削除を試みます（`claude remote-control` の後片付けでは worktree を残します）。ブランチは削除しません。サブエージェントとワークフローの worktree では発火しません。
 
 * `Elicitation` は exit 0 で `action` を返すと、ダイアログを出さずに答えます: `accept`（`content` に値）、`decline`、`cancel`。出力なしなら通常のダイアログです。
 * exit 2 か最上位 `decision: "block"` は decline です。複数のフックでは、どれか 1 つの decline が accept・cancel より優先します。
@@ -1099,7 +1099,7 @@ fi
 
 - `Notification` の種類（matcher）: `permission_prompt` `idle_prompt` `auth_success` `auth_storage_failure` `elicitation_dialog` `elicitation_url_dialog` `elicitation_complete` `elicitation_response` `agent_needs_input` `agent_completed` `quota_auto_resume_fired` `quota_auto_resume_stale` `quota_auto_resume_disabled` `plugin_notification`
 - `permission_prompt` は無入力で約 6 秒後、`idle_prompt` は応答から約 60 秒後です（バックグラウンドエージェントの実行中は出ません）。デスクトップ通知が無効でも発火します。
-- `CLAUDE_CODE_DISABLE_PERMISSION_PROMPT_NOTIFY_HOOKS=1` で、`permission_prompt` のフックを止められます。
+- 権限の確認を SDK の `canUseTool` に送るセッション（Claude Desktop・VS Code 拡張など）では、`CLAUDE_CODE_DISABLE_PERMISSION_PROMPT_NOTIFY_HOOKS=1` で `permission_prompt` のフックを止められます。ターミナルのセッションには効きません。
 - `systemMessage`・`continue` は捨てられます。`terminalSequence` は対話セッションでだけ出力され、`-p`・SDK・async では無視されます。
 - tmux の中で通知を届けるには、tmux 3.3 以降で `set -g allow-passthrough on` を設定します。非表示のウィンドウからも届けるなら `all`（3.4 以降）です。GNU screen ではウィンドウが表示されている必要があります。
 
@@ -1214,7 +1214,7 @@ hooks:
 
 - `disableAllHooks: true` は、フックに加えてカスタムの `statusLine`・`fileSuggestion` と、導入した mod も止めます。managed のフックを止められるのは managed の設定だけです。
 - ユーザー設定の `true` は、プロジェクトの `.claude/settings.json` の `false` より優先します。`.claude/settings.local.json` の `false` には負けます（2.1.353 以降）。
-- 個別のフックを無効にする方法はありません。
+- 設定に残したまま個別のフックだけを無効にする方法はありません。
 - `allowManagedHooksOnly`（managed）は managed・SDK・強制有効化プラグインのフックだけを動かします。`strictPluginOnlyCustomization` の `"hooks"` でも絞れます（[管理設定](/claude-code-deep-dive/ja/enterprise/managed-settings/)）。
 - `allowedHttpHookUrls`・`httpHookAllowedEnvVars` は HTTP フックの送信先と環境変数を制限します。組織が配るフックに効かせるには managed settings に書きます。他のフックには、どの settings ファイルに書いても効きます。
 
