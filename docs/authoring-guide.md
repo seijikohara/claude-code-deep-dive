@@ -14,7 +14,7 @@ Read `docs/ledger.md` (canonical facts, status labels, conflict rulings) before 
   ```mdx
   <div class="src">
     出典: [advisor#enable-the-advisor](https://code.claude.com/docs/en/advisor#enable-the-advisor) ·
-    [changelog](https://code.claude.com/docs/en/changelog) 2.1.300 · 実機確認 2.1.321
+    [changelog](https://code.claude.com/docs/en/changelog) 2.1.300 · 実機確認 2.1.354
   </div>
   ```
 
@@ -35,7 +35,7 @@ import { Badge, Steps } from "@astrojs/starlight/components";
 | The same example in two languages | `<Tabs syncKey="sdk-lang">` with one `<TabItem label="Python">` per language, so the reader's choice carries across pages.                                                                                                                                                                                           |
 | Links to the chapters of a part   | `<CardGrid>` with `<LinkCard title description href />` (part overview pages and the landing page)                                                                                                                                                                                                                   |
 | The contents of a named file      | A code block with `title="<path as the prose names it>"`                                                                                                                                                                                                                                                             |
-| Output observed on the binary     | A code block with `title="実測 2.1.321" frame="terminal"`. Quote real output only; redact paths and IDs.                                                                                                                                                                                                             |
+| Output observed on the binary     | A code block with `title="実測 2.1.354" frame="terminal"`. Quote real output only; redact paths and IDs.                                                                                                                                                                                                             |
 | Keys                              | `<kbd>Ctrl</kbd>+<kbd>O</kbd>`                                                                                                                                                                                                                                                                                       |
 | An item seen only in the binary   | `<span class="undocumented">…</span>` with an Undocumented badge                                                                                                                                                                                                                                                     |
 | A generated table                 | `<DataTable spec={{ data: "env", columns: [...] }} />` (see `src/components/DataTable.astro`)                                                                                                                                                                                                                        |
@@ -79,14 +79,14 @@ The Claude Code release this reference covers lives in one place: `src/version.m
 
 - In a page body, write `{version}` and import it at the top of the page: `import { version } from "../../../../version.mjs";` for a chapter page (one `../` less per level up). In a JSX attribute, use a template literal.
 - Frontmatter, `404.md`, the READMEs, and `package.json` cannot read it. Do not write the release there; the landing pages show it in the `claude --version` block.
-- Verification stamps (「実測 2.1.321」, 「実機確認 2.1.321」) and history (「2.1.321 で追加」, 「changelog 2.1.300」) are not the target release. Write them as they are: they stay true after the target moves.
+- Verification stamps (「実測 2.1.354」, 「実機確認 2.1.354」) and history (「2.1.354 で追加」, 「changelog 2.1.300」) are not the target release. Write them as they are: they stay true after the target moves.
 - Pages that describe one research snapshot (the 2.1.x timeline, the recent releases, the upgrade checklist, the binary-string candidates) keep their release range as written. A new target release means new research for those pages.
 
 Do not state totals that a reader does not need, such as the number of settings keys, chapters, or docs pages. Say 「全件」 or name the set instead; the tables show their own rows. Keep a number only when it carries the point, for example a count that a comparison or an observed run reports.
 
 ### Moving to a new release
 
-1. Refresh the docs mirror and regenerate `data/*.json` (`tools/extract.mjs`, `tools/apply-ja.mjs`).
+1. Refresh the docs mirror from `code.claude.com/docs/llms.txt` and regenerate `data/*.json` (`tools/extract.mjs`, `tools/apply-ja.mjs`).
 2. Set `version` in `src/version.mjs`.
 3. Re-check the facts on the new release, and update each verification stamp after its fact is checked again. `grep -rn "実測\|実機確認" src/content/docs` lists the stamps.
 4. Update the snapshot pages listed above.
@@ -111,7 +111,8 @@ The practice guide collects recommendations, not facts about one feature. It may
 
 - Plain engineering Japanese, one idea per sentence. Bullets in です・ます; table cells in short plain form.
 - Identifiers, flags, settings keys, env vars, commands, paths, and messages stay verbatim in backticks.
-- Every fact comes from the docs mirror, the changelog, or an observed run. Never write from memory. The practice guide adds two more tiers; see below.
+- Every fact comes from the docs mirror, the changelog, or an observed run. Never write from memory. The practice guide adds two more tiers; see [Practice guide](#practice-guide-jaguide).
+- Use official sources only: Anthropic's docs, sites, and blogs, the anthropics GitHub repositories, and the installed binary. Do not use third-party articles, summaries, or docs mirrors.
 - Write paths as `~/.claude/...`. Never a real home path, user name, or account detail.
 - No marketing tone, no opinions, no emoji.
 
