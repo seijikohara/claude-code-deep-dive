@@ -127,7 +127,7 @@ Anthropic の claude.dev ブログ（2026-06-03）は、リポジトリの少な
 
 - Skill を配る範囲は、プロジェクト（`.claude/skills/` をコミット）、プラグイン、managed settings による組織全体です。
 - 組織全体に入れるには、managed settings に `extraKnownMarketplaces` と `enabledPlugins` を書きます。次のセッションの開始時に、Claude Code がマーケットプレイスを登録してプラグインを入れます。利用者は無効にできません。
-- 1 つのリポジトリの参加者に限るには、同じ 2 つのキーをリポジトリの `.claude/settings.json` に書きます。リポジトリの `enabledPlugins` はプラグインを入れません。参加者に `claude plugin install <name>@<marketplace> --scope project` を実行してもらいます。
+- 1 つのリポジトリの参加者に限るには、同じ 2 つのキーをリポジトリの `.claude/settings.json` に書きます。`extraKnownMarketplaces` は、参加者が信頼したフォルダでだけ効きます。リポジトリの `enabledPlugins` はプラグインを入れません。参加者に `claude plugin install <name>@<marketplace> --scope project` を実行してもらいます。
 - `autoUpdate` で、マーケットプレイスとプラグインの自動更新を決めます。
 - 社内マーケットプレイスの `marketplace.json` で各プラグインに `relevance` を書くと、作業ディレクトリ・読んだファイル・実行したコマンドなどが一致したときに、Claude Code がプラグインを提案します。ターミナルでは、管理者が managed settings の `pluginSuggestionMarketplaces` でマーケットプレイスを許可するまで提案は出ません。
 - プラグインは、利用者の権限で動くフックや MCP サーバーを持ち込みます。入れる前に、`claude plugin marketplace list` で出どころを確かめ、`hooks/hooks.json`・`.mcp.json`・`bin/` を読みます。自動更新が有効だと、確かめたファイルが後で変わることがあります。

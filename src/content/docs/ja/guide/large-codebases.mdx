@@ -49,7 +49,7 @@ sidebar:
 - **継承されない**: `.claude/settings.json` は CLAUDE.md と違い、親ディレクトリから継承されません。ディレクトリごとに単独で完結させます。
 - **worktree では別のファイルが要る**: worktree 内の作業ディレクトリは worktree のルートです。`packages/api/` の設定ファイルは読まれないため、deny ルールはルートの `.claude/settings.json` にも置きます。
 - **`sparsePaths` に `.claude` を入れる**: ルート直下のファイルは常に置かれますが、ディレクトリは一覧に書いたものだけです。`.claude` がないと、ルートの設定と `.claude/rules/` が worktree に入りません。
-- **自分だけの deny ルール**: ルートの `.claude/settings.local.json` に置きます。サブディレクトリから起動するなら、`Read(//absolute/path/to/repo/**/vendor/**/*)` のように `//` で始まる絶対パスで書きます。相対パターンは、起動したディレクトリを基準に解釈されるためです。
+- **自分だけの deny ルール**: ルートの `.claude/settings.local.json` に置きます。Windows では、サブディレクトリから起動するとルートのファイルは読まれません。サブディレクトリから起動するなら、`Read(//absolute/path/to/repo/**/vendor/**/*)` のように `//` で始まる絶対パスで書きます。相対パターンは、起動したディレクトリを基準に解釈されるためです。
 - **パターンの終わり方**: deny を `/**` でなく `/**/*` で終えると、`ls dist` や `cd build` はできます。
 - **CLAUDE.md の除外**: `claudeMdExcludes` は絶対パスと照合されるため、パターンを `**/` から始めます（例: `**/packages/web/**`）。日ごとに触るパッケージが変わるなら、除外を書き換えず、対象のディレクトリから起動します。
 
@@ -67,7 +67,7 @@ code intelligence プラグインは、各開発者のマシンに言語サー�
 | `--add-dir`、`/add-dir`        | `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` のときだけ読む   | 読む                                                           |
 
 <div class="src">
-  出典: [large-codebases#choose-where-to-start-claude](https://code.claude.com/docs/en/large-codebases#choose-where-to-start-claude) · [#settings-on-this-page](https://code.claude.com/docs/en/large-codebases#settings-on-this-page) · [#exclude-irrelevant-claude-md-files](https://code.claude.com/docs/en/large-codebases#exclude-irrelevant-claude-md-files) · [#block-reads-of-generated-and-vendored-code](https://code.claude.com/docs/en/large-codebases#block-reads-of-generated-and-vendored-code) · [#reduce-file-reads-with-code-intelligence](https://code.claude.com/docs/en/large-codebases#reduce-file-reads-with-code-intelligence) · [#check-out-only-the-directories-you-need](https://code.claude.com/docs/en/large-codebases#check-out-only-the-directories-you-need) · [#grant-access-across-packages-or-repositories](https://code.claude.com/docs/en/large-codebases#grant-access-across-packages-or-repositories) · [#put-it-together](https://code.claude.com/docs/en/large-codebases#put-it-together)
+  出典: [large-codebases#choose-where-to-start-claude](https://code.claude.com/docs/en/large-codebases#choose-where-to-start-claude) · [#settings-on-this-page](https://code.claude.com/docs/en/large-codebases#settings-on-this-page) · [#exclude-irrelevant-claude-md-files](https://code.claude.com/docs/en/large-codebases#exclude-irrelevant-claude-md-files) · [#block-reads-of-generated-and-vendored-code](https://code.claude.com/docs/en/large-codebases#block-reads-of-generated-and-vendored-code) · [#reduce-file-reads-with-code-intelligence](https://code.claude.com/docs/en/large-codebases#reduce-file-reads-with-code-intelligence) · [#check-out-only-the-directories-you-need](https://code.claude.com/docs/en/large-codebases#check-out-only-the-directories-you-need) · [#grant-access-across-packages-or-repositories](https://code.claude.com/docs/en/large-codebases#grant-access-across-packages-or-repositories) · [#put-it-together](https://code.claude.com/docs/en/large-codebases#put-it-together) · [settings#where-claude-code-keeps-the-local-file-in-a-git-repository](https://code.claude.com/docs/en/settings#where-claude-code-keeps-the-local-file-in-a-git-repository)
 </div>
 
 <span id="gd8-claude-md" />

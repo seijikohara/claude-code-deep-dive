@@ -138,9 +138,9 @@ Claude 開発者向けドキュメントの Skill 作成ガイドは、次の点
 
 - サーバーの instructions に、ツールが扱うタスクの種類、Claude がツールを検索すべき場面、主な機能を書きます。tool search が有効だと、最初に読まれるのはツール名と instructions だけです。
 - ツールの説明文と instructions は簡潔にし、大事な内容と、Claude が検索に使いそうな語を先頭に置きます。上限を超えた部分は切られ、tool search の照合も先頭の範囲しか見ません。
-- 何も変更しないツールには `readOnlyHint`、同じ引数で 2 回呼んでも安全なツールには `idempotentHint` を付けます。接続が切れたとき、保留中だった呼び出しを Claude Code が 1 回やり直せます。
+- 何も変更しないツールには `readOnlyHint`、同じ引数で 2 回呼んでも安全なツールには `idempotentHint` を付けます。HTTP サーバーか claude.ai コネクタの接続が切れたとき、保留中だった呼び出しを Claude Code が 1 回やり直せます。
 - 人の同意そのものが目的のツールには、`_meta` に `"anthropic/requiresUserInteraction": true` を付けます。auto mode や `bypassPermissions` でも、呼び出しのたびに確認が出ます。
-- 1 回の応答で返すデータを減らします（例: ページ分割）。既定では、25,000 トークンを超えた結果はファイルに保存され、会話にはファイルのパスだけが残ります。
+- 1 回の応答で返すデータを減らします（例: ページ分割）。HTTP・SSE サーバーの応答が 16 MiB を超えると、リクエストは失敗します。既定では、25,000 トークンか 50,000 文字を超えた結果はファイルに保存され、会話にはファイルのパスだけが残ります。
 
 Claude 開発者向けドキュメントは、ツール設計について次の点を勧めています。
 
@@ -153,12 +153,12 @@ Claude 開発者向けドキュメントは、ツール設計について次の�
 | 読み込み     | よく使う 3〜5 個のツールは遅延読み込みにしない。Claude Code では、ツールの `_meta` に `"anthropic/alwaysLoad": true` を入れる                                                                          |
 | 外部の内容   | 内容が何で、どこから来たのかを示して返す（例: 未知の送信者からのメール本文）。自分の指示はツール結果に入れない                                                                                         |
 
-claude.dev のブログ記事（2026-12-08）も、用途の重なる単機能のツールを並べず、単純な入り口を持つ汎用のツールを渡すよう勧めています。範囲の狭いツールは、境界を強制したい操作に残します。
+claude.dev のブログ記事（2026-12-08）も、用途の重なる単機能のツールを並べず、単純な入り口を持つ汎用のツールを渡すよう勧めています。範囲の狭いツールは、境界を強制するものと、試して役立つと分かったものを残すとしています。
 
 詳細は [出力の上限と、サーバー作者向けの指定](/claude-code-deep-dive/ja/extensions/mcp/#ch30-output) と [Tool search: 使われない条件・ゲートウェイ・説明文の上限](/claude-code-deep-dive/ja/extensions/mcp/#ch30-toolsearch-limits) にあります。
 
 <div class="src">
-  出典: [mcp#tool-search-for-mcp-server-authors](https://code.claude.com/docs/en/mcp#tool-search-for-mcp-server-authors) · [#mark-tools-that-are-safe-to-call-twice](https://code.claude.com/docs/en/mcp#mark-tools-that-are-safe-to-call-twice) · [#require-approval-for-a-specific-tool](https://code.claude.com/docs/en/mcp#require-approval-for-a-specific-tool) · [#mcp-output-limits-and-warnings](https://code.claude.com/docs/en/mcp#mcp-output-limits-and-warnings) · [Claude Developer Platform「Define tools」](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools)・[「Handle tool calls」](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls)・[「Tool search tool」](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool)・[「Mitigate jailbreaks and prompt injections」](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks)（日付の記載なし、2026-12-22 取得） · [claude.dev「Unhobbling agent harnesses」](https://claude.dev/blog/unhobbling-agent-harnesses/)（2026-12-08） · 裏付け: [mcp#mark-a-tool-to-load-upfront-or-stay-deferred](https://code.claude.com/docs/en/mcp#mark-a-tool-to-load-upfront-or-stay-deferred) · [agent-sdk/custom-tools#handle-errors](https://code.claude.com/docs/en/agent-sdk/custom-tools#handle-errors)
+  出典: [mcp#tool-search-for-mcp-server-authors](https://code.claude.com/docs/en/mcp#tool-search-for-mcp-server-authors) · [#mark-tools-that-are-safe-to-call-twice](https://code.claude.com/docs/en/mcp#mark-tools-that-are-safe-to-call-twice) · [#require-approval-for-a-specific-tool](https://code.claude.com/docs/en/mcp#require-approval-for-a-specific-tool) · [#mcp-output-limits-and-warnings](https://code.claude.com/docs/en/mcp#mcp-output-limits-and-warnings) · [Claude Developer Platform「Define tools」](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools)・[「Handle tool calls」](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls)・[「Tool search tool」](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool)・[「Mitigate jailbreaks and prompt injections」](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks)（日付の記載なし、2026-12-22 取得） · [claude.dev「Unhobbling agent harnesses」](https://claude.dev/blog/unhobbling-agent-harnesses/)（2026-12-08） · 裏付け: [Claude Developer Platform「Define tools」](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools) · [mcp#mark-a-tool-to-load-upfront-or-stay-deferred](https://code.claude.com/docs/en/mcp#mark-a-tool-to-load-upfront-or-stay-deferred) · [agent-sdk/custom-tools#handle-errors](https://code.claude.com/docs/en/agent-sdk/custom-tools#handle-errors)
 </div>
 
 <span id="gd7-plugin" />
@@ -191,7 +191,7 @@ claude.dev のブログ記事（2026-12-08）も、用途の重なる単機能�
 
 1. 現実的なプロンプトをいくつか集めます。起動すべきものと、起動すべきでないものを混ぜます。
 2. Skill を有効にした新しいセッションと、無効にした新しいセッションで実行します。新しいセッションにするのは、Skill を書いたときの文脈が残ると、指示の抜けが隠れるためです。
-3. 結果を比べ、差が出ない Skill を直すか外します。
+3. 結果を比べます。`claude plugin eval` で差が 0 に近く、Skill が呼ばれていないときは、`description` を直して測り直します。
 
 | 対象                         | 無効にする方法と道具                                                                                                                |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -205,7 +205,7 @@ claude.dev のブログ記事（2026-12-08）も、用途の重なる単機能�
 - CI では、テストするモデルと judge のモデルを両方固定し、`--max-cost-usd` で費用の上限を付けます。評価の実行と judge は実際のモデル呼び出しです。
 - 評価するのは、信頼できるプラグインだけにします。評価の隔離は、プラグイン自身のコードに対する境界ではありません。
 
-claude.dev のブログ記事（2026-09-28）は、評価の課題を実際の使われ方に合わせ、満点に近い課題だけにしないよう勧めています。点数に余地がないと、変更の効果を測れないためです。改善に使うケースと、最後に確かめるケースを分け、1 回に 1 つの変更を試すことも勧めています。
+claude.dev のブログ記事（2026-09-28）は、よい評価の条件として、課題が実際の使われ方に近いことと、満点までの余地が残ることを挙げています。余地がないと、変更の効果を測れないためです。同じ記事が紹介する `/claude-api hillclimb` は、改善に使うケースと最後に確かめるケースを分け、1 回に 1 つの変更を試します。
 
 詳細は [Plugin evals: ケース・grader・ベースライン](/claude-code-deep-dive/ja/extensions/plugins/#ch31-evals) と [Plugin evals: 実行・CI・隔離](/claude-code-deep-dive/ja/extensions/plugins/#ch31-evals-run) にあります。
 

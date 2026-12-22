@@ -38,7 +38,7 @@ sidebar:
 
 | モード              | 費用                                                                                                                                                     |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Manual mode         | 読み取り専用でない編集とコマンドを、すべて自分で承認する。安全だが、確認が重なると読まずに承認しがちになる。席を外すと作業も止まる                       |
+| Manual mode         | 編集と、読み取り専用でないコマンドを、すべて自分で承認する。安全だが、確認が重なると読まずに承認しがちになる。席を外すと作業も止まる                       |
 | auto mode           | 日常の操作では止まらず、分類器のモデルが実行前の行動を確かめる。対話のターミナルと VS Code の既定                                                        |
 | `bypassPermissions` | deny・ask ルールにかからない操作をすべて承認する。使い捨てのコンテナでのみ意味がある                                                                     |
 
@@ -133,7 +133,7 @@ claude.dev のブログ記事（2026-12-16）は、Manual mode で使ってい�
 effort を上げる前に確かめることもあります。
 
 - claude.dev のブログ記事（2026-09-25）は、Claude が自分の作業を確かめる手段を持っているかを先に見るよう勧めています。テストの実行は 1 ターン分の費用で済みますが、effort を上げるとすべてのターンで思考が増えるためです。確かめる手段の渡し方は [検証の手段を渡す](/claude-code-deep-dive/ja/guide/verification/) にあります。
-- API キーかサブスクリプションなら、Fable 5.1 以降・Opus 5.5 以降・Sonnet 5.5 以降・Haiku 5.5 では、途中で effort を変えてもキャッシュが残ります。
+- API キーかサブスクリプションなら、Fable 5.1 以降・Opus 5.5 以降・Sonnet 5.5 以降・Haiku 5.5 では、途中で effort を変えてもキャッシュが残ります。Amazon Bedrock・Google Cloud の Agent Platform・Claude apps gateway でも、v2.1.347 以降なら残ります。`CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` を設定した場合と、HIPAA の構成の組織では残りません。
 
 `/effort` で選んだ `low`〜`xhigh` は、モデルごとの既定として保存されます。今のセッションだけにするには、スライダーで <kbd>s</kbd> を押します。`max` は今のセッションだけに効きます。詳細は [レベルの選び方](/claude-code-deep-dive/ja/fundamentals/effort/#ch03-choose)、[`/effort` サブコマンドと `--effort`](/claude-code-deep-dive/ja/fundamentals/effort/#ch03-command)、[`ultrathink` キーワード](/claude-code-deep-dive/ja/fundamentals/effort/#ch03-ultrathink) にあります。
 
@@ -214,7 +214,7 @@ and report only the gaps that affect correctness. Skip style.
 `have the reviewer compare the rate limiter against SPEC.md` と頼むと、不足の一覧がセッションに返り、Claude が直せます。
 
 - 組み込みの Explore は、メイン会話のモデルで動きます（メインが Fable のときは接続方法で変わります）。`Explore` という名前のユーザーまたはプロジェクトのサブエージェントを `model: haiku` で定義すると、組み込みを上書きして探索を安いモデルで動かせます。
-- claude.dev のブログ記事（2026-12-08）は、必ず委譲させる指示や、ツールごとに付ける確認役を外すよう勧めています。サポート窓口を模した同記事の計測では、必ず委譲させる指示で費用が約 55%、ツール呼び出しごとの確認役で約 89% 増え、正確さは上がりませんでした。公式ドキュメントも、よい答えのために委譲させる習慣は不要だとしています。
+- claude.dev のブログ記事（2026-12-08）は、必ず委譲させる指示を外すよう勧めています。サポート窓口を模した同記事の計測では、必ず委譲させる指示で費用が約 55%、ツール呼び出しごとの確認役で約 89% 増え、正確さは上がりませんでした。公式ドキュメントも、よい答えのために委譲させる習慣は不要だとしています。
 
 詳細は [組み込みエージェント](/claude-code-deep-dive/ja/parallel/subagents/#ch37-builtin)、[モデル・effort・thinking の決まり方](/claude-code-deep-dive/ja/parallel/subagents/#ch37-model)、[ツールフィルタ: 2 段の除外と `tools`・`disallowedTools`](/claude-code-deep-dive/ja/parallel/subagents/#ch37-tools) にあります。
 

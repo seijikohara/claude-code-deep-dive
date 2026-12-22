@@ -56,7 +56,7 @@ Claude の判断に左右されずに守らせたい規則を、設定で強制�
 | 絶対に実行しない           | `permissions.deny`                     | 分類器より前に止まる。分類器の判断でも、利用者の依頼でも覆らない                                     |
 | このセッションだけ止める   | 会話で伝える（`don't push until I review`） | 分類器が境界として扱う。伝えたメッセージが会話の圧縮で消えると、境界も失われうる                 |
 
-- auto mode では、作業中のリポジトリへのプッシュが、既定ブランチも含めて確認なしで通ります。公式ドキュメントは、確認を挟みたい場合に `Bash(git push *)` と `Bash(gh pr create *)` を `permissions.ask` に置く例を示しています。
+- auto mode では、作業中のリポジトリへのプッシュが、既定ブランチも含めて確認なしで通ります。公式ドキュメントは、確認を挟みたい場合に `Bash(git push *)` と `Bash(gh pr create *)` を `permissions.ask` に置く例を示しています。ルールは `git push` で始まるコマンドにだけ一致します。`git -C <dir> push` のような書き方は確認されないため、コマンド全体を調べるには `PreToolUse` フックを足します。
 - claude.dev のブログ記事（2026-12-16）は、プッシュの `ask` ルールをリポジトリではなく自分の設定ファイルに置くよう勧めています。リポジトリに置くと、クラウドセッションも確認で止まって待つためです。
 
 分類器への設定は [既定の変更とコスト](/claude-code-deep-dive/ja/guide/defaults-cost/)、仕組みは [Auto mode](/claude-code-deep-dive/ja/settings/auto-mode/) にあります。
@@ -77,10 +77,11 @@ deny ルールはコマンドの文字列を見るだけで、起動した後の
 
 サンドボックスが役立つのは、意図しない失敗を止める場面です。
 
-- 作業フォルダの外への書き込みや、許可していないサイトへの接続を止めます。`npm test` が起動した依存パッケージのように、コマンドが起動したプログラムにも効きます。
+- 作業フォルダの外への書き込みを止めます。`npm test` が起動した依存パッケージのように、コマンドが起動したプログラムにも効きます。
+- 許可していないホストへの接続は、既定では権限モードが扱いを決めます。Manual では確認が出て、auto mode では Claude が挙げたホストを分類器が確かめ、`bypassPermissions` では確認なしでつながります。常に拒否するには、`~/.claude/settings.json` で `sandbox.network.strictAllowlist` を `true` にします。
 - `Read` の deny ルールと `WebFetch(domain:...)` のルールも取り込みます。サンドボックスがあれば、`.env` の deny ルールは、ファイルを開くスクリプトにも効きます。
 - 対象は、Bash・PowerShell・Monitor の各ツールが実行するコマンドだけです。`Read`・`Edit`・`Write` ツール、コマンドフック、ローカルの MCP サーバーは外で動きます。
-- コマンドは既定で大半のファイルを読めます。SSH 鍵や AWS・Google Cloud・Azure の認証情報は v2.1.341 以降で既定で隠れますが、npm・GitHub CLI・Docker・Kubernetes の認証情報と環境変数は隠れません。
+- コマンドは既定で大半のファイルを読めます。SSH 鍵や AWS・Google Cloud・Azure の認証情報は v2.1.341 以降で既定で隠れますが、npm・GitHub CLI・Docker・Kubernetes の認証情報と環境変数は隠れません。隠れるのはサンドボックス内のコマンドからだけです。`Read` ツールと、サンドボックスの外でのやり直しは読めます。
 
 claude.dev のブログ記事（2026-12-16）は、自分の設定ファイルに次の設定を置くよう勧めています。
 
@@ -149,8 +150,8 @@ claude.dev のブログ記事（2026-12-16）は、ルールが要るかどう�
 | 操作                                                                 | `Read` や `Bash` の deny ルールが止めるか                                                    |
 | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `cat .env` のように、ファイル名を書いた一部の Bash コマンド           | 止める                                                                                       |
-| ファイルを開くスクリプト、ディレクトリ全体への `grep -r`              | 止めない。サンドボックスが有効なら、`Read` のルールがスクリプトにも効く                      |
-| `WebFetch` を拒否したドメインへの `curl`                              | 止めない。サンドボックスが有効なら止める                                                     |
+| ファイルを開くスクリプト、ディレクトリ全体への `grep -r`              | 止めない。サンドボックスを有効にし、外でのやり直しも切れば、`Read` のルールがスクリプトにも効く                    |
+| `WebFetch` を拒否したドメインへの `curl`                              | 止めない。サンドボックスを有効にし、外でのやり直しも切れば止める                                                   |
 | 同じ結果になる別の書き方（`git -C <dir> push`、`sh -c '...'` など）   | 止めない。コマンド全体を独自の論理で調べるには `PreToolUse` フックを使う                    |
 
 - 強制する規則は少なく保つよう勧めています。フックと deny ルールはどれも、ときどき誤って発動し、誰かが保守し続ける必要があるためです。40 個にもなっていたら、多くは Claude が自分で判断できた好みだろうとしています。
@@ -193,7 +194,7 @@ claude.dev のブログ記事（2026-12-16）は、ルールが要るかどう�
 - 動作は、Prettier が整形するファイルにインデントの崩れた行を `Edit` ツールで足すよう頼んで確かめます。保存されたファイルは整形された状態に戻ります。
 - `sed -i` のようなシェルコマンドで変えたファイルには、`Edit|Write` のフックは動きません。シェルでの変更も整形するには、作業ツリーの変更済みファイルを調べるフックを足します。
 - migrations フォルダの規則は、`migrations/` 配下のパスなら終了コード 2 で止める `PreToolUse` フックにしています。`write a hook that blocks edits to the migrations folder` と頼めば Claude が書き、`/hooks` で結果を確認できます。一部のシェルコマンドによる編集も止めるには、`Edit(./migrations/**)` の deny ルールを足します。
-- `@` で参照したファイルを Claude Code が取り込むときは、ツール呼び出しが起きないため `PreToolUse` フックは動きません。読ませたくないパスは `Read` の deny ルールで止めるか、`CLAUDE_CODE_DISABLE_FILE_MENTIONS=1` で取り込み自体を止めるよう勧めています。
+- `@` で参照したファイルを Claude Code が取り込むときは、ツール呼び出しが起きないため `PreToolUse` フックは動きません。読ませたくないパスは `Read` の deny ルールで止めるか、`CLAUDE_CODE_DISABLE_FILE_MENTIONS=1` で取り込み自体を止めるよう勧めています。環境変数は、シェルか、ユーザー設定・managed settings の `env` に書きます。プロジェクトとローカルの設定に書いても無視されます。
 
 `onFailure` は [async・onFailure・並列実行](/claude-code-deep-dive/ja/extensions/hooks/#ch28-async)、止め方の詳細は [PreToolUse: 入力と決定フィールド](/claude-code-deep-dive/ja/extensions/hooks/#ch28-pretooluse) にあります。
 
@@ -250,7 +251,7 @@ security のページは、信頼できない内容を扱うときの習慣と�
 | リポジトリの Skill       | Claude Code を動かす前に `allowed-tools` を確かめる。一度も信頼していないフォルダでの `-p` 実行でも適用される                                                                               |
 | 自分が書いていないリポジトリでの `claude -p` | 何を実行させるかを先に決める。`-p` は信頼ダイアログを出さず、リポジトリのフックと `.mcp.json` のサーバーを動かす                                                          |
 
-`claude -p` で実行させる範囲を絞る手段は、`--setting-sources user`、`--bare`、`--settings '{"disableAllHooks": true}'`、`disabledMcpjsonServers` です。
+`claude -p` で実行させる範囲を絞る手段は、`--setting-sources user`、`--bare`、`--settings '{"disableAllHooks": true}'`、`disabledMcpjsonServers`（サーバー名で拒否）です。`--bare` でも、プロジェクトの設定ファイルの `env` と、`awsAuthRefresh` などの補助コマンドは効きます。`disableAllHooks` は `--settings` で渡します。ユーザー設定に書くだけでは、プロジェクトの設定が `false` に戻せるためです。
 
 security-guidance プラグインは、Claude が書いたコードを編集ごと・ターンの終わり・コミットやプッシュのときに見直させます。ただし、どの層も書き込みやコミットを止めません。公式ドキュメントは、多層防御の 1 層として扱い、完全な対策とみなさないよう注意しています。詳細は [security-guidance プラグイン: 書いたコードを自分で見直させる](/claude-code-deep-dive/ja/settings/security/#ch26-security-guidance)、全体像は [セキュリティモデルとプロンプトインジェクション対策](/claude-code-deep-dive/ja/settings/security/#ch26-model) にあります。
 
