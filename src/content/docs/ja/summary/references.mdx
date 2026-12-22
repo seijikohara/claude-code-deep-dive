@@ -17,43 +17,43 @@ import { Badge } from "@astrojs/starlight/components";
 
 - ドキュメントの索引: [code.claude.com/docs/llms.txt](https://code.claude.com/docs/llms.txt)。各ページは `https://code.claude.com/docs/en/<page>` にあります。
 - changelog: [code.claude.com/docs/en/changelog](https://code.claude.com/docs/en/changelog)。GitHub の [CHANGELOG.md](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md) から生成されています。
-- What's New: [code.claude.com/docs/en/whats-new](https://code.claude.com/docs/en/whats-new)。W13（2.1.83〜）から W37（〜2.1.269）までの週次まとめで、W31 はありません。2.1.270 以降は changelog だけが情報源です。
+- Claude Tag のドキュメント: [claude.com/docs/claude-tag](https://claude.com/docs/claude-tag/overview)。Slack で動く Claude Tag の仕様は、Claude Code のドキュメントとは別のサイトにあります。
 
-### 調査方法（2026-11-10、2.1.321）
+情報源は、Anthropic の公式ドキュメント・サイト・ブログ・GitHub リポジトリと、インストールした Claude Code の出力に限っています。第三者の記事やミラーは使っていません。
 
-- **ドキュメントのミラー**: 索引に載る英語版の全ページを Markdown で取得し、すべての事実をページ内の記述と照合しました。
-- **`--help` の保存**: `claude --help` と各サブコマンドの help を 60 ファイル保存しました。
-- **ヘッドレスの init イベント**: `--safe-mode --setting-sources project` と最小限の環境変数で `-p` を実行し、`system/init` を保存しました。ツール 24、コマンド 55 などの数はこの実行の値です。
+### 調査方法（2026-12-22、2.1.354）
+
+- **ドキュメントの取得**: 索引に載る英語版の全 238 ページを Markdown で取得し、すべての章の記述を照合しました。2.1.355 以降にだけ当てはまる記述は載せていません。
+- **changelog の照合**: 前回の対象だった 2.1.321 より後の 28 リリース（2.1.322〜2.1.354）を読み、主な変更を各章に反映しました。
+- **`--help` の保存**: `claude --help` と各サブコマンドの help を 58 件保存しました。
+- **ヘッドレスの init イベント**: `--safe-mode --setting-sources project` と最小限の環境変数で `-p` を実行し、`system/init` を保存しました。ツール 26、コマンド 54 などの数は、この実行の値です。コマンドの数は、ログインの状態とアカウントで変わります。
 - **実験**: 分野別の空ディレクトリで `--no-session-persistence --setting-sources project` を付け、主に `--model haiku` で実行しました。課金や設定変更を伴うコマンド（`ultrareview`、クラウドセッション、インストール・更新など）は help の確認だけです。
-- **バイナリの文字列**: `strings` の出力は候補の発見にだけ使いました。
+- **バイナリの文字列**: バイナリに含まれる文字列は、候補の発見にだけ使いました。
+- **確認した版の印**: 「実機確認 2.1.354」「実測 2.1.354」は、2.1.354 で実行し直した事実に付けています。実行し直せなかった事実は、現行のドキュメントと食い違わないことを確かめたうえで、「2.1.321」の印のまま残しました。
 
 <div class="src">
-  出典: [Claude Code docs index](https://code.claude.com/docs/llms.txt) · [changelog](https://code.claude.com/docs/en/changelog) · [whats-new](https://code.claude.com/docs/en/whats-new) · 実機確認 2.1.321
+  出典: [Claude Code docs index](https://code.claude.com/docs/llms.txt) · [changelog](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354
 </div>
 
 <span id="ch69-guide-sources" />
 
 ## 実践ガイドで追加した情報源
 
-[実践ガイド](/claude-code-deep-dive/ja/guide/) だけは、Claude Code のドキュメントに加えて次の資料も参照しました。取得日はいずれも 2026-11-12 です。
+[実践ガイド](/claude-code-deep-dive/ja/guide/) では、Claude Code のドキュメントに加えて次の資料も参照しました。取得日はいずれも 2026-12-22 です。実践ガイドのほかの章では、価格、effort、managed settings の API に限り、platform.claude.com のページを出典にしています。
 
 - Anthropic の発信からは、Claude Code のドキュメントで裏付けが取れた推奨だけを載せました。
 - 古くなった助言は推奨には使わず、[やめてよい習慣](/claude-code-deep-dive/ja/guide/stop-doing/) で注意として示しました。
 
-**Claude の開発者向け公式ドキュメント**（platform.claude.com。日付の記載なし）: [Agent Skills](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview)、[Context windows](https://platform.claude.com/docs/en/build-with-claude/context-windows)、[Define tools](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools)、[Handle tool calls](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls)、[How tool use works](https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works)、[Mitigate jailbreaks and prompt injections](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks)、[Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)、[Prompting Claude Fable 5.2](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2)、[Prompting Claude Opus 5.5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-5)、[Prompting Claude Sonnet 5.5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-5)、[Prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices)、[Reduce hallucinations](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations)、[Skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)、[Skills for enterprise](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise)、[Steering thinking](https://platform.claude.com/docs/en/build-with-claude/thinking-steering-and-cost)、[Tool search tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool)
+**Claude の開発者向け公式ドキュメント**（platform.claude.com。日付の記載なし）: [Agent Skills](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview)、[Define tools](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools)、[Effort](https://platform.claude.com/docs/en/build-with-claude/effort)、[Handle tool calls](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls)、[Mitigate jailbreaks and prompt injections](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks)、[Prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices)、[Prompting Claude Fable 5.2](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2)、[Prompting Claude Sonnet 5.6](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6)、[Reduce hallucinations](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations)、[Skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)、[Skills for enterprise](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise)、[Steering thinking](https://platform.claude.com/docs/en/build-with-claude/thinking-steering-and-cost)、[Tool search tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool)
 
 **Anthropic Engineering**（公開日）:
 
-- [Raising the bar on SWE-bench Verified with Claude 3.5 Sonnet](https://www.anthropic.com/research/swe-bench-sonnet)（2025-01-06）
-- [How we built our multi-agent research system](https://www.anthropic.com/research/multi-agent-research-system)（2025-06-13）
 - [Effective context engineering for AI agents](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents)（2025-09-29）
 - [Beyond permission prompts: making Claude Code more secure and autonomous](https://www.anthropic.com/research/claude-code-sandboxing)（2025-10-20）
 - [Effective harnesses for long-running agents](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents)（2025-11-26）
-- [Building a C compiler with a team of parallel Claudes](https://www.anthropic.com/research/building-c-compiler)（2026-02-05）
 - [How we built Claude Code auto mode: a safer way to skip permissions](https://www.anthropic.com/research/claude-code-auto-mode)（2026-03-25）
 - [An update on recent Claude Code quality reports](https://www.anthropic.com/research/april-23-postmortem)（2026-04-23）
 - [How we contain Claude across products](https://www.anthropic.com/research/how-we-contain-claude)（2026-05-25）
-- [Redesigning source control at Anthropic](https://www.anthropic.com/research/redesigning-source-control)（2026-10-13）
 
 **claude.dev**（公開日）:
 
@@ -61,13 +61,22 @@ import { Badge } from "@astrojs/starlight/components";
 - [The new rules of context engineering for Claude 5 generation models](https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/)（2026-07-24）
 - [Getting the most out of Opus 5.5 in Claude and Claude Code](https://claude.dev/blog/getting-the-most-out-of-opus-5-5/)（2026-09-22）
 - [What a task costs on Opus 5.5](https://claude.dev/blog/what-a-task-costs-on-opus-5-5/)（2026-09-25）
+- [Automating eval design and hillclimbing with Claude](https://claude.dev/blog/automating-eval-design-and-hillclimbing/)（2026-09-28）
+- [Claude Code in the cloud: a field guide to cloud sessions](https://claude.dev/blog/claude-code-in-the-cloud/)（2026-10-06）
+- [Building effective agent automations](https://claude.dev/blog/building-effective-agent-automations/)（2026-10-08）
 - [How the Claude Code team does code review](https://claude.dev/blog/solving-code-review-at-anthropic/)（2026-10-15）
 - [Which Claude model should you build with? Fable, Opus, Sonnet, or Haiku](https://claude.dev/blog/which-claude-model-should-you-build-with/)（2026-11-09）
+- [How the Claude Code team thinks about verification](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/)（2026-11-16）
+- [A practical guide to shipping with Claude Code](https://claude.dev/blog/the-work-after-you-open-a-pr/)（2026-11-24）
+- [Unhobbling agent harnesses](https://claude.dev/blog/unhobbling-agent-harnesses/)（2026-12-08）
+- [Rethinking Claude Code best practices](https://claude.dev/blog/rethinking-claude-code-best-practices/)（2026-12-16）
+- [Getting the most out of Opus 5.6](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/)（2026-12-21）
+- [Claude Code Champion Kit](https://claude.dev/champion-kit/)（日付の記載なし）
 
 **GitHub の anthropics リポジトリ**（コミットに固定したリンク）: [anthropics/skills「README」](https://github.com/anthropics/skills/blob/2c5958ecac7cee2b583967a2c4981d0f4a75c579/README.md)（日付の記載なし、コミット 2026-11-06）
 
 <div class="src">
-  出典: 上記の各資料（2026-11-12 取得） · [best-practices](https://code.claude.com/docs/en/best-practices)
+  出典: 上記の各資料（2026-12-22 取得） · [best-practices](https://code.claude.com/docs/en/best-practices)
 </div>
 
 <span id="ch69-evidence" />
@@ -77,17 +86,17 @@ import { Badge } from "@astrojs/starlight/components";
 | 根拠                            | 本文での扱い                                                                                                                                                                                         |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | ドキュメント                    | 事実。出典欄にページへのリンク。バッジはページの現在の表記に従う（[実験的・プレビュー機能一覧](/claude-code-deep-dive/ja/summary/status-board/)）                                                                          |
-| Claude の開発者向けドキュメント（実践ガイドのみ） | 推奨。Claude Code に当てはまり、Claude Code のドキュメントと食い違わないものだけ。出典欄に資料名と取得日 |
+| Claude の開発者向けドキュメント | 価格・API の事実と、実践ガイドの推奨。推奨は、Claude Code に当てはまり、Claude Code のドキュメントと食い違わないものだけ。出典欄に資料名と取得日 |
 | Anthropic の発信（実践ガイドのみ） | 推奨。Claude Code のドキュメントで裏付けが取れたものだけ。出典欄に資料名・公開日と「裏付け」のリンク |
 | changelog だけ                  | 事実。出典欄は「changelog 2.1.x（リファレンス未掲載）」。Undocumented バッジは付けない                                                                                                               |
-| 保存した実行出力                | 事実。出典欄に「実機確認 2.1.321」。伏せ字を入れたうえで原文のまま引用                                                                                                                               |
-| 実行したが出力は未保存          | 出典欄に「実機確認 2.1.321」。調査メモに残る範囲を超えて出力を引用しない                                                                                                                             |
-| `--help` や実行結果にだけ現れる | <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" /> と「実機確認 2.1.321」                                                                                                                          |
+| 保存した実行出力                | 事実。出典欄に「実機確認 2.1.354」。伏せ字を入れたうえで原文のまま引用                                                                                                                               |
+| 実行したが出力は未保存          | 出典欄に「実機確認 2.1.354」。調査メモに残る範囲を超えて出力を引用しない                                                                                                                             |
+| `--help` や実行結果にだけ現れる | <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" /> と「実機確認 2.1.354」                                                                                                                          |
 | バイナリの文字列だけ            | <Badge text="Undocumented" variant="default" size="small" class="badge undocumented" />。[未公開の実験フラグ候補](/claude-code-deep-dive/ja/summary/candidates/) と [ドキュメントと実機の食い違い](/claude-code-deep-dive/ja/summary/conflicts/) にだけ載せ、手順としては書かない |
 
 - 3 つの情報源が食い違う箇所は、各節の食い違い枠に両方の記述と出典を示し、[ドキュメントと実機の食い違い](/claude-code-deep-dive/ja/summary/conflicts/) に一覧しました。
 - 判定の基本は、新しく明示的な changelog が古いドキュメントより優先、実機の観察が strings からの推測より優先、です。
 
 <div class="src">
-  出典: 本資料の編集方針 · [changelog](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.321
+  出典: 本資料の編集方針 · [changelog](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354
 </div>

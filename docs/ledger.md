@@ -122,6 +122,7 @@ Rulings closed since the previous edition, because the docs now agree with the c
 - **R18** `claude_code.safety_event`: the docs say Claude Code stopped sending it. Server-managed settings: the docs say 2.1.315 or later skips the dialog under listed conditions. Foundry: the docs say Claude Code switches to an older model or the request fails.
 - **R20** Mods that Claude writes load without asking in `auto` and `bypassPermissions` (docs/plugins__mods__create). `plugin restore-set-aside` and `plugin eval --disallow-tools` are documented. MCP tasks carry no beta label.
 - **R24** Prices: use the pricing table in the developer docs.
+- **R15** Naming subagents without agent teams: docs/sub-agents and docs/agent-teams now agree, and the `Agent` tool takes `name` with and without teams.
 
 Rulings that still hold:
 
@@ -133,7 +134,6 @@ Rulings that still hold:
 - **R9** `--permission-prompt-tool`, `--advisor`, `--exec`, `--teammate-mode`, `--channels`, and `--append-subagent-system-prompt` have no `--help` row of their own. Note 「`claude --help` には載らない」, no badge.
 - **R11** Tools absent from the `-p` init get a reason only where the docs give one.
 - **R13** `--file <specs...>` is in `--help` only: `Undocumented`.
-- **R15** Naming subagents without agent teams: compare docs/sub-agents and docs/agent-teams again; keep the callout only if they still differ.
 - **R17** Start in `auto` for interactive sessions: docs say 2.1.283 or later, the changelog says every plan and provider from 2.1.284. `-p` starts in Manual since 2.1.302 (docs).
 - **R19** `subagent_stats`, `safety_stops`, and `model_usage_since_last_result` appear on no docs page: `Undocumented`, only if a 2.1.354 run still shows them.
 - **R21** Hook concurrency: 12 prompt or agent hooks per event (docs/hooks). The per-session cap of 24 comes from CL v2.1.312.
@@ -209,3 +209,18 @@ The owner chapter explains a topic in full. Every other chapter links to it and 
 ## 6. Errata found during authoring and review
 
 These entries supersede the rulings above. Entries of the 2.1.321 edition are in the git history.
+
+- **Changed defaults for user-level `disableAllHooks`**: docs/hooks and docs/permissions say that a project `false` wins over a user `true`. CL v2.1.353 says the opposite, and the 2.1.354 runs match the changelog. Follow the changelog.
+- **`SubagentStop` `last_assistant_message`**: it holds the report that a subagent delivers through `SubagentHandback` (CL v2.1.353, reproduced). docs/hooks still says it does not.
+- **`/goal` length**: 8,000 characters (CL v2.1.354; 4,500 accepted and 8,500 refused in a run). docs/goal still says 4,000.
+- **`mv` in `acceptEdits`**: asks every time (CL v2.1.340, reproduced in `-p`). docs/permission-modes and docs/permissions still list it as auto-approved.
+- **MCP parameter rules in settings files**: deny and ask rules work (CL v2.1.352; the deny rule loaded in a run). docs/permissions still says that settings files skip them.
+- **Built-in plugins**: `claude plugin list` shows them under `Built-in plugins:` on 2.1.354. docs/plugins__cli-reference says that they do not appear.
+- **Slash commands in the init**: 54 in the online capture, 53 in the offline runs of the automation chapter. State the condition next to either number.
+- **R22, hidden recognized names**: in `-p`, `/loops`, `/ultraplan`, and `/changelog` go to the model, and `/release-notes` answers "isn't available in this environment".
+- **`verbose: true` in the user configuration**: turns `--output-format json` into an array of events. No docs page says so.
+- **Labels**: the plugin `agent` setting has been Deprecated since 2.1.323. The `claude-community` and `claude-code-plugins` marketplaces are Deprecated. Skills from MCP servers are GA since 2.1.353. Claude Tag is GA since 2.1.345. The Claude Security plugin has no label; the Claude Security product on claude.ai is Beta. Dispatch is retired (docs/desktop).
+- **Changelog only**: `lockedEffortLevel`, `pluginRedirects`, `permissions.webFetchAllowRulesSkipAsk`, `sandbox.allowManagedExcludedCommandsOnly`, `sandbox.allowLocalPorts`, `OTEL_LOG_TOOL_NAMES`, and `claude_code.plugin_event`.
+- **Tools that only the init shows**: `McpTaskCheck` and `SavePlugin`. `DesignSync` is gone.
+- **Provider order when several variables are set** (measured): Bedrock, Foundry, Platform on AWS, Google Cloud (Anthropic managed), Mantle, Agent Platform.
+- **Practice guide**: property tests and differential tests appear only in a claude.dev post. No docs page supports them, so the guide reports them and does not recommend them.
