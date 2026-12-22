@@ -1,32 +1,165 @@
 ---
 title: "例外のないルールの強制"
-description: "Claude の判断に左右されずに守らせたい規則を、フック・権限ルール・サンドボックス・managed settings で強制する方法をまとめます。規則の置き場所の選び方と、信頼できない入力への備えも扱います。"
+description: "Claude の判断に左右されずに守らせたい規則を、設定で強制する方法をまとめます。auto mode とサンドボックスを土台にし、取り消せない操作は deny ルール、必ず踏む手順はフックに置きます。規則が誰に効くかと、信頼できない入力への備えも扱います。"
 sidebar:
-  order: 3
+  order: 4
 ---
 
 import { Badge } from "@astrojs/starlight/components";
 
-Claude の判断に左右されずに守らせたい規則を、フック・権限ルール・サンドボックス・managed settings で強制する方法をまとめます。規則の置き場所の選び方と、信頼できない入力への備えも扱います。
+Claude の判断に左右されずに守らせたい規則を、設定で強制する方法をまとめます。auto mode とサンドボックスを土台にし、取り消せない操作は deny ルール、必ず踏む手順はフックに置きます。規則が誰に効くかと、信頼できない入力への備えも扱います。
 
 <span id="gd3-move" />
 
 ## 例外のない規則は CLAUDE.md から設定へ移す
 
-公式ドキュメントは、毎回必ず起きるべきことはフック・deny ルール・managed setting にするよう勧めています。CLAUDE.md はガイドラインの置き場所で、Claude はガイドラインが当てはまらないと判断してよいからです（[判断に任せる指示と、強制する設定を分ける](/claude-code-deep-dive/ja/guide/instructions/#gd1-deterministic)）。
+公式ドキュメントは、Claude の判断に任せたくない規則をフック・deny ルール・managed setting にするよう勧めています。CLAUDE.md はガイドラインの置き場所で、Claude はガイドラインが当てはまらないと判断してよいからです（[判断に任せる指示と、強制する設定を分ける](/claude-code-deep-dive/ja/guide/instructions/#gd1-deterministic)）。
 
 - `Never read .env`、`Always run the formatter after editing`、`Don't touch the migrations folder` のような CLAUDE.md の規則は、ほぼ毎回守られます。
-- 「ほぼ」では足りない規則だけを、Claude Code（ハーネス）が自分で適用する設定に移します。移した後は、モデルが覚えているか、どう判断するかに結果が左右されません。
-- やりすぎないよう勧めています。フックは例外がゼロの規則のためのものです。`Prefer named exports` のように例外の多い規則は CLAUDE.md に残します。
+- 「ほぼ」では足りない規則だけを、Claude Code（ハーネス）が自分で適用する設定に移します。移した後の結果は、モデルが何を覚えているか、どう判断するかに左右されません。
+- フックは例外がゼロの規則のためのものです。`Prefer named exports` のように例外の多い規則は CLAUDE.md に残します。
 
-:::caution[注意]
-公式ドキュメントは、auto mode を確実な規則として扱わないよう注意しています。auto mode は分類器のモデルが行動ごとに判断する仕組みで、判断を誤ることがあります。何を危険とみなすかは調整でき、組織が auto mode を無効にすることもあります。「絶対にしない」規則は deny ルールかフックに置きます。
-:::
+規則の性質ごとの置き場所は次のとおりです。
 
-* Anthropic Engineering の記事（2026-05-25）は、auto mode の分類器を、サンドボックスの内側にある多層防御の 1 層と位置付けています。サンドボックスの代わりにはならないという立場です。公式ドキュメントも、deny・ask ルールと `PreToolUse` フックは分類器より前に適用されるため、auto mode がこれらの決定的な制御を置き換えることはないとしています。
+| 規則の性質                                       | 置き場所                                                                                              |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| 危険かどうかを、行動ごとに文脈から判断すればよい | [auto mode の分類器](#gd3-baseline)                                                                   |
+| シェルコマンドが届く範囲を絞りたい               | [サンドボックス](#gd3-sandbox)                                                                        |
+| 一度でも起きると取り消せない                     | [deny ルール](#gd3-deny)                                                                              |
+| 決まった時点で必ず実行する、または必ず調べる     | [フック](#gd3-hooks)                                                                                  |
+| 組織の全員に適用する                             | [managed settings](#gd3-scope)                                                                        |
+| 信頼できないコードや入力から端末そのものを守る   | [コンテナ・仮想マシン・クラウドセッション](#gd3-untrusted)                                            |
 
 <div class="src">
-  出典: [best-practices#enforce-the-rules-that-cant-have-exceptions](https://code.claude.com/docs/en/best-practices#enforce-the-rules-that-cant-have-exceptions) · [#enforce-steps-with-hooks](https://code.claude.com/docs/en/best-practices#enforce-steps-with-hooks) · [#limit-access-with-permission-rules-and-the-sandbox](https://code.claude.com/docs/en/best-practices#limit-access-with-permission-rules-and-the-sandbox) · [Anthropic Engineering「How we contain Claude across products」](https://www.anthropic.com/research/how-we-contain-claude)（2026-05-25） · 裏付け: [best-practices#change-the-permission-mode](https://code.claude.com/docs/en/best-practices#change-the-permission-mode) · [permission-modes#common-setups](https://code.claude.com/docs/en/permission-modes#common-setups)
+  出典: [best-practices#enforce-the-rules-that-cant-have-exceptions](https://code.claude.com/docs/en/best-practices#enforce-the-rules-that-cant-have-exceptions) · [#enforce-steps-with-hooks](https://code.claude.com/docs/en/best-practices#enforce-steps-with-hooks) · [#limit-access-with-permission-rules-and-the-sandbox](https://code.claude.com/docs/en/best-practices#limit-access-with-permission-rules-and-the-sandbox) · [sandbox-environments#choose-an-approach](https://code.claude.com/docs/en/sandbox-environments#choose-an-approach)
+</div>
+
+<span id="gd3-baseline" />
+
+## 行動ごとの承認は auto mode に任せ、限界を知っておく
+
+対話のターミナルと VS Code のセッションは auto mode で始まります。分類器のモデルが実行前の行動を確かめ、依頼の範囲を超える行動、見覚えのないインフラへの操作、Claude が読んだ内容に誘導された行動を止めます。
+
+- claude.dev のブログ記事（2026-12-16）は、承認のクリックより auto mode のほうが危険なコマンドに気づきやすいとする調査を紹介しています。1,053 人のテスターのセッションに危険なコマンドの確認を 1 つ混ぜたところ、気づいた人は約 14% でした。auto mode は同じコマンドの 89% を止めました。
+- 同じ記事は、auto mode はリスクを減らすだけで、なくしはしないとしています。本番インフラの変更のような作業は、人が自分で確かめるよう勧めています。
+- 公式ドキュメントも、auto mode は安全を保証せず、慎重を要する操作の確認の代わりにはならないとしています。
+
+:::caution[注意]
+公式ドキュメントは、「絶対にしない」規則を deny ルールかフックに置くよう注意しています。auto mode は分類器のモデルによる判断で、誤ることがあります。何を危険とみなすかは調整でき、組織が auto mode を無効にすることもあります。
+:::
+
+人の確認を挟みたい操作は、強さに合わせて置き場所を選びます。公式ドキュメントは次の 3 つを挙げています。
+
+| 境界                       | 置き場所                               | auto mode での動作                                                                                   |
+| -------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 実行の前に確認する         | `permissions.ask`                      | 一致したコマンドは既定で確認になる。分類器は自動で承認できない                                       |
+| 絶対に実行しない           | `permissions.deny`                     | 分類器より前に止まる。分類器の判断でも、利用者の依頼でも覆らない                                     |
+| このセッションだけ止める   | 会話で伝える（`don't push until I review`） | 分類器が境界として扱う。伝えたメッセージが会話の圧縮で消えると、境界も失われうる                 |
+
+- auto mode では、作業中のリポジトリへのプッシュが、既定ブランチも含めて確認なしで通ります。公式ドキュメントは、確認を挟みたい場合に `Bash(git push *)` と `Bash(gh pr create *)` を `permissions.ask` に置く例を示しています。
+- claude.dev のブログ記事（2026-12-16）は、プッシュの `ask` ルールをリポジトリではなく自分の設定ファイルに置くよう勧めています。リポジトリに置くと、クラウドセッションも確認で止まって待つためです。
+
+分類器への設定は [既定の変更とコスト](/claude-code-deep-dive/ja/guide/defaults-cost/)、仕組みは [Auto mode](/claude-code-deep-dive/ja/settings/auto-mode/) にあります。
+
+<div class="src">
+  出典: [permission-modes#eliminate-permission-prompts-with-auto-mode](https://code.claude.com/docs/en/permission-modes#eliminate-permission-prompts-with-auto-mode) · [best-practices#limit-access-with-permission-rules-and-the-sandbox](https://code.claude.com/docs/en/best-practices#limit-access-with-permission-rules-and-the-sandbox) · [auto-mode-config#common-boundaries](https://code.claude.com/docs/en/auto-mode-config#common-boundaries) · [#add-a-human-checkpoint](https://code.claude.com/docs/en/auto-mode-config#add-a-human-checkpoint) · [claude.dev「Rethinking Claude Code best practices」](https://claude.dev/blog/rethinking-claude-code-best-practices/)（2026-12-16） · 裏付け: [permission-modes#eliminate-permission-prompts-with-auto-mode](https://code.claude.com/docs/en/permission-modes#eliminate-permission-prompts-with-auto-mode) · [routines#permission-prompts-during-a-run](https://code.claude.com/docs/en/routines#permission-prompts-during-a-run)
+</div>
+
+<span id="gd3-sandbox" />
+
+## シェルコマンドが届く範囲をサンドボックスで絞る
+
+deny ルールはコマンドの文字列を見るだけで、起動した後の動作は見ません。公式ドキュメントは、ファイルシステムやネットワークへのアクセスを OS のレベルで制限したい場合に、`/sandbox` でサンドボックスを有効にするよう案内しています。サンドボックスは macOS・Linux・WSL2 で動きます。
+
+:::caution[注意]
+公式ドキュメントは、Bash のサンドボックスはセキュリティ境界ではないと警告しています。悪意のあるリポジトリのように、Claude が実行するコマンドを選べる相手は、サンドボックスを迂回できます。例えば、コマンドをサンドボックスの外で実行し直させる方法があります。Claude Code 自体が届く範囲を制限するには、コンテナか仮想マシンの中で動かします。
+:::
+
+サンドボックスが役立つのは、意図しない失敗を止める場面です。
+
+- 作業フォルダの外への書き込みや、許可していないサイトへの接続を止めます。`npm test` が起動した依存パッケージのように、コマンドが起動したプログラムにも効きます。
+- `Read` の deny ルールと `WebFetch(domain:...)` のルールも取り込みます。サンドボックスがあれば、`.env` の deny ルールは、ファイルを開くスクリプトにも効きます。
+- 対象は、Bash・PowerShell・Monitor の各ツールが実行するコマンドだけです。`Read`・`Edit`・`Write` ツール、コマンドフック、ローカルの MCP サーバーは外で動きます。
+- コマンドは既定で大半のファイルを読めます。SSH 鍵や AWS・Google Cloud・Azure の認証情報は v2.1.341 以降で既定で隠れますが、npm・GitHub CLI・Docker・Kubernetes の認証情報と環境変数は隠れません。
+
+claude.dev のブログ記事（2026-12-16）は、自分の設定ファイルに次の設定を置くよう勧めています。
+
+```json title="~/.claude/settings.json"
+{
+  "sandbox": {
+    "enabled": true,
+    "autoAllowBashIfSandboxed": false,
+    "allowUnsandboxedCommands": false,
+    "failIfUnavailable": true,
+    "credentials": {
+      "envVars": [{ "name": "YOUR_TOKEN_NAME", "mode": "deny" }]
+    }
+  }
+}
+```
+
+| キー                              | 役割                                                                                                                         |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `autoAllowBashIfSandboxed: false` | サンドボックス内のコマンドも、権限ルールと権限モードの確認を通す                                                             |
+| `allowUnsandboxedCommands: false` | サンドボックスの外での再試行を止める（strict sandbox mode）。既定では、auto mode の分類器が再試行を確認なしで承認できる     |
+| `failIfUnavailable: true`         | サンドボックスを使えないときに起動を止める。既定では、コマンドはサンドボックスの外で動く                                     |
+| `credentials`                     | 既定で隠れない認証情報のファイル（`files`）と環境変数（`envVars`）を隠す                                                     |
+
+- 許可する接続先は `sandbox.network.allowedDomains` に絞って書きます。許可したホストには、コマンドが読んだ内容を何でも送れます。公式ドキュメントは、`github.com` のような広いホストの許可を避けるよう勧めています。Anthropic Engineering の記事（2026-05-25）は、許可リストを行き先の許可ではなく能力の付与と捉えています。許可したドメインで使える機能が、すべて攻撃の足がかりになるためです。
+- `excludedCommands` に加えたコマンドは、サンドボックスの制限なしで動きます。公式ドキュメントは、パターンをできるだけ狭くするよう警告しています。claude.dev の同じ記事は、テストランナーや `"docker *"` のような広いパターンを加えないよう勧めています。
+- リポジトリの `.claude/settings.json` は、自分のサンドボックス設定を緩められます。クローンしたリポジトリでは、Claude を起動する前に設定ファイルを確かめます。
+
+有効化と対象外のものは [OS の仕組み・有効化・対象外のもの](/claude-code-deep-dive/ja/settings/sandbox/#ch25-os)、再試行と strict モードは [`excludedCommands`・サンドボックス外での再試行・strict モード](/claude-code-deep-dive/ja/settings/sandbox/#ch25-excluded-retry)、認証情報は [認証情報の保護と組織での強制](/claude-code-deep-dive/ja/settings/sandbox/#ch25-credentials-org) にあります。
+
+<div class="src">
+  出典: [sandboxing](https://code.claude.com/docs/en/sandboxing) · [#commands-that-bash-sandboxing-covers](https://code.claude.com/docs/en/sandboxing#commands-that-bash-sandboxing-covers) · [#how-permissions-and-sandboxing-work-together](https://code.claude.com/docs/en/sandboxing#how-permissions-and-sandboxing-work-together) · [sandbox-setup#allow-a-website-or-server](https://code.claude.com/docs/en/sandbox-setup#allow-a-website-or-server) · [#deny-access-to-your-credentials](https://code.claude.com/docs/en/sandbox-setup#deny-access-to-your-credentials) · [sandbox-reference#credentials-hidden-by-default](https://code.claude.com/docs/en/sandbox-reference#credentials-hidden-by-default) · [claude.dev「Rethinking Claude Code best practices」](https://claude.dev/blog/rethinking-claude-code-best-practices/)（2026-12-16） · [Anthropic Engineering「How we contain Claude across products」](https://www.anthropic.com/research/how-we-contain-claude)（2026-05-25） · 裏付け: [sandbox-setup#control-what-runs-outside-the-sandbox](https://code.claude.com/docs/en/sandbox-setup#control-what-runs-outside-the-sandbox) · [sandbox-admin-config#limit-how-a-repository-can-loosen-bash-sandboxing](https://code.claude.com/docs/en/sandbox-admin-config#limit-how-a-repository-can-loosen-bash-sandboxing)
+</div>
+
+<span id="gd3-deny" />
+
+## deny ルールは取り消せない操作に絞る
+
+公式ドキュメントによると、`deny` ルールは auto と `bypassPermissions` を含むすべての権限モードで効きます。`.env` を読ませない規則を deny ルールに置くのはそのためです。
+
+claude.dev のブログ記事（2026-12-16）は、ルールが要るかどうかを「Claude が一度間違えたときに取り消せるか」で決めるよう勧めています。
+
+- 誤ったコードは後から戻せるため、モデルに任せます。
+- 未コミットの変更の破棄や、会話の記録に残った秘密情報は元に戻せないため、ルールにします。公開・デプロイ・データの削除も候補です。
+
+```json title=".claude/settings.json"
+{
+  "permissions": {
+    "allow": ["Bash(pnpm tsc --noEmit)"],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./secrets/**)",
+      "Bash(git * --hard*)",
+      "Bash(git stash drop *)",
+      "Bash(git clean *)"
+    ]
+  }
+}
+```
+
+設定した後は、`.env` を `Read` ツールで開くよう Claude に頼み、呼び出しが止まることを確かめます。`~/.ssh` や `~/.aws` のようにどのプロジェクトでも守りたい場所は、同じ記事が自分の `~/.claude/settings.json` に `Read(~/.ssh/**)` と書くよう勧めています。
+
+ルールは意図ではなくツール呼び出しに一致します。公式ドキュメントは、効く範囲の境目を次のように説明しています。
+
+| 操作                                                                 | `Read` や `Bash` の deny ルールが止めるか                                                    |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `cat .env` のように、ファイル名を書いた一部の Bash コマンド           | 止める                                                                                       |
+| ファイルを開くスクリプト、ディレクトリ全体への `grep -r`              | 止めない。サンドボックスが有効なら、`Read` のルールがスクリプトにも効く                      |
+| `WebFetch` を拒否したドメインへの `curl`                              | 止めない。サンドボックスが有効なら止める                                                     |
+| 同じ結果になる別の書き方（`git -C <dir> push`、`sh -c '...'` など）   | 止めない。コマンド全体を独自の論理で調べるには `PreToolUse` フックを使う                    |
+
+- 強制する規則は少なく保つよう勧めています。フックと deny ルールはどれも、ときどき誤って発動し、誰かが保守し続ける必要があるためです。40 個にもなっていたら、多くは Claude が自分で判断できた好みだろうとしています。
+- mod は呼び出しを承認でき、構成によっては deny ルールより優先されます（[PreToolUse フック・mod との関係](/claude-code-deep-dive/ja/settings/permission-rules/#ch22-hooks-mods)）。
+
+パスの書き方は [Read・Edit ルールのパスアンカー](/claude-code-deep-dive/ja/settings/permission-rules/#ch22-read-edit)、Bash ルールの限界は [Bash ルールが一致しないものと読み取り専用コマンド](/claude-code-deep-dive/ja/settings/permission-rules/#ch22-bash-limits) にあります。
+
+<div class="src">
+  出典: [best-practices#limit-access-with-permission-rules-and-the-sandbox](https://code.claude.com/docs/en/best-practices#limit-access-with-permission-rules-and-the-sandbox) · [#choose-who-a-rule-applies-to](https://code.claude.com/docs/en/best-practices#choose-who-a-rule-applies-to) · [permissions#what-read-and-edit-rules-cover](https://code.claude.com/docs/en/permissions#what-read-and-edit-rules-cover) · [#bash-rule-limits](https://code.claude.com/docs/en/permissions#bash-rule-limits) · [claude.dev「Rethinking Claude Code best practices」](https://claude.dev/blog/rethinking-claude-code-best-practices/)（2026-12-16） · 裏付け: [permissions#precedence-among-rules-hooks-and-mods](https://code.claude.com/docs/en/permissions#precedence-among-rules-hooks-and-mods) · [auto-mode-config#add-a-human-checkpoint](https://code.claude.com/docs/en/auto-mode-config#add-a-human-checkpoint)
 </div>
 
 <span id="gd3-hooks" />
@@ -35,8 +168,8 @@ Claude の判断に左右されずに守らせたい規則を、フック・権�
 
 フックは、ツール呼び出しの前後、Claude が止まろうとしたとき、セッション開始時などの決まった時点で、自分の処理を実行します。処理はシェルコマンド（通常の使い方）、HTTP エンドポイントへの POST、MCP サーバーのツール呼び出し、`prompt` フック、`agent` フック <Badge text="Experimental" variant="caution" size="small" class="badge experimental" /> のいずれかです。
 
-- `prompt` フックと `agent` フックは別のモデルに判断させるため、これも決定的ではありません。公式ドキュメントは、確実に強制するなら `command` か `http` のフックを使うよう勧めています。
-- フック自体が落ちたりタイムアウトしたりしたときも操作を止めたいなら、`onFailure: "block"` を足します。例は、コミットから秘密情報を探すフックです。スキャナーが止まっているあいだは、確かめずに通すよりコミットを止めるほうを選びます。
+- `prompt` フックと `agent` フックは別のモデルに判断させるため、決定的ではありません。公式ドキュメントは、規則の強制には `command`・`http`・`mcp_tool` のフックを使うよう勧めています。
+- フック自体が落ちたりタイムアウトしたりしたときも操作を止めたいなら、`PreToolUse` などのフックに `onFailure: "block"` を足します。例は、コミットから秘密情報を探すフックです。スキャナーが止まっているあいだは、確かめずに通すよりコミットを止めるほうを選びます。
 - 公式ドキュメントの例では、formatter の規則を `PostToolUse` フックにしています。`Edit` か `Write` の後に毎回動くため、Claude が規則を覚えているかは関係なくなります。
 
 ```json title=".claude/settings.json"
@@ -46,7 +179,10 @@ Claude の判断に左右されずに守らせたい規則を、フック・権�
       {
         "matcher": "Edit|Write",
         "hooks": [
-          { "type": "command", "command": "npx prettier --write --ignore-unknown \"$(jq -r '.tool_input.file_path')\"" }
+          {
+            "type": "command",
+            "command": "f=$(jq -r '.tool_input.file_path') && npx prettier --write --ignore-unknown \"$f\""
+          }
         ]
       }
     ]
@@ -54,94 +190,48 @@ Claude の判断に左右されずに守らせたい規則を、フック・権�
 }
 ```
 
-- 動作は、Prettier が整形するファイルにインデントの崩れた行を足すよう頼んで確かめます。保存されたファイルは整形された状態に戻ります。
-- 同じ例で、migrations フォルダの規則は、`migrations/` 配下のパスなら終了コード 2 で止める `PreToolUse` フックにしています。`write a hook that blocks edits to the migrations folder` と頼めば Claude が書き、`/hooks` で結果を確認できます。
+- 動作は、Prettier が整形するファイルにインデントの崩れた行を `Edit` ツールで足すよう頼んで確かめます。保存されたファイルは整形された状態に戻ります。
+- `sed -i` のようなシェルコマンドで変えたファイルには、`Edit|Write` のフックは動きません。シェルでの変更も整形するには、作業ツリーの変更済みファイルを調べるフックを足します。
+- migrations フォルダの規則は、`migrations/` 配下のパスなら終了コード 2 で止める `PreToolUse` フックにしています。`write a hook that blocks edits to the migrations folder` と頼めば Claude が書き、`/hooks` で結果を確認できます。一部のシェルコマンドによる編集も止めるには、`Edit(./migrations/**)` の deny ルールを足します。
 - `@` で参照したファイルを Claude Code が取り込むときは、ツール呼び出しが起きないため `PreToolUse` フックは動きません。読ませたくないパスは `Read` の deny ルールで止めるか、`CLAUDE_CODE_DISABLE_FILE_MENTIONS=1` で取り込み自体を止めるよう勧めています。
-- フックが返す deny は、`bypassPermissions` を含むすべての権限モードで効きます。ただし mod が承認を出せる構成もあります（[PreToolUse フック・mod との関係](/claude-code-deep-dive/ja/settings/permission-rules/#ch22-hooks-mods)）。
-
-* claude.dev のブログ記事（2026-10-15）も、確認用のコマンドを短い CLAUDE.md に書き、formatter と linter はフックで実行するよう勧めています。公式ドキュメントの例と同じ分け方です。
 
 `onFailure` は [async・onFailure・並列実行](/claude-code-deep-dive/ja/extensions/hooks/#ch28-async)、止め方の詳細は [PreToolUse: 入力と決定フィールド](/claude-code-deep-dive/ja/extensions/hooks/#ch28-pretooluse) にあります。
 
 <div class="src">
-  出典: [best-practices#enforce-steps-with-hooks](https://code.claude.com/docs/en/best-practices#enforce-steps-with-hooks) · [hooks#block-the-action-when-a-hook-fails](https://code.claude.com/docs/en/hooks#block-the-action-when-a-hook-fails) · [hooks-guide#block-edits-to-protected-files](https://code.claude.com/docs/en/hooks-guide#block-edits-to-protected-files) · [#hooks-and-permission-modes](https://code.claude.com/docs/en/hooks-guide#hooks-and-permission-modes) · [common-workflows#reference-files-and-directories](https://code.claude.com/docs/en/common-workflows#reference-files-and-directories) · [claude.dev「How the Claude Code team does code review」](https://claude.dev/blog/solving-code-review-at-anthropic/)（2026-10-15） · 裏付け: [best-practices#enforce-steps-with-hooks](https://code.claude.com/docs/en/best-practices#enforce-steps-with-hooks)
-</div>
-
-<span id="gd3-deny" />
-
-## 読ませない・実行させないものは deny ルールにする
-
-権限ルールは、Claude が何を実行し、読み、取得してよいかを決めます。公式ドキュメントによると、`deny` ルールは auto と `bypassPermissions` を含むすべての権限モードで効きます。`.env` を読ませない規則を deny ルールに置くのはそのためです。
-
-```json title=".claude/settings.json"
-{
-  "permissions": {
-    "allow": ["Bash(pnpm tsc --noEmit)"],
-    "ask": ["Bash(git push *)"],
-    "deny": ["Read(./.env)", "Read(./.env.local)", "Read(./secrets/**)"]
-  }
-}
-```
-
-この設定を保存すると、`.env` の中身を尋ねても、`Read` ツールでも `cat .env` でも失敗します。ルールは意図ではなくツール呼び出しに一致するため、公式ドキュメントは効く範囲の境目を挙げています。
-
-- `Read` のルールは `cat .env` も止めます。Claude Code がよく使われるファイル読み取りコマンドを認識するためです。
-- ファイルを開くスクリプトは止めません。
-- ドメインを指定した `WebFetch` の deny ルールは、同じドメインへの `curl` を止めません。サンドボックスが有効なら別です。
-- Bash のルールは Claude が書いたコマンドの文字列に一致します。同じプログラムを別の形で呼ぶと一致しないため、プログラムを囲むセキュリティ境界にはなりません。文字列に依存しない制限にはサンドボックスを、コマンド全体を独自の論理で調べるには `PreToolUse` フックを使います。
-
-パスの書き方は [Read・Edit ルールのパスアンカー](/claude-code-deep-dive/ja/settings/permission-rules/#ch22-read-edit)、Bash ルールの限界は [Bash ルールが一致しないものと読み取り専用コマンド](/claude-code-deep-dive/ja/settings/permission-rules/#ch22-bash-limits) にあります。
-
-<div class="src">
-  出典: [best-practices#limit-access-with-permission-rules-and-the-sandbox](https://code.claude.com/docs/en/best-practices#limit-access-with-permission-rules-and-the-sandbox) · [permissions#read-and-edit](https://code.claude.com/docs/en/permissions#read-and-edit) · [#what-a-bash-rule-doesnt-match](https://code.claude.com/docs/en/permissions#what-a-bash-rule-doesnt-match)
-</div>
-
-<span id="gd3-sandbox" />
-
-## OS のレベルで閉じ込めるにはサンドボックスを使う
-
-ファイルシステムやネットワークへのアクセスを OS のレベルで制限するには、セッションで `/sandbox` を実行してサンドボックスを有効にします。公式ドキュメントは、セキュリティに関わるものには権限ルールとサンドボックスの両方を使うよう勧めています。
-
-- サンドボックスは macOS・Linux・WSL2 で Claude のシェルコマンドを閉じ込めます。`Read` の deny ルールと `WebFetch(domain:...)` のルールも取り込みます。
-- 対象はシェルコマンドだけです。Claude のファイルツール、MCP サーバー、フックはサンドボックスの外で動きます。サンドボックス側の `denyRead` は `Read` ツールを止めず、`allowedDomains` は `WebFetch` を制限しません。
-- 既定では、サンドボックス内のコマンドは `~/.ssh` や `~/.aws/credentials` を含むマシンの大半を読めます。組み込みの認証情報の deny リストはないため、守るファイルと環境変数は `sandbox.credentials` に列挙します。
-- 既定では、ブロックされたコマンドについて、Claude はサンドボックスの外での再試行を求めることができます。この要求は通常の権限確認を通ります。`/sandbox` の **Overrides** タブにある strict sandbox mode は、この再試行を止めます。
-
-* Anthropic Engineering の記事（2025-10-20）は、有効なサンドボックスにはファイルシステムとネットワークの両方の隔離が要るとしています。片方だけでは、SSH 鍵の持ち出しやサンドボックスからの脱出の道が残るためです。公式ドキュメントも同じ警告を載せています。
-* Anthropic Engineering の記事（2026-05-25）は、ネットワークの許可リストを、行き先の許可より、能力の付与として捉えたほうがよいとしています。許可したドメインから届く機能は、すべて攻撃面になるためです。公式ドキュメントも、`github.com` のような広いドメインの許可はデータ持ち出しの経路になりうると警告しています。
-* Claude Developer Platform の「Mitigate jailbreaks and prompt injections」は、注入が成功しても被害が小さく済むよう、不要な秘密情報を渡さず、ツールをサンドボックスで動かし、権限をできるだけ絞るよう勧めています。
-
-有効化と対象外のものは [OS の仕組み・有効化・対象外のもの](/claude-code-deep-dive/ja/settings/sandbox/#ch25-os)、再試行と strict モードは [`excludedCommands`・サンドボックス外での再試行・strict モード](/claude-code-deep-dive/ja/settings/sandbox/#ch25-excluded-retry)、認証情報は [認証情報の保護と組織での強制](/claude-code-deep-dive/ja/settings/sandbox/#ch25-credentials-org) にあります。
-
-<div class="src">
-  出典: [best-practices#limit-access-with-permission-rules-and-the-sandbox](https://code.claude.com/docs/en/best-practices#limit-access-with-permission-rules-and-the-sandbox) · [sandboxing#what-the-sandbox-restricts](https://code.claude.com/docs/en/sandboxing#what-the-sandbox-restricts) · [#what-runs-outside-the-sandbox](https://code.claude.com/docs/en/sandboxing#what-runs-outside-the-sandbox) · [#protect-credentials](https://code.claude.com/docs/en/sandboxing#protect-credentials) · [#turn-off-the-retry-with-strict-sandbox-mode](https://code.claude.com/docs/en/sandboxing#turn-off-the-retry-with-strict-sandbox-mode) · [Anthropic Engineering「Beyond permission prompts: making Claude Code more secure and autonomous」](https://www.anthropic.com/research/claude-code-sandboxing)（2025-10-20） · [Anthropic Engineering「How we contain Claude across products」](https://www.anthropic.com/research/how-we-contain-claude)（2026-05-25） · 裏付け: [sandboxing#limitations](https://code.claude.com/docs/en/sandboxing#limitations) · [Claude Developer Platform「Mitigate jailbreaks and prompt injections」](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks)（日付の記載なし、2026-11-12 取得）
+  出典: [best-practices#enforce-steps-with-hooks](https://code.claude.com/docs/en/best-practices#enforce-steps-with-hooks) · [hooks#block-the-action-when-a-hook-fails](https://code.claude.com/docs/en/hooks#block-the-action-when-a-hook-fails) · [hooks-guide#filter-hooks-with-matchers](https://code.claude.com/docs/en/hooks-guide#filter-hooks-with-matchers) · [#block-edits-to-protected-files](https://code.claude.com/docs/en/hooks-guide#block-edits-to-protected-files) · [common-workflows#reference-files-and-directories](https://code.claude.com/docs/en/common-workflows#reference-files-and-directories)
 </div>
 
 <span id="gd3-scope" />
 
 ## 誰に効かせるかで置き場所を選ぶ
 
-公式ドキュメントによると、規則を置く場所が、その規則が誰に効くかを決めます。
+公式ドキュメントによると、規則を置く場所が、規則の効く相手を決めます。
 
-| 置き場所                                                     | 効く範囲                                                                                                         |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `.claude/settings.local.json`、`~/.claude/settings.json`     | 自分だけ。確認で **Yes, and don't ask again** を選ぶと、ルールはローカルのファイルに保存される                   |
-| `.claude/settings.json` とその中のフック                     | コミットすればリポジトリで作業する全員。deny ルールはすぐ効く。allow ルールは各自が信頼ダイアログを承認してから効く |
-| managed settings                                             | 組織。管理コンソール・MDM・`managed-settings.json` から届き、個人の設定ファイルでは上書きできない                |
+| 置き場所                                                 | 効く範囲                                                                                                                                                                       |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `.claude/settings.local.json`、`~/.claude/settings.json` | 自分だけ。確認で **Yes, and don't ask again** を選ぶと、ルールはローカルのファイルに保存される                                                                                 |
+| `.claude/settings.json` とその中のフック                 | コミットすればリポジトリで作業する全員。deny ルールはすぐ効く。allow ルールは各自が信頼ダイアログを承認してから効く。フックが動き始める時点もワークスペースの信頼で決まる     |
+| managed settings                                         | 組織。管理コンソール・MDM・`managed-settings.json` から届く                                                                                                                    |
 
-- セキュリティチームのポリシーを置ける場所は managed settings だけだとしています。
-- どのスコープでも、強制する規則は少なく保つよう勧めています。フックや deny ルールはどれも、ときどき誤って発動し、誰かが保守し続ける必要があるためです。40 個にもなっていたら、その多くは Claude が自分で判断できた好みだろうとしています。
+- セキュリティチームのポリシーは managed settings に置くよう勧めています。開発者が変えられる範囲も残るため、限界を同じページで確かめます。
+- `.claude/settings.json` は、Claude Code を起動したフォルダから読み込まれます。claude.dev のブログ記事（2026-12-16）は、リポジトリのルートから起動するよう勧めています。サブフォルダから起動すると、ルートのルールが効かないためです。
 - security のページは、チームの運用として、managed settings で組織の基準を強制すること、承認済みの権限設定をバージョン管理で共有すること、`ConfigChange` フックでセッション中の設定変更を監査またはブロックすることを挙げています。
 
 スコープ間の優先は [スコープ間の優先と managed 専用のロック](/claude-code-deep-dive/ja/settings/permission-rules/#ch22-scopes)、信頼ダイアログは [ワークスペース信頼とリポジトリが持ち込む設定](/claude-code-deep-dive/ja/settings/permission-rules/#ch22-trust)、配布方法は [配布方式ごとの保存場所と、managed 専用キー](/claude-code-deep-dive/ja/enterprise/managed-settings/#ch58-delivery) にあります。
 
 <div class="src">
-  出典: [best-practices#choose-who-a-rule-applies-to](https://code.claude.com/docs/en/best-practices#choose-who-a-rule-applies-to) · [security#team-security](https://code.claude.com/docs/en/security#team-security)
+  出典: [best-practices#choose-who-a-rule-applies-to](https://code.claude.com/docs/en/best-practices#choose-who-a-rule-applies-to) · [managed-settings#what-a-developer-can-change](https://code.claude.com/docs/en/managed-settings#what-a-developer-can-change) · [security#team-security](https://code.claude.com/docs/en/security#team-security) · [claude.dev「Rethinking Claude Code best practices」](https://claude.dev/blog/rethinking-claude-code-best-practices/)（2026-12-16） · 裏付け: [large-codebases#choose-where-to-start-claude](https://code.claude.com/docs/en/large-codebases#choose-where-to-start-claude)
 </div>
 
 <span id="gd3-untrusted" />
 
 ## 信頼できない入力と拡張に備える
+
+信頼できないコードや文章を扱う作業では、Claude Code ごと隔離するのが公式ドキュメントの勧める方法です。auto mode が確かめるのは Claude の行動だけで、Bash のサンドボックスが制限するのはシェルコマンドだけだからです。
+
+- 無人で動かすセッションは、開発コンテナ・コンテナ・仮想マシン・sandbox runtime のいずれかの中で動かします。ファイルツール、MCP サーバー、フックも境界の内側に入ります。
+- Anthropic Engineering の記事（2026-05-25）は、環境の層での封じ込めを先に設計し、モデルの層での誘導を次に重ねるよう勧めています。社員をだまして悪意のある指示を貼らせた社内の検証では、同じ指示を 25 回試し、24 回で認証情報が持ち出されました。防げるのは、外向きの通信の制限とファイルシステムの境界だけだとしています。
+- Claude Developer Platform の「Mitigate jailbreaks and prompt injections」は、注入が成功しても被害が小さく済むよう、不要な秘密情報を渡さず、ツールを隔離した環境で動かし、権限をできるだけ絞るよう勧めています。
 
 security のページは、信頼できない内容を扱うときの習慣として次を挙げています。
 
@@ -153,13 +243,17 @@ security のページは、信頼できない内容を扱うときの習慣と�
 
 拡張と、他人のリポジトリについては次のとおりです。
 
-- MCP サーバーは、自分で書いたものか信頼できる提供元のものを使うよう勧めています。Anthropic はどの MCP サーバーもセキュリティ監査していません。`.mcp.json` を見ても、他のスコープ・claude.ai コネクタ・プラグインから来るサーバーは分かりません。
-- プラグインは自分の権限でコードを動かし、指示として Claude のコンテキストに入る内容も持ち込みます。そのため、入れる前に中身を確かめるよう勧めています。
-- リポジトリの Skill の `allowed-tools` は、一度も信頼していないフォルダでの `-p` 実行でも適用されます。そのリポジトリで Claude Code を動かす前に確かめるよう勧めています。
-- 自分が書いていないリポジトリで `claude -p` を動かす前に、何を実行させるかを決めるよう勧めています。手段は `--setting-sources user`、`--bare`、`--settings '{"disableAllHooks": true}'`、`disabledMcpjsonServers` です。
+| 対象                     | 公式ドキュメントの勧め                                                                                                                                                                       |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MCP サーバー             | 自分で書いたものか、信頼できる提供元のものを使う。Anthropic はどの MCP サーバーもセキュリティ監査していない。`.mcp.json` を見ても、他のスコープ・コネクタ・プラグインのサーバーは分からない |
+| プラグイン               | 入れる前に中身を確かめる。フック・モニター・サーバーのプロセスは、自分の権限で、サンドボックスの外で動く                                                                                     |
+| リポジトリの Skill       | Claude Code を動かす前に `allowed-tools` を確かめる。一度も信頼していないフォルダでの `-p` 実行でも適用される                                                                               |
+| 自分が書いていないリポジトリでの `claude -p` | 何を実行させるかを先に決める。`-p` は信頼ダイアログを出さず、リポジトリのフックと `.mcp.json` のサーバーを動かす                                                          |
+
+`claude -p` で実行させる範囲を絞る手段は、`--setting-sources user`、`--bare`、`--settings '{"disableAllHooks": true}'`、`disabledMcpjsonServers` です。
 
 security-guidance プラグインは、Claude が書いたコードを編集ごと・ターンの終わり・コミットやプッシュのときに見直させます。ただし、どの層も書き込みやコミットを止めません。公式ドキュメントは、多層防御の 1 層として扱い、完全な対策とみなさないよう注意しています。詳細は [security-guidance プラグイン: 書いたコードを自分で見直させる](/claude-code-deep-dive/ja/settings/security/#ch26-security-guidance)、全体像は [セキュリティモデルとプロンプトインジェクション対策](/claude-code-deep-dive/ja/settings/security/#ch26-model) にあります。
 
 <div class="src">
-  出典: [security#protect-against-prompt-injection](https://code.claude.com/docs/en/security#protect-against-prompt-injection) · [#mcp-security](https://code.claude.com/docs/en/security#mcp-security) · [plugins/security#understand-what-a-plugin-can-do](https://code.claude.com/docs/en/plugins/security#understand-what-a-plugin-can-do) · [skills#pre-approve-tools-for-a-skill](https://code.claude.com/docs/en/skills#pre-approve-tools-for-a-skill) · [permissions#what-runs-before-you-trust-a-folder](https://code.claude.com/docs/en/permissions#what-runs-before-you-trust-a-folder) · [security-guidance#review-independence-and-limits](https://code.claude.com/docs/en/security-guidance#review-independence-and-limits)
+  出典: [sandbox-environments#how-isolation-relates-to-permission-modes](https://code.claude.com/docs/en/sandbox-environments#how-isolation-relates-to-permission-modes) · [security#protect-against-prompt-injection](https://code.claude.com/docs/en/security#protect-against-prompt-injection) · [#mcp-security](https://code.claude.com/docs/en/security#mcp-security) · [plugins/security#understand-what-a-plugin-can-do](https://code.claude.com/docs/en/plugins/security#understand-what-a-plugin-can-do) · [skills#pre-approve-tools-for-a-skill](https://code.claude.com/docs/en/skills#pre-approve-tools-for-a-skill) · [permissions#what-runs-before-you-trust-a-folder](https://code.claude.com/docs/en/permissions#what-runs-before-you-trust-a-folder) · [security-guidance#review-independence-and-limits](https://code.claude.com/docs/en/security-guidance#review-independence-and-limits) · [Anthropic Engineering「How we contain Claude across products」](https://www.anthropic.com/research/how-we-contain-claude)（2026-05-25） · [Claude Developer Platform「Mitigate jailbreaks and prompt injections」](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks)（日付の記載なし、2026-12-22 取得） · 裏付け: [sandbox-environments#choose-an-approach](https://code.claude.com/docs/en/sandbox-environments#choose-an-approach)
 </div>

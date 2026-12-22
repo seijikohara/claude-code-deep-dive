@@ -1,38 +1,37 @@
 ---
 title: "無人実行と並列化"
-description: "人が見ていない実行と、複数の作業を同時に進める方法を扱います。任せる前の確認、スクリプトからの実行、スケジュールとイベントでの起動、worktree での並列セッション、大きな変更の分割、Agent Teams について、出典が勧める進め方を示します。"
+description: "人が見ていない実行と、複数の作業を同時に進める方法を扱います。任せる前の確認、スクリプトからの実行、スケジュールとイベント、専用の認証情報、重複しない報告、支出上限、クラウドセッション、worktree、大きな変更の分割、Agent Teams について、出典が勧める進め方を示します。"
 sidebar:
-  order: 6
+  order: 7
 ---
 
 import { Badge } from "@astrojs/starlight/components";
 
-人が見ていない実行と、複数の作業を同時に進める方法を扱います。任せる前の確認、スクリプトからの実行、スケジュールとイベントでの起動、worktree での並列セッション、大きな変更の分割、Agent Teams について、出典が勧める進め方を示します。
+人が見ていない実行と、複数の作業を同時に進める方法を扱います。任せる前の確認、スクリプトからの実行、スケジュールとイベント、専用の認証情報、重複しない報告、支出上限、クラウドセッション、worktree、大きな変更の分割、Agent Teams について、出典が勧める進め方を示します。
 
 <span id="gd6-before" />
 
 ## 任せる前に 5 つの問いに答える
 
-公式ドキュメントは、人が見ていない実行では抜けた文脈に誰も気づかないとしています。寝る前に始めた実行が、間違った前提の上に一晩作業を積むこともあります。そのため、無人で動かす前に、その作業について次の 5 つを確かめるよう勧めています。
+公式ドキュメントは、人が見ていない実行では抜けた文脈に誰も気づかないとしています。寝る前に始めた実行が、間違った前提の上に一晩作業を積むこともあります。そのため、無人で動かす前に、任せる作業について次の 5 つを確かめるよう勧めています。
 
-| 問い | 公式ドキュメントが挙げる手段 |
-| --- | --- |
-| 完了の形を知っているか | goal の条件、仕様ファイル、通すべき失敗中のテスト |
-| 自分の作業を確かめられるか | テストスイート、`Stop` フック、レビューの手順 |
-| 何に触れてよいか | 権限ルール、`dontAsk`、サンドボックス、worktree、push してよい 1 本のブランチ |
-| 何が止めるか | `--max-turns`、`--max-budget-usd`、支出上限 |
-| 結果はどこに行き、誰が承認するか | PR、コメント、要約。マージ・デプロイなど取り消せない操作は人が承認 |
+| 問い                                 | 公式ドキュメントが挙げる手段                                                  |
+| ------------------------------------ | ----------------------------------------------------------------------------- |
+| 完了の形を知っているか               | goal の条件、仕様ファイル、通すべき失敗中のテスト                             |
+| 自分の作業を確かめられるか           | テストスイート、`Stop` フック、レビューの手順                                 |
+| 何に触れてよいか                     | 権限ルール、`dontAsk`、サンドボックス、worktree、push してよい 1 本のブランチ |
+| 何が止めるか                         | `--max-turns`、`--max-budget-usd`、支出上限                                   |
+| 結果はどこに行き、誰が承認するか     | PR、コメント、要約。マージ・デプロイなど取り消せない操作は人が承認            |
 
-- 公式ドキュメントは、実行を始めること、今回の「完了」を決めること、最後のマージを承認することは、人の役割として残るとしています。
-- `/goal` は完了条件を設定し、毎ターンの後に別のモデルが会話と照らして確かめます。公式ドキュメントは、長いバックグラウンド実行で項目が残ったまま進捗の要約でターンを終えたときに、goal が作業へ戻すとしています。
+- `/goal` は完了条件を設定し、毎ターンの後に別のモデルが会話と照らして確かめます。条件を満たしていなければ、Claude が次のターンを始めます。
 - `Stop` フックは Claude Code が強制します。スクリプトが終了コード 2 を返す間は、ターンを終わらせません。ツール呼び出しを挟まずに 8 回続けて止めると、次は打ち切られます。
-- Claude Developer Platform の Opus 5.5 向けプロンプトガイドは、無人の実行ではテキストだけで終わったターンを完了の証拠ではなく報告として扱うよう勧めています。完了条件を別のモデルに確かめさせる方法も挙げています。Claude Code では `/goal` がこの形です。
-- `claude -p` では、実行 1 回あたりの支出上限を `--max-budget-usd` で指定します。上限はクライアント側の見積もりで判定され、超えることもあるので、公式ドキュメントは余裕を残すよう書いています。
+- 公式ドキュメントは、Bash のサンドボックスだけでは完全な無人実行に足りないとしています。無人の実行は、コンテナ・仮想マシン・クラウドセッションの中で動かします。
+- claude.dev のブログ記事（2026-12-08）は、確認の失敗を具体的に Claude へ返し、再試行の回数に上限を付けるよう勧めています。欠けたファイルや使えない認証情報のような環境の問題を、Claude が報告する手段も用意するよう勧めています。
 
-確認の手段の選び方は [検証の手段を渡す](/claude-code-deep-dive/ja/guide/verification/)、`/goal` の詳細は [`/goal`・`/loop`・Stop フックの使い分け](/claude-code-deep-dive/ja/fundamentals/sessions/#ch07-goal-compare) にあります。
+確認の手段の選び方は [検証の手段を渡す](/claude-code-deep-dive/ja/guide/verification/)、`/goal` の詳細は [`/goal`・`/loop`・Stop フックの使い分け](/claude-code-deep-dive/ja/fundamentals/sessions/#ch07-goal-compare)、隔離の選び方は [信頼できない入力と拡張に備える](/claude-code-deep-dive/ja/guide/enforcement/#gd3-untrusted) にあります。
 
 <div class="src">
-  出典: [best-practices#let-claude-run-without-you](https://code.claude.com/docs/en/best-practices#let-claude-run-without-you) · [#give-claude-a-check-to-run](https://code.claude.com/docs/en/best-practices#give-claude-a-check-to-run) · [#enforce-the-check-with-a-stop-hook](https://code.claude.com/docs/en/best-practices#enforce-the-check-with-a-stop-hook) · [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · [Claude Developer Platform「Prompting Claude Opus 5.5」](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-5#unattended-agentic-runs)（日付の記載なし、2026-11-12 取得） · 裏付け: [goal](https://code.claude.com/docs/en/goal)
+  出典: [best-practices#let-claude-run-without-you](https://code.claude.com/docs/en/best-practices#let-claude-run-without-you) · [goal](https://code.claude.com/docs/en/goal) · [sandbox-environments#how-isolation-relates-to-permission-modes](https://code.claude.com/docs/en/sandbox-environments#how-isolation-relates-to-permission-modes) · [claude.dev「Unhobbling agent harnesses」](https://claude.dev/blog/unhobbling-agent-harnesses/)（2026-12-08） · 裏付け: [best-practices#enforce-the-check-with-a-stop-hook](https://code.claude.com/docs/en/best-practices#enforce-the-check-with-a-stop-hook) · [hooks-guide#prompt-based-hooks](https://code.claude.com/docs/en/hooks-guide#prompt-based-hooks)
 </div>
 
 <span id="gd6-script" />
@@ -41,9 +40,9 @@ import { Badge } from "@astrojs/starlight/components";
 
 `claude -p "prompt"` は 1 回実行して終了します。CI のジョブ、git フック、シェルのループで Claude Code を使う形です。公式ドキュメントは、スクリプトではたいてい次のフラグを足すとしています。
 
-- **`--bare`**: フック・Skill・プラグイン・MCP サーバー・`CLAUDE.md`（リポジトリのものもマシンのものも）を読み込まず、どこで動かしても同じ挙動にします。claude.ai のログインは使いません。認証は `ANTHROPIC_API_KEY`、`--settings` で渡すファイルの `apiKeyHelper`、クラウドプロバイダの認証情報から取ります。
+- **`--bare`**: フック・Skill・MCP サーバー・`CLAUDE.md` を、リポジトリのものもホームディレクトリのものも読み込みません。claude.ai のログインは使わず、認証は `ANTHROPIC_API_KEY`、`--settings` で渡すファイルの `apiKeyHelper`、クラウドプロバイダの認証情報から取ります。
 - **`--append-system-prompt`・`--mcp-config`・`--settings`**: 実行に要るものを明示的に渡します。`--settings` で渡したフックは `--bare` では動きません。フックが要る実行では `--bare` を使いません。
-- **`--allowedTools` と `--permission-mode dontAsk`**: 使うツールを事前承認し、それ以外で確認が要る操作を拒否します。
+- **`--allowedTools` と `--permission-mode dontAsk`**: 使うツールを事前承認し、ほかの確認が要る呼び出しの大半を拒否します。
 - **`--output-format json`**: 結果を 1 つのオブジェクトで返します。`stream-json` と `--verbose` を使うと、イベントを逐次受け取れます。
 
 ```bash
@@ -55,53 +54,166 @@ for file in $(cat files.txt); do
 done
 ```
 
-- この例では、Claude は `OK` か `FAIL` を返します。ターン上限に達した実行は、エラーで終わります。
+- 上の例では、Claude は `OK` か `FAIL` を返します。ターン上限に達した実行は、エラーで終わります。
 - 公式ドキュメントは、まず 3 ファイルで試し、起きた問題からプロンプトを直してから残りを流すよう勧めています。
-- `claude -p` は、モードを指定しなければ Manual mode で始まります。確認が要る呼び出しは、`PermissionRequest` フックなどが承認しない限り拒否されます。`--permission-mode auto` を付けると、分類器がブロックした操作だけが拒否され、Claude は作業を続けます。ブロックが重なっても、ターミナルのように実行は止まりません。
-- Claude Developer Platform の「How tool use works」は、モデルの文章から判断を正規表現で取り出しているなら、その判断は構造化して受け取るべきだとしています。`claude -p` では `--output-format json` に `--json-schema` を添えると、スキーマに沿った出力が `structured_output` に入ります。
+- スクリプトで結果を使う前に `is_error` を確かめます。失敗を Claude の答えとして扱わないためです。決まった形の値が要るときは `--json-schema` を添え、`structured_output` を読みます。
+- `claude -p` は、モードを指定しなければ Manual mode で始まります。`--permission-mode auto` を付けると、分類器がブロックした操作だけが拒否され、Claude は作業を続けます。ブロックが重なっても、ターミナルのように実行は止まりません。
+- `--bare` を付けない `claude -p` は、信頼していないフォルダでも、リポジトリのフックと `.mcp.json` のサーバーを動かします。
 
 詳細は [`--bare`: 自動検出をすべて省く](/claude-code-deep-dive/ja/automation/headless/#ch44-bare)、[無人実行の権限（実測）](/claude-code-deep-dive/ja/automation/headless/#ch44-permissions)、[`--json-schema` の内部動作（実測）](/claude-code-deep-dive/ja/automation/headless/#ch44-json-schema) にあります。
 
 <div class="src">
-  出典: [best-practices#run-claude-from-a-script](https://code.claude.com/docs/en/best-practices#run-claude-from-a-script) · [headless#start-faster-with-bare-mode](https://code.claude.com/docs/en/headless#start-faster-with-bare-mode) · [#auto-approve-tools](https://code.claude.com/docs/en/headless#auto-approve-tools) · [#get-structured-output](https://code.claude.com/docs/en/headless#get-structured-output) · [permission-modes#repeated-block-thresholds](https://code.claude.com/docs/en/permission-modes#repeated-block-thresholds) · [Claude Developer Platform「How tool use works」](https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works#when-to-use-tools-and-when-not-to)（日付の記載なし、2026-11-12 取得） · 裏付け: [headless#get-structured-output](https://code.claude.com/docs/en/headless#get-structured-output)
+  出典: [best-practices#run-claude-from-a-script](https://code.claude.com/docs/en/best-practices#run-claude-from-a-script) · [headless#start-faster-with-bare-mode](https://code.claude.com/docs/en/headless#start-faster-with-bare-mode) · [#get-structured-output](https://code.claude.com/docs/en/headless#get-structured-output) · [permission-modes#which-mode-a-session-starts-in](https://code.claude.com/docs/en/permission-modes#which-mode-a-session-starts-in) · [#repeated-block-thresholds](https://code.claude.com/docs/en/permission-modes#repeated-block-thresholds)
 </div>
 
 <span id="gd6-schedule" />
 
 ## 起動はタイマーかイベントに任せる
 
-公式ドキュメントは、実行が始まれば Claude は残りを自分でこなせるが、始めることだけは決められないとしています。起動するのは人、タイマー、または失敗した CI チェックや新しい PR のようなイベントです。
+実行を始めるのは、人、タイマー、または失敗した CI チェックや新しい PR のようなイベントです。公式ドキュメントは、動かす場所で手段を選ぶよう案内しています。
 
-| 手段 | 動く場所 | 公式ドキュメントが挙げる向く場面 |
-| --- | --- | --- |
-| `/loop` | 今の CLI セッション | セッションを開いている間の手早いポーリング |
-| クラウドのスケジュールタスク <Badge text="Preview" variant="tip" size="small" class="badge preview" /> | クラウド（既定は Anthropic 管理） | PC を閉じていても動かしたい作業。API 呼び出しや GitHub イベントでも起動できる |
-| Desktop のスケジュールタスク | 手元のマシン（デスクトップアプリ） | ローカルのファイル・ツール・未コミットの変更が要る作業 |
-| GitHub Actions | CI パイプライン | PR が開かれたなどのリポジトリのイベント。ワークフロー設定と並べて置きたい cron |
+| 手段                                                                                                  | 動く場所                           | 公式ドキュメントが挙げる向く場面                                                      |
+| ----------------------------------------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------- |
+| `/loop`                                                                                               | 今の CLI セッション                | セッションを開いている間の手早いポーリング                                            |
+| クラウドのスケジュールタスク <Badge text="Preview" variant="tip" size="small" class="badge preview" /> | クラウド（既定は Anthropic 管理）  | PC を閉じていても動かしたい作業。API 呼び出しや GitHub イベントでも起動できる         |
+| Desktop のスケジュールタスク                                                                          | 手元のマシン（デスクトップアプリ） | ローカルのファイル・ツール・未コミットの変更が要る作業                                |
+| GitHub Actions                                                                                        | CI パイプライン                    | PR が開かれたなどのリポジトリのイベント。ワークフロー設定と並べて置きたい cron        |
 
-- `/loop` の各回は、同じセッションの次のターンです。公式ドキュメントは、長い会話で動かしたままにしないよう勧めています。各回が会話全体を送るためです。
+```text
+/loop 15m check CI on this branch, and if it's red pull the failing job's log, fix it and push
+```
+
+- `/loop` の各回は、同じセッションの次のターンです。公式ドキュメントは、長い会話で動かしたままにしないよう勧めています。
 - `/schedule` は、タイマーで動くクラウドのスケジュールタスクを作ります。API キーではなく claude.ai のログインが必要です。GitHub イベントのトリガーは Claude に頼んで足し、API トリガーは claude.ai/code/routines で足します。
-- Anthropic のクラウドで新しいセッションを始める実行は、auto mode が使えれば auto mode で始まります。ask ルールに当たる操作や、連続ブロックのしきい値に達した場合は、確認を出して誰かが答えるまで待ちます。
-- 公式ドキュメントは、クラウドのスケジュールタスクを放置する前に、タスクが迂回できない GitHub のブランチルールで `main` を守るよう勧めています。新しいものは、最初の数回を見てから任せるよう勧めています。
-- 公式ドキュメントは、スケジュール実行のプロンプトに成功の形と結果の扱いを明示するよう勧めています。実行中は確認の質問ができないためです。
+- 公式ドキュメントは、スケジュール実行のプロンプトに、成功の形と結果の扱いを明示するよう勧めています。実行中は確認の質問ができないためです。
+- 公式ドキュメントは、クラウドのスケジュールタスクを放置する前に、タスクが迂回できない GitHub のブランチルールで `main` を守るよう勧めています。新しいタスクは、最初の数回を見てから任せます。
+- クラウドの実行は、auto mode が使えれば auto mode で始まります。ask ルールに当たる操作や、連続ブロックのしきい値に達した場合は、確認を出して誰かが答えるまで待ちます。
 
-詳細は [`/loop`・Desktop・クラウドの比較](/claude-code-deep-dive/ja/parallel/scheduling/#ch43-compare)、[クラウドのスケジュールタスク（旧 routines）](/claude-code-deep-dive/ja/parallel/scheduling/#ch43-cloud)、[CI/CD](/claude-code-deep-dive/ja/automation/cicd/) にあります。
+PR を出した後の CI 失敗やレビューへの対応は [PR を出した後の作業](/claude-code-deep-dive/ja/guide/shipping/) にあります。起動の手段の詳細は [`/loop`・Desktop・クラウドの比較](/claude-code-deep-dive/ja/parallel/scheduling/#ch43-compare)、[クラウドのスケジュールタスク（旧 routines）](/claude-code-deep-dive/ja/parallel/scheduling/#ch43-cloud)、[CI/CD](/claude-code-deep-dive/ja/automation/cicd/) にあります。
 
 <div class="src">
-  出典: [best-practices#start-runs-on-a-schedule-or-an-event](https://code.claude.com/docs/en/best-practices#start-runs-on-a-schedule-or-an-event) · [common-workflows#run-claude-on-a-schedule](https://code.claude.com/docs/en/common-workflows#run-claude-on-a-schedule) · [routines#repositories-and-branch-permissions](https://code.claude.com/docs/en/routines#repositories-and-branch-permissions) · [#permission-prompts-during-a-run](https://code.claude.com/docs/en/routines#permission-prompts-during-a-run) · [costs#why-usage-climbs-in-a-long-session](https://code.claude.com/docs/en/costs#why-usage-climbs-in-a-long-session)
+  出典: [best-practices#start-runs-on-a-schedule-or-an-event](https://code.claude.com/docs/en/best-practices#start-runs-on-a-schedule-or-an-event) · [common-workflows#run-claude-on-a-schedule](https://code.claude.com/docs/en/common-workflows#run-claude-on-a-schedule) · [routines#repositories-and-branch-permissions](https://code.claude.com/docs/en/routines#repositories-and-branch-permissions) · [#permission-prompts-during-a-run](https://code.claude.com/docs/en/routines#permission-prompts-during-a-run)
+</div>
+
+<span id="gd6-credentials" />
+
+## 認証情報は、作業に要る範囲だけを渡す
+
+無人の実行は、渡された認証情報でできることをすべて実行できます。claude.dev のブログ記事（2026-10-08）は、自動化に専用の狭い認証情報を与え、読むだけの対象には読み取り専用の権限を与えるよう勧めています。Claude が読むメッセージや Issue には、他人の書いた指示が混ざりうるためです。
+
+クラウドのスケジュールタスクとクラウドセッションでは、次の範囲を絞ります。
+
+| 対象                 | 公式ドキュメントの説明と勧め                                                                                                                                           |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| コネクタ             | 新しいスケジュールタスクには、接続済みのコネクタがすべて入る。要らないものを外す                                                                                       |
+| リポジトリ           | 既定では `claude/` で始まるブランチに push する。push できるブランチは GitHub のブランチルールで制限する。接続した GitHub の権限で迂回できるルールは、push を止めない |
+| ネットワーク         | 接続先を None・Limited・Full から選ぶ。新しい環境は Limited で始まる                                                                                                   |
+| 環境変数             | 環境を使う全員が値を読める。秘密情報を入れない                                                                                                                         |
+| ネットワークシークレット | API キーは仮想マシンの外に保存され、指定したホストへのリクエストにだけ付く                                                                                         |
+
+- スケジュールタスクは自分のアカウントに属します。コミットや Slack への投稿は、自分の操作として表示されます。
+- CI では、鍵をリポジトリの secret に保存します。`claude -p` の実行には、`--allowedTools` で要るツールだけを渡します。
+- claude.dev の Champion Kit は、最初の無人実行を読み取り専用にし、PR・Issue・ログの文章を指示ではなくデータとして扱わせるよう勧めています。確認を飛ばすフラグは足しません。
+
+<div class="src">
+  出典: [routines#connectors](https://code.claude.com/docs/en/routines#connectors) · [#repositories-and-branch-permissions](https://code.claude.com/docs/en/routines#repositories-and-branch-permissions) · [cloud-environments#access-levels](https://code.claude.com/docs/en/cloud-environments#access-levels) · [#set-environment-variables](https://code.claude.com/docs/en/cloud-environments#set-environment-variables) · [#add-network-secrets](https://code.claude.com/docs/en/cloud-environments#add-network-secrets) · [github-actions](https://code.claude.com/docs/en/github-actions) · [claude.dev「Building effective agent automations」](https://claude.dev/blog/building-effective-agent-automations/)（2026-10-08） · [claude.dev「Claude Code Champion Kit」](https://claude.dev/champion-kit/)（日付の記載なし、2026-12-22 取得） · 裏付け: [routines#connectors](https://code.claude.com/docs/en/routines#connectors) · [security#protect-against-prompt-injection](https://code.claude.com/docs/en/security#protect-against-prompt-injection)
+</div>
+
+<span id="gd6-reports" />
+
+## 報告済みの項目を記録させ、同じ報告を繰り返さない
+
+定期的に動く実行は、前回の実行を覚えていません。claude.dev のブログ記事（2026-10-08）は、重複と抜けを防ぐために、実行の間で残る記録を持たせるよう勧めています。同記事の例は Claude Managed Agents ですが、記録のファイルを使う方法は `claude -p` でも動きます。
+
+- **読んだ位置を情報源ごとに記録する**: 「直近 24 時間」のような固定の範囲は、遅れて動くと抜け、早く動くと重複します。前回読んだ最新の項目から続きを読ませます。
+- **報告した項目を台帳に残す**: 変わらない ID と最後の状態を記録し、変化だけを報告させます。
+- **読めなかった情報源を、読めなかったと報告する**: 失敗を「新しい項目なし」と書かせません。読んだ位置も進めません。
+- **投稿の成功を確かめてから記録する**: 先に記録すると、届かなかった項目が二度と報告されません。
+
+次の指示を `claude -p` に渡し、同じフォルダで続けて実行すると、2 回目は増えた 1 件だけを、変化のない 3 回目は `NOTHING NEW` だけを返しました。`issues.tsv` を外した 4 回目は `SOURCE UNREADABLE` を返し、台帳は変わりませんでした。
+
+```text
+Report the open issues in issues.tsv.
+First read ledger.tsv if it exists: it lists the ids that earlier runs already reported.
+Report only ids that are not in ledger.tsv, one line each as "<id>: <title>". If there are none, reply exactly NOTHING NEW.
+If issues.tsv can't be read, reply exactly SOURCE UNREADABLE and don't change ledger.tsv.
+After you decide on the report, add the reported ids to ledger.tsv (one id per line; create the file if needed).
+```
+
+クラウドのスケジュールタスクの履歴にある **Succeeded** は、セッションが失敗せずに終わったことだけを表します。ブロックされた通信や、終わらなかった作業は、トランスクリプトに出ます。公式ドキュメントは、実行を開いてトランスクリプトを読むよう案内しています。
+
+<div class="src">
+  出典: [claude.dev「Building effective agent automations」](https://claude.dev/blog/building-effective-agent-automations/)（2026-10-08） · 裏付け: 実機確認 2.1.354 · [routines](https://code.claude.com/docs/en/routines)
+</div>
+
+<span id="gd6-spend" />
+
+## 支出上限は、実際の実行の費用から決める
+
+公式ドキュメントは、無人の実行にターン数か支出の上限を付けるよう勧めています。claude.dev のブログ記事（2026-10-08）は、上限を通常の実行の 3〜5 倍で始め、実際の費用を見ながら絞るよう勧めています。低すぎる上限は、作業の途中で実行を止めるためです。
+
+1. 上限を付けずに数回動かし、`--output-format json` の `total_cost_usd` で 1 回の費用を確かめます。
+2. 3〜5 倍の額を `--max-budget-usd` に設定します。
+3. 費用が安定したら、上限を下げます。
+
+```bash
+claude -p "$(cat prompt.txt)" --max-budget-usd 2.00 --max-turns 40 --output-format json
+```
+
+- `--max-budget-usd` はクライアント側の見積もりで判定し、請求額と異なることがあります。サブエージェントの費用も数えます。
+- 判定は応答が届いた後です。支出は、上限に達した応答と、動作中のサブエージェントの分だけ上限を超えることがあります。公式ドキュメントは、余裕を見て設定するよう案内しています。
+- `--max-turns` に既定の上限はありません。どちらのフラグも `claude -p` だけで効きます。
+- クラウドのスケジュールタスクは、対話のセッションと同じようにサブスクリプションの使用量を消費します。上限に達した後の実行は、usage credits が無効なら拒否されます。
+
+<div class="src">
+  出典: [best-practices#let-claude-run-without-you](https://code.claude.com/docs/en/best-practices#let-claude-run-without-you) · [cli-reference#cli-flags](https://code.claude.com/docs/en/cli-reference#cli-flags) · [routines#usage-and-limits](https://code.claude.com/docs/en/routines#usage-and-limits) · [claude.dev「Building effective agent automations」](https://claude.dev/blog/building-effective-agent-automations/)（2026-10-08） · 裏付け: [agent-sdk/agent-loop#budget-headroom](https://code.claude.com/docs/en/agent-sdk/agent-loop#budget-headroom) · [agent-sdk/cost-tracking#get-the-total-cost-of-a-query](https://code.claude.com/docs/en/agent-sdk/cost-tracking#get-the-total-cost-of-a-query)
+</div>
+
+<span id="gd6-cloud" />
+
+## 長い作業と隔離したい作業はクラウドセッションに渡す
+
+クラウドセッションは、作業ごとに用意された仮想マシンに、リポジトリを新しくクローンして動きます。手元の PC を閉じても続き、git にない `.env` や SSH 鍵は届きません。既定では、GitHub のトークンも仮想マシンの外に置かれます。
+
+```bash
+claude --cloud "Fix the failing test in src/auth/auth.test.ts"
+```
+
+- `claude --cloud` は、GitHub から今のブランチをクローンします。手元のコミットを先に push します。
+- 公式ドキュメントは、大きな作業では、手元の plan mode で計画を固め、計画のファイルをコミットして push し、実行だけをクラウドに渡す流れを紹介しています。
+- claude.dev のブログ記事（2026-10-06）は、何が問題か、完了の形は何か、どう証明するかを書いた、単独で読めるチケットの形で頼むよう勧めています。並列の作業は、触るファイルの境界で分けます。
+- 同じ記事は、手元のデータベース、VPN の先のサービス、GPU、画面を見ながらの細かい調整が要る作業を、手元に残すよう勧めています。
+- `claude --teleport` は、クラウドセッションを手元のターミナルに引き取ります。
+
+手元の設定がすべて届くわけではありません。始める前に確かめます。
+
+| 設定                                                    | クラウドセッションに届くか                                                            |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| リポジトリの `CLAUDE.md`・ルール・Skill・エージェント   | 届く                                                                                  |
+| リポジトリのフックと `deny`・`ask` ルール、`.mcp.json`  | 1 つのリポジトリで始めたセッションにだけ届く                                          |
+| リポジトリの `allow` ルール                             | 届かない                                                                              |
+| 自分の `~/.claude/` の設定（`autoMode` やサンドボックスの設定も含む） | 届かない                                                                |
+
+- マシンに入れるツールはセットアップスクリプトに、プロジェクトの準備（`npm install` など）は `SessionStart` フックに置くよう案内しています。
+- 並列で動かすと、数に比例して rate limit を多く消費します。クラウドセッションは、同じアカウントのほかの利用と rate limit を共有します。
+
+詳細は [クラウドセッション](/claude-code-deep-dive/ja/platforms/cloud/) にあります。
+
+<div class="src">
+  出典: [claude-code-on-the-web#start-a-cloud-session-from-your-terminal](https://code.claude.com/docs/en/claude-code-on-the-web#start-a-cloud-session-from-your-terminal) · [#tips-for-cloud-tasks](https://code.claude.com/docs/en/claude-code-on-the-web#tips-for-cloud-tasks) · [#limitations](https://code.claude.com/docs/en/claude-code-on-the-web#limitations) · [#security-and-isolation](https://code.claude.com/docs/en/claude-code-on-the-web#security-and-isolation) · [cloud-environments#what-carries-over-from-your-setup](https://code.claude.com/docs/en/cloud-environments#what-carries-over-from-your-setup) · [#setup-scripts-vs-sessionstart-hooks](https://code.claude.com/docs/en/cloud-environments#setup-scripts-vs-sessionstart-hooks) · [claude.dev「Claude Code in the cloud: a field guide to cloud sessions」](https://claude.dev/blog/claude-code-in-the-cloud/)（2026-10-06） · 裏付け: [claude-code-on-the-web#tips-for-cloud-tasks](https://code.claude.com/docs/en/claude-code-on-the-web#tips-for-cloud-tasks) · [routines](https://code.claude.com/docs/en/routines)
 </div>
 
 <span id="gd6-worktrees" />
 
-## 同時に進める作業は worktree で分ける
+## 手元で同時に進める作業は worktree で分ける
 
 公式ドキュメントは、別々の作業を同時に進めるときは、編集がぶつからないよう作業ごとに別のチェックアウトを持たせるよう勧めています。
 
-- `claude -w feature-auth`（`--worktree`）は、新しい worktree でセッションを始めます。2 つ目の端末から別の名前で実行すると、分離された並列セッションになります。リポジトリには 1 つ以上のコミットが必要です。
-- [Desktop](/claude-code-deep-dive/ja/platforms/desktop/) は複数のセッションを並べて動かし、[クラウドセッション](/claude-code-deep-dive/ja/platforms/cloud/) は手元ではなくクラウドで動かします。
+- `claude -w feature-auth`（`--worktree`）は、新しい worktree でセッションを始めます。2 つ目の端末から別の名前で実行すると、分離された並列セッションになります。
+- デスクトップアプリでは、**Worktree** を有効にすると同じ形になります（[Desktop](/claude-code-deep-dive/ja/platforms/desktop/)）。Anthropic が管理するクラウドセッションは、それぞれ別のチェックアウトを持ちます。
 - worktree は新しいチェックアウトです。`.env` のような gitignore 対象のファイルはなく、依存関係も入っていません。
   - 必要な gitignore 対象のファイルは、リポジトリのルートの `.worktreeinclude` に並べます（書式は `.gitignore` と同じ）。Claude Code は、作る worktree ごとにコピーします。
-  - リンクではなくコピーなので、小さなファイルに限ります。大きなディレクトリには `worktree.symlinkDirectories` を使うか、インストールのコマンドを `CLAUDE.md` に書いて、新しいチェックアウトで Claude に実行させます。
+  - リンクではなくコピーなので、小さなファイルに限ります。依存関係はインストールのコマンドを `CLAUDE.md` に書き、新しいチェックアウトで Claude に実行させます。
 
 ```text title=".worktreeinclude"
 .env
@@ -109,33 +221,41 @@ done
 config/dev-credentials.json
 ```
 
-- 後片付けは、ほぼ自動です。変更のない無名の worktree セッションは、終了時に worktree が削除されます。名前付きのものや変更があるものは、扱いを尋ねます。
+- 後片付けは、ほぼ自動です。無名の worktree セッションは、`git status` がきれいで新しいコミットもなければ、終了時に worktree が削除されます。変更があるものと、名前を付けたセッションでは、扱いを尋ねます。
+- gitignore 対象のファイルは、変更として数えません。worktree の中だけにある設定や生成物は、削除とともに失われることがあります。
 - `claude -p --worktree` の実行は尋ねずに終わるので、自分で `git worktree remove <path>` します。ロックされていて断られたら、先に `git worktree unlock <path>` します。
 
 詳細は [`-w`・PR ブランチ・`--tmux`・`EnterWorktree`](/claude-code-deep-dive/ja/parallel/worktrees/#ch42-start)、[`worktree.*` 設定と `.worktreeinclude`](/claude-code-deep-dive/ja/parallel/worktrees/#ch42-config)、[後片付け・ロック・再開](/claude-code-deep-dive/ja/parallel/worktrees/#ch42-cleanup) にあります。
 
 <div class="src">
-  出典: [best-practices#run-sessions-in-parallel](https://code.claude.com/docs/en/best-practices#run-sessions-in-parallel) · [common-workflows#run-parallel-sessions-with-worktrees](https://code.claude.com/docs/en/common-workflows#run-parallel-sessions-with-worktrees) · [worktrees#copy-gitignored-files-into-worktrees](https://code.claude.com/docs/en/worktrees#copy-gitignored-files-into-worktrees) · [#clean-up-worktrees](https://code.claude.com/docs/en/worktrees#clean-up-worktrees)
+  出典: [best-practices#run-sessions-in-parallel](https://code.claude.com/docs/en/best-practices#run-sessions-in-parallel) · [worktrees#start-claude-in-a-worktree](https://code.claude.com/docs/en/worktrees#start-claude-in-a-worktree) · [#copy-gitignored-files-into-worktrees](https://code.claude.com/docs/en/worktrees#copy-gitignored-files-into-worktrees) · [#clean-up-worktrees](https://code.claude.com/docs/en/worktrees#clean-up-worktrees)
 </div>
 
 <span id="gd6-fanout" />
 
 ## 大きな機械的変更は `/batch` で分け、別のセッションにレビューさせる
 
-- 公式ドキュメントは、多数のファイルにまたがる 1 つの大きな機械的変更に `/batch` を挙げています（例: `/batch migrate every handler to the v2 response helpers`）。
-  - 作業を 5〜30 の単位に分け、計画を見せます。
-  - 承認すると、単位ごとに worktree を持ち、PR を開くか結果を報告します。
-- シェルから `claude agents` <Badge text="Preview" variant="tip" size="small" class="badge preview" /> を開くと、手元のマシンのバックグラウンドで動くものを 1 画面で見られます。
-- 公式ドキュメントは、2 つ目のセッションを最も手軽な独立したレビュアーとしています。
-  - 1 つのセッションがレート制限の処理を書きます。
-  - 別のセッションが、書かれる過程を見ずに `@src/middleware/rateLimiter.ts` をレビューします。
-  - その指摘を最初のセッションに貼り戻します。`/code-review` と同じ考え方を、人がメッセージを運んで行う形です。
-- クラウドセッションは、同じアカウントの他の Claude・Claude Code の利用と rate limit を共有します。並列で動かすと、その数に比例して rate limit を多く消費します。
+多数のファイルにまたがる 1 つの大きな機械的変更には、公式ドキュメントは `/batch` を挙げています。
+
+```text
+/batch migrate every handler to the v2 response helpers
+```
+
+1. 作業を 5〜30 の単位に分け、計画を見せます。
+2. 承認すると、単位ごとにバックグラウンドのサブエージェントが worktree を持ちます。
+3. 各単位が実装とテストを終え、PR を開くか結果を報告します。
+
+公式ドキュメントは、2 つ目のセッションを独立したレビュアーとして使う方法も挙げています。
+
+- 1 つのセッションがレート制限の処理を書き、同じチェックアウトの別のセッションが、書かれる過程を見ずに `@src/middleware/rateLimiter.ts` をレビューします。
+- 指摘は最初のセッションに貼り付けるか、レビュアーに送らせます（セッション間メッセージング）。
+
+シェルから `claude agents` <Badge text="Preview" variant="tip" size="small" class="badge preview" /> を開くと、バックグラウンドのセッションを 1 画面で見られます。複数を同時に動かすと、トークンの消費も数に応じて増えます。
 
 詳細は [5 つの並列化手段](/claude-code-deep-dive/ja/parallel/parallel/#ch36-approaches)、[Agent View とバックグラウンド](/claude-code-deep-dive/ja/parallel/agent-view/)、[コードレビュー](/claude-code-deep-dive/ja/automation/code-review/) にあります。
 
 <div class="src">
-  出典: [best-practices#run-sessions-in-parallel](https://code.claude.com/docs/en/best-practices#run-sessions-in-parallel) · [commands](https://code.claude.com/docs/en/commands) · [agent-view](https://code.claude.com/docs/en/agent-view) · [claude-code-on-the-web#limitations](https://code.claude.com/docs/en/claude-code-on-the-web#limitations)
+  出典: [best-practices#run-sessions-in-parallel](https://code.claude.com/docs/en/best-practices#run-sessions-in-parallel) · [commands](https://code.claude.com/docs/en/commands) · [cross-session-messaging](https://code.claude.com/docs/en/cross-session-messaging) · [agent-view](https://code.claude.com/docs/en/agent-view) · [agents#choose-an-approach](https://code.claude.com/docs/en/agents#choose-an-approach)
 </div>
 
 <span id="gd6-teams" />
@@ -145,25 +265,22 @@ config/dev-credentials.json
 Agent Teams は実験的な機能で、既定で無効です。`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` で有効にします。
 
 - 公式ドキュメントは、チームを作る前に、より軽い手段（サブエージェント、セッション間メッセージング）で足りないか確かめるよう勧めています。
-- 公式ドキュメントは、逐次の作業、同じファイルの編集、依存の多い作業には、単一のセッションかサブエージェントのほうが効果的だとしています。
+- 逐次の作業、同じファイルの編集、依存の多い作業には、単一のセッションかサブエージェントのほうが効果的だとしています。
+- 向く場面として、調査とレビュー、担当を分けられる新しいモジュール、競合する仮説の検証、フロントエンド・バックエンド・テストにまたがる変更を挙げています。
 
 公式ドキュメントのベストプラクティスは次のとおりです。
 
-- 多くの場合、3〜5 人のチームメイトから始めます。チームメイト 1 人あたり 5〜6 個のタスクがあると全員が動き続け、詰まった人の作業を lead が付け替えられます。
+- 多くの場合、3〜5 人のチームメイトから始めます。チームメイト 1 人あたり 5〜6 個のタスクがあると全員が動き続けます。
 - タスクは、関数・テストファイル・レビューのように、はっきりした成果物を生む自己完結した単位にします。
 - 慣れないうちは、コードを書かない作業（PR のレビュー、ライブラリの調査、バグの調査）から始めます。並列実装の調整の難しさなしに、並列の調査の価値を確かめられるためです。
-- 各チームメイトが別のファイル群を受け持つよう分けます。2 人が同じファイルを編集すると上書きが起きます。
-- 進み具合を確かめ、うまくいかない方向を直します。公式ドキュメントは、長く放置するほど無駄になる危険が増えるとしています。
-- チームメイトは lead の会話履歴を引き継ぎません。CLAUDE.md・MCP サーバー・Skill は自動で読み込むので、作業に固有の詳細を起動時のプロンプトに入れます。
-  - Anthropic Engineering の記事（2025-06-13）は、委譲先には目的・出力の形式・作業の境界を伝えるよう勧めています。
+- 各チームメイトが別のファイル群を受け持つよう分けます。2 人が同じファイルを編集すると上書きが起きます。チームメイトは worktree で分離されません。
+- 進み具合を確かめ、うまくいかない方向を直します。長く放置するほど無駄になる危険が増えるためです。
+- チームメイトは lead の会話履歴を引き継ぎません。作業に固有の詳細を、起動時のプロンプトに入れます。
 
-費用について、公式ドキュメントは次のとおりとしています。
-
-- チームはトークンを大きく使います。チームメイトが plan mode で動く場合、通常のセッションの約 7 倍です。
-- 公式ドキュメントは、チームを小さく保つ、チームメイトに Sonnet を使う、起動時のプロンプトを絞る、終わったチームメイトを止める、を勧めています。チームメイトは止めるかセッションが終わるまでトークンを使い続けます。
+費用は人数に比例します。チームメイトが plan mode で動く場合、トークンは通常のセッションの約 7 倍です。公式ドキュメントは、チームを小さく保つ、チームメイトに Sonnet を使う、起動時のプロンプトを絞る、終わったチームメイトを止める、を勧めています。
 
 詳細は [有効化と注意](/claude-code-deep-dive/ja/parallel/agent-teams/#ch39-enable)、[チーム用フック・制限事項・コスト](/claude-code-deep-dive/ja/parallel/agent-teams/#ch39-limits) にあります。
 
 <div class="src">
-  出典: [agent-teams#when-to-use-agent-teams](https://code.claude.com/docs/en/agent-teams#when-to-use-agent-teams) · [#best-practices](https://code.claude.com/docs/en/agent-teams#best-practices) · [costs#agent-team-token-costs](https://code.claude.com/docs/en/costs#agent-team-token-costs) · [#manage-agent-team-costs](https://code.claude.com/docs/en/costs#manage-agent-team-costs) · [Anthropic Engineering「How we built our multi-agent research system」](https://www.anthropic.com/research/multi-agent-research-system)（2025-06-13） · 裏付け: [agent-teams#give-teammates-enough-context](https://code.claude.com/docs/en/agent-teams#give-teammates-enough-context)
+  出典: [agent-teams#when-to-use-agent-teams](https://code.claude.com/docs/en/agent-teams#when-to-use-agent-teams) · [#best-practices](https://code.claude.com/docs/en/agent-teams#best-practices) · [agents#choose-an-approach](https://code.claude.com/docs/en/agents#choose-an-approach) · [costs#agent-team-token-costs](https://code.claude.com/docs/en/costs#agent-team-token-costs) · [#manage-agent-team-costs](https://code.claude.com/docs/en/costs#manage-agent-team-costs)
 </div>
