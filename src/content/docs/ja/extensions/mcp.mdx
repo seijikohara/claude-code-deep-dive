@@ -52,7 +52,7 @@ tool search が既定で有効です。起動時に読み込むのはツール�
 | `add --web <name> <https-url>`                 | claude.ai アカウントのコネクタとして追加する。設定ファイルは変えない                                                                                                                                                              |
 | `add-json [options] <name> <json>`              | JSON 文字列で追加する。stdio・SSE・HTTP・WebSocket に対応。`-s` と `--client-secret` を受け付ける。`<json>` を `-` にすると標準入力から読む（2.1.327）                                                                          |
 | `add-from-claude-desktop [options]`             | Claude Desktop の設定から対話で選んで取り込む（macOS と WSL のみ）。同名があると `server_1` のように番号が付く                                                                                                                  |
-| `list` / `get <name>`                           | 承認済みサーバーをヘルスチェックして状態を出す。未承認の `.mcp.json` サーバーには接続せず `⏸ Pending approval` と出す。`get` は秘密のヘッダーと環境変数の値を `[REDACTED]` で隠す（2.1.346）                                      |
+| `list` / `get <name>`                           | 承認済みサーバーをヘルスチェックして状態を出す。未承認の `.mcp.json` サーバーには接続せず `⏸ Pending approval` と出す。未信頼のフォルダでは user・プラグイン・managed の stdio サーバーを起動せず `Not checked` と出す。`get` は秘密のヘッダーと環境変数の値を `[REDACTED]` で隠す（2.1.346）                                      |
 | `login [--no-browser] <name>`                   | HTTP・SSE・claude.ai コネクタの OAuth をシェルから実行する                                                                                                                                                                      |
 | `logout <name>`                                 | 保存済みの OAuth 資格情報を消す。認可サーバーが対応していればトークンを失効させる                                                                                                                                               |
 | `remove [-s <scope>] <name>`                    | スコープ省略時は定義のあるスコープから消す。トークンとクライアント登録は消すが**失効はさせない**ので、先に `logout` を実行する                                                                                                  |
@@ -272,7 +272,7 @@ claude mcp add --transport http shared-server \
 | user スコープ・managed・コネクタ・`~/.claude/agents/` | `~/.claude`（`CLAUDE_CONFIG_DIR`） | 残す |
 
 - 除去されるのは、名前に `TOKEN`・`SECRET`・`PASSWORD`・`KEY`・`AUTH` を含む変数（大文字小文字を問わない。`GIT_CONFIG_KEY_<n>` を除く）と、`ANTHROPIC_CUSTOM_HEADERS` などの固定リストです。
-- project `.mcp.json` と local スコープのヘルパーは、宣言したディレクトリの信頼ダイアログを承認するまで実行しません（v2.1.238 以降）。親フォルダの信頼は数えません。エージェントファイル内のサーバーは、信頼するまでサーバーごと読み込みません。
+- project `.mcp.json` と local スコープのヘルパーは、宣言したディレクトリの信頼ダイアログを承認するまで実行しません（v2.1.238 以降）。親フォルダの信頼は数えません。プロジェクトと `--add-dir` 先のエージェントファイル内のサーバーは、信頼するまでサーバーごと読み込みません。
 - 未信頼の間は静的 `headers` だけで接続し、`-p`・SDK では stderr に `headersHelper not run` を出します。ダイアログなしの信頼は `~/.claude.json` の `projects["<path>"].hasTrustDialogAccepted: true` です。
 
 <div class="src">
@@ -303,12 +303,12 @@ claude mcp logout sentry
 - セッション内では `/mcp` からブラウザでサインインします。リダイレクトが失敗したら、アドレスバーのコールバック URL を Claude Code のプロンプトに貼ります。トークンは安全に保存され、自動で更新されます。
 - `claude mcp login` は、SSH やディスプレイの無い Linux を検出して URL を表示します。貼り戻しには対話端末が要るので `ssh -t` で接続します。
 - `-p` と Agent SDK では OAuth を実行できません。事前に対話セッションか `claude mcp login` で済ませます。tool search が有効なら、未認可のサーバーのツールが使えないことを Claude に伝えます。
-- ツール呼び出しの途中でサーバーやコネクタが認証を求めると、サインインの確認が出ます（2.1.349）。Claude がサインインを始めるときは、`bypassPermissions` と auto mode でも確認します（2.1.323）。
+- ツール呼び出しの途中でサーバーやコネクタが認証を求めると、サインインの確認が出ます（2.1.349）。Claude がツールでサインインを完了させるときは、`bypassPermissions` と auto mode でも確認します（2.1.323）。Claude が始めたサインインをブラウザで済ませた場合は、追加の確認なしで完了します（2.1.354）。
 - Microsoft 365・Gmail・Google Calendar など、Anthropic がホストする一部のコネクタの URL は、自分で追加しても `is Anthropic-hosted and doesn't support local OAuth` でサインインできません。claude.ai で接続します。
-- refresh token が拒否されると、すぐに `/mcp` を案内します。**Re-authenticate** でサインインし直します。
+- セッションの途中でサインインが期限切れになると、ツール呼び出しが `needs you to sign in again (run /mcp to re-authenticate)` で失敗します。`/mcp` でサーバーを選び、サインインし直します。
 
 <div class="src">
-  出典: [mcp#authenticate-with-remote-mcp-servers](https://code.claude.com/docs/en/mcp#authenticate-with-remote-mcp-servers) · [#authenticate-from-the-command-line](https://code.claude.com/docs/en/mcp#authenticate-from-the-command-line) · [#use-mcp-servers-from-claude-ai](https://code.claude.com/docs/en/mcp#use-mcp-servers-from-claude-ai) · [changelog 2.1.323・2.1.349（リファレンス未掲載）](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354（`claude mcp login --help`）
+  出典: [mcp#authenticate-with-remote-mcp-servers](https://code.claude.com/docs/en/mcp#authenticate-with-remote-mcp-servers) · [#authenticate-from-the-command-line](https://code.claude.com/docs/en/mcp#authenticate-from-the-command-line) · [#use-mcp-servers-from-claude-ai](https://code.claude.com/docs/en/mcp#use-mcp-servers-from-claude-ai) · [errors#mcp-server-needs-you-to-sign-in-again](https://code.claude.com/docs/en/errors#mcp-server-needs-you-to-sign-in-again) · [changelog 2.1.323・2.1.349・2.1.354（リファレンス未掲載）](https://code.claude.com/docs/en/changelog) · 実機確認 2.1.354（`claude mcp login --help`）
 </div>
 
 <span id="ch30-oauth-config" />
@@ -422,7 +422,7 @@ v2.1.323 以降のクライアントは、MCP TypeScript SDK 2.x に基づく v2
 | 対象                                | 既定                           | 設定                                                                              |
 | ----------------------------------- | ------------------------------ | --------------------------------------------------------------------------------- |
 | サーバーの起動                      | 30 秒                          | `MCP_TIMEOUT`                                                                     |
-| ブロッキング起動の待機              | 5 秒                           | `MCP_CONNECT_TIMEOUT_MS`（`MCP_CONNECTION_NONBLOCKING=0` か `alwaysLoad` のとき） |
+| ブロッキング起動の待機（非対話）    | 5 秒                           | `MCP_CONNECT_TIMEOUT_MS`（`MCP_CONNECTION_NONBLOCKING=0` か `alwaysLoad` のとき） |
 | 非対話の最初のターンの待機          | サーバーの種類による           | `CLAUDE_CODE_MCP_STARTUP_WAIT_MS`（v2.1.274 以降。`0` で待たない）                |
 | ツール呼び出し全体                  | 約 28 時間                     | サーバーの `timeout`（ms。1000 未満は無視）が `MCP_TOOL_TIMEOUT` より優先         |
 | 1 リクエスト（HTTP・SSE・コネクタ） | 60 秒                          | 60 秒・適用されるツールタイムアウト・`MCP_TIMEOUT` の最大値                       |
@@ -466,11 +466,11 @@ wall-clock の上限は progress 通知では延びません。サーバーの `
 | セッション                                 | 条件                                                                                                                                                                      |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 対話の端末                                 | v2.1.304 以降。feature flag を取得できない環境（Bedrock など）では v2.1.317 以降                                                                                          |
-| Agent SDK、`--input-format stream-json`    | v2.1.304 以降で `CLAUDE_AUTO_BACKGROUND_TASKS=1`。待たせる変数（下記）は設定しない                                                                                        |
+| Agent SDK、`--input-format stream-json`    | v2.1.304 以降で feature flag を取得でき、`CLAUDE_AUTO_BACKGROUND_TASKS=1`。待たせる変数（下記）は設定しない                                                                                        |
 | VS Code・Desktop のローカル                | v2.1.331 以降で feature flag を取得できる。`claude_desktop_config.json` のサーバーは対象外                                                                                |
 | クラウドセッション・claude.ai のチャット   | コネクタのタスクだけ                                                                                                                                                      |
 
-- 呼び出し元はメイン会話です。対話の端末で feature flag を取得できれば、メイン会話が起動したサブエージェント（フォークを除く）も使えます（v2.1.331 以降）。
+- 呼び出し元はメイン会話です。対話の端末で feature flag を取得できれば、メイン会話が起動したサブエージェント（フォークを除く）も使えます（v2.1.331 以降）。サブエージェント自身のファイルで定義したサーバーは対象外です。
 - 2.1.347 の changelog は、対象をフォーク、VS Code・Desktop のサブエージェント、Bedrock・Vertex・Foundry の両アプリに広げたと記載しています。<span class="undocumented">`CLAUDE_CODE_DISABLE_MCP_TASKS=1` は MCP tasks を無効にします（changelog だけに記載）。</span>
 
 ### 結果を待たせる
@@ -538,7 +538,7 @@ CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 claude
 | --------------------------------------- | --------------- | ------------------------------------------------------------------------------- |
 | 警告                                    | 10,000 トークン | トランスクリプトビューアーに警告を出す。値は固定                                |
 | トークン上限                            | 25,000 トークン | `MAX_MCP_OUTPUT_TOKENS`。画像の無い成功結果はファイルに保存し、パスに置き換える |
-| 成功テキスト（前景）                    | 50,000 文字     | トークン数に関係なくファイルに保存。上の変数では変わらない                      |
+| 成功テキスト                            | 50,000 文字     | トークン数に関係なくファイルに保存。上の変数では変わらない。バックグラウンドの結果も同じ（2.1.346） |
 | `isError` の結果                        | 約 11,000 文字  | 先頭と末尾の 5,000 文字ずつだけ残す                                             |
 | HTTP・SSE の 1 応答、WS の 1 メッセージ | 16 MiB          | HTTP・SSE は解凍後に数えて失敗、WS は接続を閉じる                               |
 
@@ -553,10 +553,10 @@ CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 claude
 | `_meta.ui.visibility`                              | `model` を含まないツールは Claude に渡さない                                                                                              |
 | 完全名が 128 文字超                                | Claude に渡さない（`/mcp` には出る）                                                                                                      |
 
-ルートの `anyOf`・`oneOf`・`allOf` は平坦化します。API の規則に反するスキーマのツールは除外し、理由を Claude に伝えます。feature flag がまだ届いていない間は除外せず、ログに残します。API が拒否したスキーマは、一部か全部を外して送り直します（v2.1.300 以降）。
+ルートの `anyOf`・`oneOf`・`allOf` は平坦化します。平坦化できない場合と、feature flag がまだ届いていない間は、そのツールを除外します。API のほかの規則（プロパティ名、JSON Schema draft 2020-12）に反するスキーマのツールは除外し、理由を Claude に伝えます。こちらは feature flag がまだ届いていない間は除外せず、ログに残します。API が拒否したスキーマは、一部か全部を外して送り直します（v2.1.300 以降）。
 
 <div class="src">
-  出典: [mcp#mcp-output-limits-and-warnings](https://code.claude.com/docs/en/mcp#mcp-output-limits-and-warnings) · [#raise-the-limit-for-a-specific-tool](https://code.claude.com/docs/en/mcp#raise-the-limit-for-a-specific-tool) · [#images-in-tool-results](https://code.claude.com/docs/en/mcp#images-in-tool-results) · [#require-approval-for-a-specific-tool](https://code.claude.com/docs/en/mcp#require-approval-for-a-specific-tool) · [#mark-tools-that-are-safe-to-call-twice](https://code.claude.com/docs/en/mcp#mark-tools-that-are-safe-to-call-twice) · [#tools-with-invalid-input-schemas](https://code.claude.com/docs/en/mcp#tools-with-invalid-input-schemas) · [#tools-whose-input-schema-the-api-refuses](https://code.claude.com/docs/en/mcp#tools-whose-input-schema-the-api-refuses)
+  出典: [mcp#mcp-output-limits-and-warnings](https://code.claude.com/docs/en/mcp#mcp-output-limits-and-warnings) · [#raise-the-limit-for-a-specific-tool](https://code.claude.com/docs/en/mcp#raise-the-limit-for-a-specific-tool) · [#images-in-tool-results](https://code.claude.com/docs/en/mcp#images-in-tool-results) · [#require-approval-for-a-specific-tool](https://code.claude.com/docs/en/mcp#require-approval-for-a-specific-tool) · [#mark-tools-that-are-safe-to-call-twice](https://code.claude.com/docs/en/mcp#mark-tools-that-are-safe-to-call-twice) · [#tools-with-invalid-input-schemas](https://code.claude.com/docs/en/mcp#tools-with-invalid-input-schemas) · [#tools-whose-input-schema-the-api-refuses](https://code.claude.com/docs/en/mcp#tools-whose-input-schema-the-api-refuses) · [#tool-input-schemas-with-a-root-level-combinator](https://code.claude.com/docs/en/mcp#tool-input-schemas-with-a-root-level-combinator) · [changelog 2.1.346（リファレンス未掲載）](https://code.claude.com/docs/en/changelog)
 </div>
 
 <span id="ch30-toolsearch" />
@@ -592,13 +592,13 @@ ENABLE_TOOL_SEARCH=auto:5 claude
 ```
 
 - `"alwaysLoad": true` のサーバーは、`ENABLE_TOOL_SEARCH` に関係なく最初から読み込みます。全サーバー種別で使えます。
-- その代わり起動がそのサーバーを待ちます（上限は標準の 5 秒）。有効な `cached` エントリがあるリモートサーバーは待ちません。
+- その代わり、`-p` と Agent SDK では起動がそのサーバーを待ちます（上限は標準の 5 秒）。有効な `cached` エントリがあるリモートサーバーは待ちません。
 - `"alwaysLoad": false` は、作者が upfront 指定したツールも含めて全部を遅延にします（v2.1.287 以降）。
 - `permissions.deny` に `ToolSearch` を入れるか `--tools` から外すと、最初から読み込みます。この場合もリクエストに `defer_loading` のプレースホルダーが載ることがあります。
 - `/context` では `(deferred)`・`(loaded on-demand)` と表示します。
 
 <div class="src">
-  出典: [mcp#scale-with-mcp-tool-search](https://code.claude.com/docs/en/mcp#scale-with-mcp-tool-search) · [#configure-tool-search](https://code.claude.com/docs/en/mcp#configure-tool-search) · [#exempt-a-server-from-deferral](https://code.claude.com/docs/en/mcp#exempt-a-server-from-deferral) · [#defer-a-servers-tools](https://code.claude.com/docs/en/mcp#defer-a-servers-tools)
+  出典: [mcp#scale-with-mcp-tool-search](https://code.claude.com/docs/en/mcp#scale-with-mcp-tool-search) · [#configure-tool-search](https://code.claude.com/docs/en/mcp#configure-tool-search) · [#exempt-a-server-from-deferral](https://code.claude.com/docs/en/mcp#exempt-a-server-from-deferral) · [#defer-a-servers-tools](https://code.claude.com/docs/en/mcp#defer-a-servers-tools) · [agent-sdk/mcp#make-startup-wait-for-servers](https://code.claude.com/docs/en/agent-sdk/mcp#make-startup-wait-for-servers)
 </div>
 
 <span id="ch30-toolsearch-limits" />
@@ -647,7 +647,7 @@ ENABLE_TOOL_SEARCH=auto:5 claude
 ### プロンプト
 
 - `/` の一覧に `/servername:promptname (MCP)` と出ます。`/mcp__servername__promptname` でも実行できます。
-- 引数は空白で区切ります。1 引数は 1 トークンです。
+- 引数は空白で区切ります。引用符で囲んだ引数は分割しません（2.1.339 で修正）。
 
 ```text
 /mcp__jira__create_issue login-bug high
@@ -664,7 +664,7 @@ ENABLE_TOOL_SEARCH=auto:5 claude
 - 宣言は、2026-07-28 の接続と利用者が設定したサーバー（v2.1.287 以降）で `elicitation: {form: {}, url: {}}`、コネクタなどでは `elicitation: {}`（Form のみ）です。Java MCP SDK 0.17.0 以前は拒否することがあります。
 
 <div class="src">
-  出典: [mcp#use-mcp-resources](https://code.claude.com/docs/en/mcp#use-mcp-resources) · [#use-mcp-prompts-as-commands](https://code.claude.com/docs/en/mcp#use-mcp-prompts-as-commands) · [#respond-to-mcp-elicitation-requests](https://code.claude.com/docs/en/mcp#respond-to-mcp-elicitation-requests) · [#elicitation-modes-claude-code-declares](https://code.claude.com/docs/en/mcp#elicitation-modes-claude-code-declares)
+  出典: [mcp#use-mcp-resources](https://code.claude.com/docs/en/mcp#use-mcp-resources) · [#use-mcp-prompts-as-commands](https://code.claude.com/docs/en/mcp#use-mcp-prompts-as-commands) · [#respond-to-mcp-elicitation-requests](https://code.claude.com/docs/en/mcp#respond-to-mcp-elicitation-requests) · [#elicitation-modes-claude-code-declares](https://code.claude.com/docs/en/mcp#elicitation-modes-claude-code-declares) · [changelog 2.1.339（リファレンス未掲載）](https://code.claude.com/docs/en/changelog)
 </div>
 
 <span id="ch30-skills" />
@@ -678,11 +678,11 @@ ENABLE_TOOL_SEARCH=auto:5 claude
 | 項目                                                | 既定                                                                                                                                 |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Pro・Max・Ultra の `/login`                         | オン                                                                                                                                 |
-| API キー、Console、長期トークン                     | オン。コネクタは読み込まない                                                                                                         |
+| API キー、Console、長期トークン                     | オン。コネクタは読み込まない。zero data retention・顧客管理の暗号鍵の組織と、製品フィードバックを無効にした組織ではオフ                                                                                                         |
 | Team・Enterprise の `/login`                        | 組織がオンにするまでオフ。2027-01-21 から既定でオン（HIPAA・zero data retention・顧客管理の暗号鍵の組織を除く）                      |
 | Bedrock などのクラウドプロバイダ                    | 管理者がオンにするまでオフ（v2.1.347 以降）                                                                                          |
 
-- モデルは Fable、または Opus 4.8・Sonnet 5・Haiku 5.5 以降です。サーバーは revision 2026-07-28 に対応している必要があります。
+- モデルは Fable、または Opus 4.8・Sonnet 5・Haiku 5.5 以降です。サーバーは revision 2026-07-28 に対応している必要があります。クラウドプロバイダ以外では、feature flag の取得も要ります。
 - `claude -p`・GitHub Actions・Agent SDK、独自の `ANTHROPIC_BASE_URL`・`apiKeyHelper`・`ANTHROPIC_AUTH_TOKEN` では使えません。
 - 1 サーバーにつき 100 個までです。見つからないときは `claude --debug=mcp` のログを見ます。
 
@@ -819,7 +819,7 @@ or after -- on its own
 | プラグインのみ   | `strictPluginOnlyCustomization` に `mcp`                  |
 | 緩い allowlist   | `allowedMcpServers` だけ（利用者が広げられる）            |
 | denylist のみ    | `deniedMcpServers`                                        |
-| 制限なし         | 何も配備しない                                            |
+| 制限なし         | 何も配備しない。Enterprise Admin Console では **Allow local MCP servers** をオンのままにする |
 
 ```json title="managed-mcp.json"
 {
@@ -831,7 +831,7 @@ or after -- on its own
 
 - 置き場所は `/Library/Application Support/ClaudeCode/`（macOS）、`/etc/claude-code/`（Linux・WSL）、`C:\Program Files\ClaudeCode\`（Windows）です。書式は `.mcp.json` と同じで、server-managed settings では配れません。
 - 読み込むのは、このファイル、`managedMcpServers`、起動元アプリの in-process サーバー（Desktop に利用者が足したサーバーを含む）、[mod](/claude-code-deep-dive/ja/extensions/mods/) のツール用サーバー、許可した Claude in Chrome です。self-hosted runner では `claude-code-remote` も読み込みます。
-- 止まるもの: プラグインのサーバー、`--mcp-config`、自分で取得するコネクタ（`allowAllClaudeAiMcps` で許可）、Claude in Chrome（`allowClaudeInChromeWithManagedMcp`。v2.1.282 以降、端末の managed settings のみ）。
+- 止まるもの: プラグインのサーバー、`--mcp-config`、自分で取得するコネクタ（`allowAllClaudeAiMcps` で許可）、Claude in Chrome（`allowClaudeInChromeWithManagedMcp`。v2.1.282 以降、デバイス側の managed settings のみ）。
 - `--mcp-config` はワークステーションでは `You cannot dynamically configure MCP servers when an enterprise MCP config is present` で終了します。クラウドセッションでは渡されたサーバーを飛ばし、stderr に警告を出します。`--strict-mcp-config` はどちらでも終了します。
 - `claude mcp add` は `Cannot add MCP server: enterprise MCP configuration is active and has exclusive control over MCP servers` で失敗します。
 - 端末のセッション中に配備されると、`Your organization now manages MCP servers on this computer` で始まる通知が出ます。
@@ -906,7 +906,7 @@ or after -- on its own
 - allowlist の検査を受けないもの: `managedMcpServers`、`env` の外で `${VAR}` を使わない `managed-mcp.json` のエントリ、一部の組み込み（`ide`、端末の Claude in Chrome）、Claude Tag の Slack ツール、アーティファクト公開用の `claude-artifacts`（v2.1.337 以降）。起動元アプリの `type: "sdk"` は 3 段階とも受けません。
 - 再接続や再有効化のたびに評価します。弾かれたサーバーは `/mcp` と `claude mcp list` から黙って消えます。セッション中に止められたサーバーの再接続は `MCP server <name> is blocked by enterprise managed policy` になります。
 - `claude mcp add` は `Cannot add MCP server "<name>": server is explicitly blocked by enterprise policy` か `... not allowed by enterprise policy` で失敗します。
-- Desktop に利用者が足したサーバーは、既定ではローカルの Code タブだけで両方のリストを使います。Chat と Cowork にも広げるには `desktopMcpServersListScope` を `"all"` にします。
+- Desktop に利用者が足したサーバーは、既定ではローカルの Code タブだけで両方のリストを使います。`claude_desktop_config.json` のサーバーを Chat と Cowork でも検査するには、`desktopMcpServersListScope` を `"all"` にします。
 - 利用状況は OpenTelemetry で集計します。`OTEL_LOG_TOOL_DETAILS=1` でサーバー名とツール名が入ります。
 
 <div class="src">
