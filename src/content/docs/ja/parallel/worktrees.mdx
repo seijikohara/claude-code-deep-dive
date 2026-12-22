@@ -37,7 +37,7 @@ claude -w feature-auth --tmux
 - `path` には、リポジトリの中に入れ子になった別リポジトリの worktree も指定できます。信頼していないリポジトリなら、先に確認が出ます（v2.1.341 以降）。
 - worktree の中から移れる先は、同じリポジトリの `.claude/worktrees/` 配下だけです。
 - `ExitWorktree` は `action: "keep" | "remove"` です。未コミットや未マージがあると `discard_changes: true` が要ります。背景のサブエージェントやコマンドが worktree で動いている間も同じです（v2.1.326 以降）。
-- 未保存の作業が残っている可能性がある worktree の削除では、確認が出ます（v2.1.327 以降）。
+- 未保存の作業が残っている可能性がある worktree の削除では、確認が出ます（v2.1.327 以降）。allow ルール、auto mode、`bypassPermissions` が許可した場合は出ません。どれも許可せず、`dontAsk` か答える人がいない実行なら拒否します。
 - `permissions.blockWritesOutsideWorkingDirectories` を ON にすると、`EnterWorktree` と `ExitWorktree` は使えません。代わりに `claude --worktree` か `claude --bg --worktree` で始めます。背景セッションなら `worktree.bgIsolation: "none"` も選べます。
 - フックの `${CLAUDE_PROJECT_DIR}` は起動時のルートのままで、入力 JSON の `cwd` が worktree を指します。
 
@@ -85,7 +85,6 @@ config/secrets.json
 | ファイル編集     | メイン checkout を指す `Edit`・`Write`・`NotebookEdit`                                                                                               |
 | 作業ディレクトリ | 作業ディレクトリがメイン checkout かその中の別の worktree、または外にあると確認できない Bash・PowerShell・Monitor                                                               |
 | git の向け先     | `git -C`、`--git-dir`、`GIT_DIR`・`GIT_WORK_TREE`、`cd` してからの git で、メイン checkout へ向けると文面から分かる Bash・Monitor のコマンド |
-| コマンドの形     | 実行時に決まるコマンド名、解析できない構文、`${!name}` や `${ command; }` など、git が worktree 内に留まると文面から確認できないもの。無効にできない |
 
 - `--worktree`、`EnterWorktree`、再開した worktree セッションに適用され、そこから起動したサブエージェントにも及びます。`--worktree --tmux` で始めたセッションには適用されません。PowerShell には作業ディレクトリのチェックだけが効きます。
 - 書き込み先は追跡しません。git を使わない `cp` やリダイレクト、スクリプトの中や実行時に決まるパスで動く git は、権限とサンドボックスの扱いになります。
@@ -143,7 +142,7 @@ $ git worktree list
 $ git worktree list --porcelain | grep locked
 locked claude session labwt (pid … start …)
 $ ls -a .claude/worktrees/labwt
-. .. .git .gitignore .worktreeinclude README.md local.cfg
+. .. .git .gitignore .worktreeinclude local.cfg README.md
 $ git worktree remove .claude/worktrees/labwt
 fatal: cannot remove a locked working tree, lock reason: …
 use 'remove -f -f' to override or unlock first

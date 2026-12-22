@@ -49,7 +49,7 @@ import { Badge } from "@astrojs/starlight/components";
 
 | 種類       | 止め方                                                                                                                                           |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 自己ペース | 待機中に <kbd>Esc</kbd>。アイドル時の <kbd>Ctrl</kbd>+<kbd>C</kbd> でも止まる（接続中の背景セッションを除く）。`Pending wakeup cancelled` と出る |
+| 自己ペース | 待機中に、空のプロンプトで <kbd>Esc</kbd>。アイドル時の <kbd>Ctrl</kbd>+<kbd>C</kbd> でも止まる（接続中の背景セッションを除く）。`Pending wakeup cancelled` と出る |
 | 固定間隔   | <kbd>Esc</kbd>・<kbd>Ctrl</kbd>+<kbd>C</kbd> では止まらない。`cancel the deploy check loop` のように頼む。止めなければ 30 日で終わる             |
 
 - <Badge text="Preview" variant="tip" size="small" class="badge preview" /> 接続中の背景セッションでは、空のプロンプトで <kbd>Ctrl</kbd>+<kbd>C</kbd> を 2 回押すと、自己ペースのループを残したまま切り離します（v2.1.295 以降）。止めるなら先に <kbd>Esc</kbd> です。
@@ -98,7 +98,7 @@ type CronCreateInput = {
 - `:00`・`:30` の 1 回限りタスクは最大 90 秒早まります。時刻が大事なら `0 9 * * *` ではなく `3 9 * * *` にします。
 - 繰り返しタスクは作成から 30 日で最後に 1 回動いて消えます。v2.1.330 より前に作ったタスクの期限は 7 日です。
 - cron は 5 フィールド（`*`・値・`*/15`・範囲・リスト）です。曜日は `0` と `7` が日曜、`L`・`W`・`?`・`MON` などは不可。日と曜日の両方を指定すると OR です。
-- `CLAUDE_CODE_DISABLE_CRON=1` で `/loop` と Cron ツールが消え、予約済みのタスクも止まります。実機の `-p` の init では `CronCreate`・`CronDelete`・`CronList`・`loop` が消え、`ScheduleWakeup` は残りました。
+- `CLAUDE_CODE_DISABLE_CRON=1` で `/loop` と `CronCreate` が使えなくなり、予約済みのタスクも止まります。`.claude/scheduled_tasks.json` にタスクがある間は、`CronList` と `CronDelete` が残ります。実機の `-p` の init では `CronCreate`・`CronDelete`・`CronList`・`loop` が消え、`ScheduleWakeup` は残りました。
 
 <div class="src">
   出典: [scheduled-tasks#manage-session-scoped-scheduled-tasks](https://code.claude.com/docs/en/scheduled-tasks#manage-session-scoped-scheduled-tasks) · [#jitter](https://code.claude.com/docs/en/scheduled-tasks#jitter) · [#when-a-recurring-task-expires](https://code.claude.com/docs/en/scheduled-tasks#when-a-recurring-task-expires) · [#cron-expression-reference](https://code.claude.com/docs/en/scheduled-tasks#cron-expression-reference) · [agent-sdk/typescript#croncreate](https://code.claude.com/docs/en/agent-sdk/typescript#croncreate) · [env-vars](https://code.claude.com/docs/en/env-vars#variables) · changelog 2.1.329（リファレンス未掲載） · 実機確認 2.1.354
@@ -122,9 +122,9 @@ curl -X POST https://api.anthropic.com/v1/claude_code/routines/trig_01ABCDEFGHJK
 - 実行は既定で auto mode で始まり、リポジトリは毎回 clone します。push 先は、プロンプトで別のブランチを指示しない限り `claude/` で始まるブランチです。push 先を制限するには、GitHub の branch protection か ruleset を使います。
 - コネクタは既定で全部入ります。`claude mcp add` で足したローカルのサーバーは入りません。リポジトリが 1 つのタスクでは、コミット済みの `.mcp.json` のサーバーも使えます。
 - 1 回限りのタスクは、実行後に自分を OFF にします。GitHub の接続が切れている間は実行を飛ばし、72 時間を過ぎるとタスクを OFF にします。
-- 組織が止めたモデルを指定したタスクは、許可されたモデルで動きます（v2.1.352 以降）。Team・Enterprise では、Owner がスケジュールタスクを組織全体で止められます。
+- 組織が止めたモデルを指定したタスクは、別の許可されたモデルで動きます。たとえば Sonnet のタスクは、多くの場合、Opus ではなく許可された最新の Sonnet で動きます（changelog 2.1.352 で変更）。Team・Enterprise では、Owner がスケジュールタスクを組織全体で止められます。
 - Preview なのは Claude Code のスケジュールタスクです。Chat と Cowork を統合した Enterprise では、チャットと Cowork のクラウドのスケジュールタスクは GA です。
-- API キー・クラウドプロバイダの認証では `/schedule` が出ません。
+- API キー・クラウドプロバイダの認証では `/schedule` を使えません。
 
 * `text` は `<routine-fire-payload>` に包まれ、信頼しないデータとして届きます。Web の **Run now** で渡した文も同じです。保存したプロンプトが明示的に参照しない限り、指示として扱われません。トークンは 1 回だけ表示されます。API トリガーは Web でだけ管理します。
 * `/fire` は beta ヘッダーの下で提供され、仕様が変わることがあります。変更は新しい日付のヘッダーで出し、直前の 2 つの版も動き続けます。

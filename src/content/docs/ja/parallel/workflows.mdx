@@ -143,22 +143,22 @@ return audits.filter(Boolean)
 
 * 一時停止した run、止めた run、失敗した run は、`/workflows` で開いて <kbd>p</kbd> で再開します（止めた run と失敗した run は v2.1.345 以降）。フッターに `p` が出なければ、同じスクリプトでの再実行を Claude に頼みます。前回のエージェントが終わるまで拒否されます。
 * Claude は、run を続けたまま実行中のエージェントを 1 つだけ止められます（v2.1.333 以降）。
-* 再実行は起動順に再生されます。完了済みは保存結果を返しますが、プロンプトが前回と違う最初のエージェント以降はすべて再実行です。止めた時点で実行中のものは最初からです。失敗したもの（<kbd>x</kbd> で単独停止を含む）は再実行し、失敗より後に始まって完了したものも再実行することがあります。例: A・B・C・D の順に始めたスクリプトを A・C・B・D に直すと、A は保存結果を返し、C・B・D は再実行です。
+* 再実行は起動順に再生されます。完了済みは保存結果を返しますが、プロンプトが前回と違う最初のエージェント以降はすべて再実行です。止めた時点で実行中のものは最初からです（changelog 2.1.352 は、止まった所から続けられるようになったとしています）。失敗したもの（<kbd>x</kbd> で単独停止を含む）は再実行し、失敗より後に始まって完了したものも再実行することがあります。例: A・B・C・D の順に始めたスクリプトを A・C・B・D に直すと、A は保存結果を返し、C・B・D は再実行です。
 * セッションを背景に送るか終了すると、run は自分では続きません。Claude が `Workflow` を呼び直したときだけ保存結果から再生します。結果が無ければ `nothing to resume` です。`claude --resume` で戻れば、終了したセッションの run も再実行できます。
 * クラウドセッションは、run の結果を会話の履歴と一緒に保存します。クラウドと Remote Control のセッションでは、再起動の後に run が自分で続くことがあります（v2.1.353 以降）。
 
 ### 使用量上限での一時停止
 
-claude.ai の使用量上限に当たると run は一時停止し、リセット後に自動で続きます（v2.1.271 以降。Desktop の Code タブは v2.1.319 以降）。次のすべてを満たさない場合、上限に当たったエージェントは失敗します。
+claude.ai の使用量上限に当たると run は一時停止し、リセット後に自動で続きます（v2.1.271 以降。Desktop の Code タブは v2.1.319 以降）。次の条件が 1 つでも欠けると、上限に当たったエージェントは失敗します。
 
 - 使用量課金のない claude.ai サブスクリプションでサインインしている。
-- 対話ターミナルか、Desktop の Code タブで始めたローカルセッションである。`-p`・SDK・背景セッション・Remote Control・チームメイトのセッションは対象外です。
-- `autoContinueAtUsageLimit` が ON である（既定）。
+- 対話ターミナルか、Desktop の Code タブで始めたローカルセッションである。`-p`・SDK・背景セッション・Remote Control・チームメイトのセッションと、Code タブの SSH・WSL・スケジュールタスクのセッションは対象外です。
+- `autoContinueAtUsageLimit` が ON である（既定）。Code タブでは、**Auto-continue when limits reset** のチェックも入っている（既定）。
 - 上限が 24 時間以内にリセットされる。
 - run がまだ 2 回待っていない。
 
 <div class="src">
-  出典: [workflows#watch-the-run](https://code.claude.com/docs/en/workflows#watch-the-run) · [#manage-runs](https://code.claude.com/docs/en/workflows#manage-runs) · [#resume-a-run](https://code.claude.com/docs/en/workflows#resume-a-run) · [#when-a-run-hits-your-usage-limit](https://code.claude.com/docs/en/workflows#when-a-run-hits-your-usage-limit) · [#when-an-agent-stalls-and-restarts](https://code.claude.com/docs/en/workflows#when-an-agent-stalls-and-restarts) · changelog 2.1.333, 2.1.345, 2.1.353（リファレンス未掲載）
+  出典: [workflows#watch-the-run](https://code.claude.com/docs/en/workflows#watch-the-run) · [#manage-runs](https://code.claude.com/docs/en/workflows#manage-runs) · [#resume-a-run](https://code.claude.com/docs/en/workflows#resume-a-run) · [#when-a-run-hits-your-usage-limit](https://code.claude.com/docs/en/workflows#when-a-run-hits-your-usage-limit) · [#when-an-agent-stalls-and-restarts](https://code.claude.com/docs/en/workflows#when-an-agent-stalls-and-restarts) · changelog 2.1.333, 2.1.345, 2.1.352, 2.1.353（リファレンス未掲載）
 </div>
 
 <span id="ch41-limits" />
